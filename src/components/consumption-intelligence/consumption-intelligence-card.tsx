@@ -169,7 +169,7 @@ export function ConsumptionIntelligenceCard({
             >
               <SelectTrigger
                 aria-label="Filtrar gráfico semanal por categoria"
-                className="h-9 w-[200px] rounded-full text-xs bg-white/[0.04] border-white/[0.10]"
+                className="h-9 w-full sm:w-[230px] rounded-full text-xs bg-white/[0.04] border-white/[0.10] whitespace-nowrap"
               >
                 <SelectValue placeholder="Todas categorias" />
               </SelectTrigger>

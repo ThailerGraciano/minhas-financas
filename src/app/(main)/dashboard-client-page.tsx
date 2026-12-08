@@ -445,52 +445,53 @@ export function DashboardClientPage({
       fetchAction={fetchAction}
       headerContent={<h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>}
       headerActions={
-        <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5">
+        <>
           <div
             role="group"
             aria-label="Modo de data"
-            className="h-10 inline-flex items-center rounded-full bg-white/[0.04] backdrop-blur-xl p-1 border border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.35)]"
+            className="order-3 lg:order-2 w-full lg:w-auto grid grid-cols-2 lg:inline-flex items-center h-10 rounded-full bg-white/[0.04] backdrop-blur-xl p-1 border border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.35)]"
           >
             <button
               type="button"
               aria-pressed={dateMode === "due_date"}
               onClick={() => setDateMode("due_date")}
               className={cn(
-                "h-8 px-3 rounded-full font-medium transition-all text-xs whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
+                "h-8 min-w-0 px-2 lg:px-2.5 xl:px-3 rounded-full font-medium transition-all text-[11px] min-[360px]:text-xs whitespace-nowrap cursor-pointer inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
                 dateMode === "due_date"
                   ? "bg-white/[0.14] text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] border border-white/[0.12]"
                   : "text-muted-foreground hover:text-foreground border border-transparent",
               )}
             >
-              Vencimento (Caixa)
+              <span className="truncate">Vencimento (Caixa)</span>
             </button>
             <button
               type="button"
               aria-pressed={dateMode === "launch_date"}
               onClick={() => setDateMode("launch_date")}
               className={cn(
-                "h-8 px-3 rounded-full font-medium transition-all text-xs whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
+                "h-8 min-w-0 px-2 lg:px-2.5 xl:px-3 rounded-full font-medium transition-all text-[11px] min-[360px]:text-xs whitespace-nowrap cursor-pointer inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
                 dateMode === "launch_date"
                   ? "bg-white/[0.14] text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] border border-white/[0.12]"
                   : "text-muted-foreground hover:text-foreground border border-transparent",
               )}
             >
-              Lançamento (Consumo)
+              <span className="truncate">Lançamento (Consumo)</span>
             </button>
           </div>
 
           <span
             role="separator"
             aria-orientation="vertical"
-            className="hidden sm:block h-5 w-px bg-white/10 shrink-0"
+            className="hidden xl:block xl:order-3 h-5 w-px bg-white/10 shrink-0"
           />
 
           <button
             type="button"
             aria-pressed={isEditMode}
+            aria-label={isEditMode ? "Concluir organização do dashboard" : "Organizar componentes do dashboard"}
             onClick={() => setIsEditMode((prev) => !prev)}
             className={cn(
-              "h-10 inline-flex items-center gap-1.5 px-4 rounded-full text-xs font-semibold transition-all cursor-pointer border whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
+              "order-2 lg:order-4 h-10 inline-flex items-center justify-center gap-1.5 px-3 xl:px-4 rounded-full text-xs font-semibold transition-all cursor-pointer border whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
               isEditMode
                 ? "bg-primary text-primary-foreground border-primary shadow-md"
                 : "bg-white/[0.04] backdrop-blur-xl text-foreground hover:bg-white/[0.08] border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.35)]",
@@ -499,23 +500,23 @@ export function DashboardClientPage({
           >
             {isEditMode ? (
               <>
-                <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Concluir</span>
+                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden min-[350px]:inline">Concluir</span>
               </>
             ) : (
               <>
-                <LayoutGrid className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                <span>Organizar</span>
+                <LayoutGrid className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                <span className="hidden min-[350px]:inline">Organizar</span>
                 {isCustomLayout && (
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-primary inline-block"
+                    className="w-1.5 h-1.5 rounded-full bg-primary inline-block shrink-0"
                     title="Layout personalizado ativo"
                   />
                 )}
               </>
             )}
           </button>
-        </div>
+        </>
       }
     >
       {(dashboard, selectedMonth) => {
@@ -825,7 +826,7 @@ export function DashboardClientPage({
         };
 
         return (
-          <div className="space-y-6 mt-6">
+          <div className="space-y-4 sm:space-y-6">
             {/* Painel de Personalização do Layout (Modo Organizar) */}
             {isEditMode && (
               <div className="rounded-3xl bg-card/95 border border-primary/30 p-4 sm:p-5 shadow-lg space-y-4 animate-in fade-in-50 duration-200">

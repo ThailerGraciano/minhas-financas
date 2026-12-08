@@ -70,13 +70,24 @@ export function ClientDataLoader<T>({
     setSelectedMonth(month);
   };
 
+  const hasActions = Boolean(headerActions);
+
   return (
     <>
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+      <div
+        className={cn(
+          "flex flex-col justify-between gap-3 md:gap-4 mb-4 md:mb-6",
+          hasActions ? "xl:flex-row xl:items-center" : "md:flex-row md:items-center",
+        )}
+      >
         {typeof headerContent === "function" ? (
-          <div className="flex-1 w-full md:w-auto">{headerContent(data, selectedMonth, isLoading)}</div>
+          <div className={cn("flex-1 w-full", hasActions ? "xl:w-auto" : "md:w-auto")}>
+            {headerContent(data, selectedMonth, isLoading)}
+          </div>
         ) : headerContent ? (
-          <div className="flex-1 w-full md:w-auto hidden md:block">{headerContent}</div>
+          <div className={cn("flex-1 w-full hidden md:block", hasActions ? "xl:w-auto" : "md:w-auto")}>
+            {headerContent}
+          </div>
         ) : (
           <div className="hidden md:block" />
         )}
@@ -84,16 +95,29 @@ export function ClientDataLoader<T>({
           role="toolbar"
           aria-label="Filtros e ações da página"
           className={cn(
-            "flex flex-wrap items-center gap-2.5 w-full md:w-auto shrink-0",
-            headerActions ? "justify-center sm:justify-between md:justify-end" : "justify-center md:justify-end",
+            "flex flex-wrap items-center gap-2 xl:gap-2.5 w-full shrink-0",
+            hasActions
+              ? "justify-between lg:justify-start xl:w-auto xl:justify-end"
+              : "md:w-auto md:justify-end",
           )}
         >
           <div
             role="group"
             aria-label="Período de competência"
-            className="h-10 rounded-full bg-white/[0.04] backdrop-blur-xl px-2.5 flex items-center gap-1.5 border border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.22),0_4px_16px_rgba(0,0,0,0.4)] justify-center shrink-0"
+            className={cn(
+              "order-1 h-10 rounded-full bg-white/[0.04] backdrop-blur-xl px-1.5 sm:px-2.5 flex items-center gap-1 border border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.22),0_4px_16px_rgba(0,0,0,0.4)]",
+              hasActions ? "flex-1 min-w-0 lg:flex-none" : "w-full md:w-auto",
+            )}
           >
-            <CompetencyFilter closingDay={closingDay} value={selectedMonth} onChange={handleMonthChange} />
+            <CompetencyFilter
+              closingDay={closingDay}
+              value={selectedMonth}
+              onChange={handleMonthChange}
+              className={cn(
+                "flex-1 min-w-0 justify-between",
+                hasActions ? "lg:flex-none lg:w-auto lg:justify-center" : "md:flex-none md:w-auto md:justify-center",
+              )}
+            />
             {isLoading && (
               <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground shrink-0" aria-hidden="true" />
             )}

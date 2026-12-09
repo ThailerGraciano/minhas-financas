@@ -275,6 +275,8 @@ export const usersRelations = relations(users, ({ many }) => ({
   marketReceipts: many(marketReceipts),
   batchLogs: many(batchLogs),
   loans: many(loans),
+  openFinanceConnections: many(openFinanceConnections),
+  openFinanceAccountLinks: many(openFinanceAccountLinks),
 }));
 
 export const settingsRelations = relations(settings, ({ one }) => ({
@@ -526,3 +528,89 @@ export const budgetMonthConfigsRelations = relations(budgetMonthConfigs, ({ one 
     references: [users.id],
   }),
 }));
+
+export const openFinanceConnections = pgTable(
+  "open_finance_connections",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    provider: varchar("provider", { length: 50 }).default("pluggy").notNull(),
+    externalItemId: varchar("external_item_id", { length: 255 }).notNull(),
+    connectorId: integer("connector_id"),
+    institutionName: varchar("institution_name", { length: 255 }).notNull(),
+    institutionImageUrl: varchar("institution_image_url", { length: 500 }),
+    institutionPrimaryColor: varchar("institution_primary_color", { length: 32 }),
+    status: varchar("status", { length: 64 }).default("UPDATED").notNull(),
+    executionStatus: varchar("execution_status", { length: 64 }),
+    lastErrorMessage: varchar("last_error_message", { length: 500 }),
+    consentExpiresAt: timestamp("consent_expires_at"),
+    lastSyncedAt: timestamp("last_synced_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("open_finance_conn_user_item_idx").on(table.userId, table.externalItemId),
+    index("open_finance_conn_external_item_idx").on(table.externalItemId),
+  ],
+);
+
+export const openFinanceAccountLinks = pgTable(
+  "open_finance_account_links",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    connectionId: uuid("connection_id")
+      .references(() => openFinanceConnections.id, { onDelete: "cascade" })
+      .notNull(),
+    externalAccountId: varchar("external_account_id", { length: 255 }).notNull(),
+    externalAccountName: varchar("external_account_name", { length: 255 }).notNull(),
+    externalAccountType: varchar("external_account_type", { length: 50 }).notNull(), // BANK | CREDIT
+    externalAccountSubtype: varchar("external_account_subtype", { length: 64 }),
+    externalAccountNumber: varchar("external_account_number", { length: 120 }),
+    currencyCode: varchar("currency_code", { length: 10 }).default("BRL").notNull(),
+    lastKnownBalance: numeric("last_known_balance", { precision: 12, scale: 2 }),
+    localAccountId: integer("local_account_id").references(() => accounts.id, { onDelete: "set null" }),
+    localCreditCardId: integer("local_credit_card_id").references(() => creditCards.id, { onDelete: "set null" }),
+    syncEnabled: boolean("sync_enabled").default(true).notNull(),
+    syncBalance: boolean("sync_balance").default(true).notNull(),
+    lastSyncedAt: timestamp("last_synced_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("open_finance_links_user_ext_acc_idx").on(table.userId, table.externalAccountId),
+    index("open_finance_links_conn_idx").on(table.connectionId),
+  ],
+);
+
+export const openFinanceConnectionsRelations = relations(openFinanceConnections, ({ one, many }) => ({
+  user: one(users, {
+    fields: [openFinanceConnections.userId],
+    references: [users.id],
+  }),
+  accountLinks: many(openFinanceAccountLinks),
+}));
+
+export const openFinanceAccountLinksRelations = relations(openFinanceAccountLinks, ({ one }) => ({
+  user: one(users, {
+    fields: [openFinanceAccountLinks.userId],
+    references: [users.id],
+  }),
+  connection: one(openFinanceConnections, {
+    fields: [openFinanceAccountLinks.connectionId],
+    references: [openFinanceConnections.id],
+  }),
+  localAccount: one(accounts, {
+    fields: [openFinanceAccountLinks.localAccountId],
+    references: [accounts.id],
+  }),
+  localCreditCard: one(creditCards, {
+    fields: [openFinanceAccountLinks.localCreditCardId],
+    references: [creditCards.id],
+  }),
+}));
+

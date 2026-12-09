@@ -6,7 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AlertCircle, CheckCircle2, FileText, Upload } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, FileText, Landmark, Upload } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 type ImportResult = {
@@ -70,6 +71,30 @@ export default function ImportPage() {
           Faça o upload do seu arquivo CSV contendo os registros de despesas, receitas ou transferências.
         </p>
       </div>
+
+      <Card className="border-primary/25 bg-primary/[0.06]">
+        <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary border border-primary/25">
+              <Landmark className="w-5 h-5" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold text-foreground">
+                Sincronização automática via Open Finance (Pluggy)
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Conecte seus bancos e cartões diretamente para importar saldos e transações sem arquivos CSV.
+              </p>
+            </div>
+          </div>
+          <Button asChild variant="outline" size="sm" className="shrink-0 rounded-xl border-primary/30 hover:bg-primary/15">
+            <Link href="/open-finance">
+              Configurar Open Finance
+              <ArrowRight className="w-4 h-4 ml-1.5" />
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
 
       <Tabs
         value={activeTab}

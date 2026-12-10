@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 import {
   Bot,
   CreditCard,
-  Download,
   HandCoins,
   Home,
   Landmark,
@@ -39,8 +38,7 @@ const moreItems = [
   { name: "Empréstimos", href: "/loans", icon: HandCoins },
   { name: "Mercado", href: "/market", icon: ShoppingCart },
   { name: "Categorias", href: "/categories", icon: PieChart },
-  { name: "Open Finance", href: "/open-finance", icon: RefreshCw },
-  { name: "Importar", href: "/import", icon: Download },
+  { name: "Open Finance", href: "/import", icon: RefreshCw },
   { name: "Assistente AI", href: "/assistant", icon: Bot },
 ];
 

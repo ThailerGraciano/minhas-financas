@@ -14,7 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
-  Download,
   HandCoins,
   Home,
   Landmark,
@@ -57,8 +56,7 @@ const navItems = [
   { name: "Empréstimos", href: "/loans", icon: HandCoins },
   { name: "Mercado", href: "/market", icon: ShoppingCart },
   { name: "Categorias", href: "/categories", icon: PieChart },
-  { name: "Open Finance", href: "/open-finance", icon: RefreshCw },
-  { name: "Importar", href: "/import", icon: Download },
+  { name: "Open Finance", href: "/import", icon: RefreshCw },
   { name: "Assistente AI", href: "/assistant", icon: Bot },
 ];
 
@@ -110,11 +108,8 @@ function getPageInfo(pathname: string): { title: string; subtitle: string } {
   if (pathname.startsWith("/settings")) {
     return { title: "Configurações", subtitle: "Preferências" };
   }
-  if (pathname.startsWith("/open-finance")) {
-    return { title: "Open Finance", subtitle: "Sincronização Bancária Pluggy" };
-  }
-  if (pathname.startsWith("/import")) {
-    return { title: "Importar", subtitle: "Extratos Bancários" };
+  if (pathname.startsWith("/open-finance") || pathname.startsWith("/import")) {
+    return { title: "Open Finance", subtitle: "Integração Bancária Pluggy" };
   }
   if (pathname.startsWith("/assistant")) {
     return { title: "Assistente AI", subtitle: "Consultor Financeiro Gemini" };

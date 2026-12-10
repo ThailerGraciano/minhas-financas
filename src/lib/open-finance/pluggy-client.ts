@@ -45,9 +45,39 @@ export function getPluggyWebhookUrl(): string | undefined {
   return undefined;
 }
 
+export interface PluggyEnvDiagnostics {
+  hasClientId: boolean;
+  hasClientSecret: boolean;
+  isConfigured: boolean;
+  hasWebhookSecret: boolean;
+  webhookSecretCount: number;
+  webhookUrl: string | null;
+  includeSandbox: boolean;
+  nodeEnv: string;
+}
+
 export function shouldIncludePluggySandbox(): boolean {
   const explicit = (process.env.PLUGGY_INCLUDE_SANDBOX || "").trim().toLowerCase();
   if (explicit === "true") return true;
   if (explicit === "false") return false;
   return process.env.NODE_ENV !== "production";
 }
+
+export function getPluggyEnvDiagnostics(): PluggyEnvDiagnostics {
+  const clientId = (process.env.PLUGGY_CLIENT_ID || process.env.CLIENT_ID || "").trim();
+  const clientSecret = (process.env.PLUGGY_CLIENT_SECRET || process.env.CLIENT_SECRET || "").trim();
+  const webhookSecrets = getPluggyWebhookSecrets();
+  const webhookUrl = getPluggyWebhookUrl() ?? null;
+
+  return {
+    hasClientId: clientId.length > 0,
+    hasClientSecret: clientSecret.length > 0,
+    isConfigured: clientId.length > 0 && clientSecret.length > 0,
+    hasWebhookSecret: webhookSecrets.length > 0,
+    webhookSecretCount: webhookSecrets.length,
+    webhookUrl,
+    includeSandbox: shouldIncludePluggySandbox(),
+    nodeEnv: process.env.NODE_ENV || "development",
+  };
+}
+

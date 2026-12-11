@@ -349,6 +349,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
     stagedTransactions,
     stagedCounts,
     rollbackCandidates,
+    autoCreatedOpenFinanceCategoriesCount,
     importedTransactions,
     totalImportedTransactions,
   } = initialData;
@@ -393,6 +394,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
   // Rollback modal state
   const [rollbackDialogOpen, setRollbackDialogOpen] = useState(false);
   const [rollbackDeleteTxs, setRollbackDeleteTxs] = useState<boolean>(true);
+  const [rollbackDeleteCategories, setRollbackDeleteCategories] = useState<boolean>(true);
   const [rollbackSelectedCardIds, setRollbackSelectedCardIds] = useState<number[]>([]);
   const [rollbackSelectedAccountIds, setRollbackSelectedAccountIds] = useState<number[]>([]);
   const [isRollingBack, setIsRollingBack] = useState(false);
@@ -464,7 +466,8 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
     return list;
   }, [connections]);
 
-  const hasRollbackBanner = totalImportedTransactions > 0 || rollbackCandidates.length > 0;
+  const hasRollbackBanner =
+    totalImportedTransactions > 0 || rollbackCandidates.length > 0 || autoCreatedOpenFinanceCategoriesCount > 0;
 
   const deletableRollbackCandidatesCount = useMemo(
     () => rollbackCandidates.filter((c) => c.canSafelyDelete).length,
@@ -577,21 +580,27 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
 
   const openRollbackDialog = () => {
     setRollbackDeleteTxs(totalImportedTransactions > 0);
+    setRollbackDeleteCategories(autoCreatedOpenFinanceCategoriesCount > 0);
     setRollbackSelectedCardIds(
       rollbackCandidates
-        .filter((c) => c.kind === "credit_card" && c.canSafelyDelete && (c.pluggyTxCount > 0 || c.isLinkedToOpenFinance))
+        .filter((c) => c.kind === "credit_card" && c.canSafelyDelete)
         .map((c) => c.id),
     );
     setRollbackSelectedAccountIds(
       rollbackCandidates
-        .filter((c) => c.kind === "account" && c.canSafelyDelete && c.pluggyTxCount > 0)
+        .filter((c) => c.kind === "account" && c.canSafelyDelete)
         .map((c) => c.id),
     );
     setRollbackDialogOpen(true);
   };
 
   const handleConfirmRollback = async () => {
-    if (!rollbackDeleteTxs && rollbackSelectedCardIds.length === 0 && rollbackSelectedAccountIds.length === 0) {
+    if (
+      !rollbackDeleteTxs &&
+      !rollbackDeleteCategories &&
+      rollbackSelectedCardIds.length === 0 &&
+      rollbackSelectedAccountIds.length === 0
+    ) {
       toast.error("Selecione ao menos um item para reverter/limpar.");
       return;
     }
@@ -602,6 +611,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
         deletePluggyTransactions: rollbackDeleteTxs,
         deleteAccountIds: rollbackSelectedAccountIds,
         deleteCreditCardIds: rollbackSelectedCardIds,
+        deleteEmptyOpenFinanceCategories: rollbackDeleteCategories,
       });
 
       if (!res.success) {
@@ -618,6 +628,9 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
       }
       if (res.deletedAccountsCount > 0) {
         parts.push(`${res.deletedAccountsCount} conta(s) removidas`);
+      }
+      if (res.deletedCategoriesCount > 0) {
+        parts.push(`${res.deletedCategoriesCount} categoria(s) Open Finance removidas`);
       }
 
       toast.success(
@@ -1358,7 +1371,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
               </div>
               <div className="space-y-1">
                 <h2 className="text-sm sm:text-base font-semibold text-foreground">
-                  Reverter importação automática / Limpar cartão criado
+                  Reverter importação automática / Limpar conta, cartão e categoria criados
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   {totalImportedTransactions > 0 ? (
@@ -1367,14 +1380,24 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                       {totalImportedTransactions === 1 ? "lançamento importado" : "lançamentos importados"} via Pluggy no
                       seu extrato
                       {deletableRollbackCandidatesCount > 0
-                        ? ` e ${deletableRollbackCandidatesCount} conta/cartão sem lançamentos manuais elegível para exclusão`
+                        ? ` e ${deletableRollbackCandidatesCount} ${
+                            deletableRollbackCandidatesCount === 1
+                              ? "conta/cartão sem lançamentos manuais elegível"
+                              : "contas/cartões sem lançamentos manuais elegíveis"
+                          } para exclusão`
+                        : ""}
+                      {autoCreatedOpenFinanceCategoriesCount > 0
+                        ? ` (+ ${autoCreatedOpenFinanceCategoriesCount} categoria(s) Open Finance)`
                         : ""}
                       .
                     </>
                   ) : (
                     <>
-                      Existem {rollbackCandidates.length} cartão(ões)/conta(s) vinculados que você pode revisar ou limpar
-                      com segurança.
+                      Existem{" "}
+                      {rollbackCandidates.length > 0
+                        ? `${rollbackCandidates.length} cartão(ões)/conta(s) vinculados`
+                        : `${autoCreatedOpenFinanceCategoriesCount} categoria(s) Open Finance`}{" "}
+                      que você pode limpar com segurança.
                     </>
                   )}{" "}
                   Cartões/contas que possuem lançamentos manuais ou fixos permanecem protegidos.
@@ -3323,11 +3346,11 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-rose-400">
               <RotateCcw className="w-5 h-5" />
-              Reverter Importação Pluggy &amp; Limpar Cartões Criados
+              Reverter Importação Pluggy &amp; Limpar Itens Criados
             </DialogTitle>
             <DialogDescription>
-              Escolha exatamente o que deseja remover. Saldos afetados serão revertidos automaticamente e nenhum cartão
-              ou conta com lançamentos manuais/fixos será apagado.
+              Escolha exatamente o que deseja remover. Contas, cartões e categorias que possuam lançamentos manuais ou
+              fixos ficam protegidos e nunca são apagados.
             </DialogDescription>
           </DialogHeader>
 
@@ -3345,11 +3368,33 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
                   Excluir lançamentos importados automaticamente ({totalImportedTransactions})
                 </div>
                 <div className="text-muted-foreground">
-                  Apaga apenas transações marcadas com origem <code className="font-mono">pluggy:</code> e recalcula os
-                  saldos das contas existentes. Lançamentos manuais nunca são removidos.
+                  Apaga transações rastreadas da Pluggy (<code className="font-mono">pluggy:</code> / assinatura Open
+                  Finance) sem distorcer o saldo de contas mantidas. Lançamentos manuais nunca são removidos.
                 </div>
               </div>
             </label>
+
+            {autoCreatedOpenFinanceCategoriesCount > 0 && (
+              <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/30 p-3.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rollbackDeleteCategories}
+                  onChange={(e) => setRollbackDeleteCategories(e.target.checked)}
+                  disabled={isRollingBack}
+                  className="mt-1 h-4 w-4 rounded border-white/30 bg-black/50 accent-rose-500 cursor-pointer shrink-0"
+                />
+                <div className="space-y-0.5 text-xs">
+                  <div className="font-semibold text-foreground">
+                    Excluir categoria(s) &ldquo;Open Finance&rdquo; criadas automaticamente (
+                    {autoCreatedOpenFinanceCategoriesCount})
+                  </div>
+                  <div className="text-muted-foreground">
+                    Remove a categoria automática criada na importação antiga caso fique vazia (sem lançamentos manuais,
+                    fixos ou orçamentos).
+                  </div>
+                </div>
+              </label>
+            )}
 
             {rollbackCandidates.length > 0 && (
               <div className="space-y-2">

@@ -4,10 +4,12 @@ import { auth } from "@/auth";
 import { db } from "@/db";
 import {
   accounts,
+  budgets,
   categories,
   creditCards,
   fixedTransactionOverrides,
   fixedTransactions,
+  marketReceiptTransactions,
   openFinanceAccountLinks,
   openFinanceConnections,
   openFinanceStagedTransactions,
@@ -42,7 +44,7 @@ import {
   type SyncConnectionResult,
 } from "@/lib/open-finance/sync-service";
 import { addDays, endOfMonth, format, parseISO, subDays } from "date-fns";
-import { and, asc, desc, eq, gte, inArray, isNull, like, lt, lte, ne, not, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, ne, not, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -189,6 +191,7 @@ export interface OpenFinanceOverviewData {
     ignored: number;
   };
   rollbackCandidates: RollbackCandidateView[];
+  autoCreatedOpenFinanceCategoriesCount: number;
   importedTransactions: ImportedPluggyTransactionView[];
   totalImportedTransactions: number;
 }
@@ -349,7 +352,36 @@ const rollbackSchema = z.object({
   deletePluggyTransactions: z.boolean(),
   deleteAccountIds: z.array(z.number().int().positive()),
   deleteCreditCardIds: z.array(z.number().int().positive()),
+  deleteEmptyOpenFinanceCategories: z.boolean().optional().default(true),
 });
+
+function buildPluggyTransactionFilter() {
+  return or(
+    like(transactions.importHash, "pluggy:%"),
+    like(transactions.observations, "Importado via Open Finance (Pluggy)%"),
+  )!;
+}
+
+function buildNonPluggyTransactionFilter() {
+  return and(
+    or(isNull(transactions.importHash), not(like(transactions.importHash, "pluggy:%"))),
+    or(isNull(transactions.observations), not(like(transactions.observations, "Importado via Open Finance (Pluggy)%"))),
+  )!;
+}
+
+function isLikelyAutoCreatedPluggyName(name: string, connectionNames: readonly string[]): boolean {
+  const normalized = name.trim().toLowerCase();
+  if (normalized.startsWith("meupluggy -") || normalized.startsWith("pluggy -")) {
+    return true;
+  }
+  for (const connName of connectionNames) {
+    const prefix = `${connName.trim().toLowerCase()} -`;
+    if (prefix.length > 2 && normalized.startsWith(prefix)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 const updateStagedDraftSchema = z.object({
   id: z.string().uuid("ID do lançamento em revisão inválido."),
@@ -419,6 +451,7 @@ function revalidateFinancePaths() {
   revalidatePath("/open-finance");
   revalidatePath("/accounts");
   revalidatePath("/credit-cards");
+  revalidatePath("/categories");
   revalidatePath("/transactions");
   revalidatePath("/planning");
   revalidatePath("/");
@@ -624,13 +657,13 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
         .leftJoin(accounts, eq(transactions.accountId, accounts.id))
         .leftJoin(creditCards, eq(transactions.creditCardId, creditCards.id))
         .leftJoin(categories, eq(transactions.categoryId, categories.id))
-        .where(and(eq(transactions.userId, userId), like(transactions.importHash, "pluggy:%")))
+        .where(and(eq(transactions.userId, userId), buildPluggyTransactionFilter()))
         .orderBy(desc(transactions.launchDate), desc(transactions.id))
         .limit(200),
       db
         .select({ count: sql<number>`count(*)::int` })
         .from(transactions)
-        .where(and(eq(transactions.userId, userId), like(transactions.importHash, "pluggy:%"))),
+        .where(and(eq(transactions.userId, userId), buildPluggyTransactionFilter())),
     ]);
 
     importedTransactions = importedRows.map((row) => ({
@@ -724,7 +757,7 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
             and(
               eq(transactions.userId, userId),
               ne(transactions.status, "ignored"),
-              or(isNull(transactions.importHash), not(like(transactions.importHash, "pluggy:%"))),
+              buildNonPluggyTransactionFilter(),
               gte(transactions.launchDate, minWindowDate),
               lte(transactions.launchDate, maxWindowDate),
             ),
@@ -813,12 +846,14 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
       }
     }
 
+    const connectionNames = connections.map((c) => c.institutionName);
+
     const [txStatsByAccount, txStatsByCard, fixedAll, overrideAll] = await Promise.all([
       db
         .select({
           accountId: transactions.accountId,
-          pluggyCount: sql<number>`count(*) filter (where ${transactions.importHash} like 'pluggy:%')::int`,
-          manualCount: sql<number>`count(*) filter (where ${transactions.importHash} is null or ${transactions.importHash} not like 'pluggy:%')::int`,
+          pluggyCount: sql<number>`count(*) filter (where ${transactions.importHash} like 'pluggy:%' or ${transactions.observations} like 'Importado via Open Finance (Pluggy)%')::int`,
+          manualCount: sql<number>`count(*) filter (where (${transactions.importHash} is null or ${transactions.importHash} not like 'pluggy:%') and (${transactions.observations} is null or ${transactions.observations} not like 'Importado via Open Finance (Pluggy)%'))::int`,
         })
         .from(transactions)
         .where(and(eq(transactions.userId, userId), sql`${transactions.accountId} is not null`))
@@ -826,8 +861,8 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
       db
         .select({
           creditCardId: transactions.creditCardId,
-          pluggyCount: sql<number>`count(*) filter (where ${transactions.importHash} like 'pluggy:%')::int`,
-          manualCount: sql<number>`count(*) filter (where ${transactions.importHash} is null or ${transactions.importHash} not like 'pluggy:%')::int`,
+          pluggyCount: sql<number>`count(*) filter (where ${transactions.importHash} like 'pluggy:%' or ${transactions.observations} like 'Importado via Open Finance (Pluggy)%')::int`,
+          manualCount: sql<number>`count(*) filter (where (${transactions.importHash} is null or ${transactions.importHash} not like 'pluggy:%') and (${transactions.observations} is null or ${transactions.observations} not like 'Importado via Open Finance (Pluggy)%'))::int`,
         })
         .from(transactions)
         .where(and(eq(transactions.userId, userId), sql`${transactions.creditCardId} is not null`))
@@ -881,9 +916,12 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
     for (const card of localCreditCards) {
       const stats = cardStatsMap.get(card.id) ?? { pluggy: 0, manual: 0 };
       const isLinked = linkedCardIds.has(card.id);
-      if (!isLinked && stats.pluggy === 0) continue;
-
       const fixedTxCount = fixedCountByCard.get(card.id) ?? 0;
+      const matchesAutoName =
+        stats.manual === 0 && fixedTxCount === 0 && isLikelyAutoCreatedPluggyName(card.name, connectionNames);
+
+      if (!isLinked && stats.pluggy === 0 && !matchesAutoName) continue;
+
       candidates.push({
         kind: "credit_card",
         id: card.id,
@@ -899,9 +937,12 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
     for (const acc of localAccounts) {
       const stats = accStatsMap.get(acc.id) ?? { pluggy: 0, manual: 0 };
       const isLinked = linkedAccountIds.has(acc.id);
-      if (!isLinked && stats.pluggy === 0) continue;
-
       const fixedTxCount = fixedCountByAccount.get(acc.id) ?? 0;
+      const matchesAutoName =
+        stats.manual === 0 && fixedTxCount === 0 && isLikelyAutoCreatedPluggyName(acc.name, connectionNames);
+
+      if (!isLinked && stats.pluggy === 0 && !matchesAutoName) continue;
+
       candidates.push({
         kind: "account",
         id: acc.id,
@@ -919,6 +960,10 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
     console.error("Error computing rollback candidates:", error);
   }
 
+  const autoCreatedOpenFinanceCategoriesCount = userCategories.filter(
+    (c) => c.name.trim().toLowerCase() === "open finance",
+  ).length;
+
   return {
     loadError: errors.length > 0 ? errors.join(" | ") : null,
     diagnostics,
@@ -934,6 +979,7 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
     stagedTransactions,
     stagedCounts,
     rollbackCandidates,
+    autoCreatedOpenFinanceCategoriesCount,
     importedTransactions,
     totalImportedTransactions,
   };
@@ -1060,12 +1106,14 @@ export async function rollbackPluggyImportedData(input: {
   deletePluggyTransactions: boolean;
   deleteAccountIds: number[];
   deleteCreditCardIds: number[];
+  deleteEmptyOpenFinanceCategories?: boolean;
 }): Promise<
   | {
       success: true;
       deletedTransactionsCount: number;
       deletedCardsCount: number;
       deletedAccountsCount: number;
+      deletedCategoriesCount: number;
       skippedProtectedNames: string[];
     }
   | { success: false; error: string }
@@ -1093,9 +1141,28 @@ export async function rollbackPluggyImportedData(input: {
     let deletedTransactionsCount = 0;
     let deletedCardsCount = 0;
     let deletedAccountsCount = 0;
+    let deletedCategoriesCount = 0;
     const skippedProtectedNames: string[] = [];
 
     await db.transaction(async (tx) => {
+      const approvedTxIdSet = new Set<number>();
+      if (hasStagingTable) {
+        const approvedRows = await tx
+          .select({ approvedTransactionId: openFinanceStagedTransactions.approvedTransactionId })
+          .from(openFinanceStagedTransactions)
+          .where(
+            and(
+              eq(openFinanceStagedTransactions.userId, userId),
+              isNotNull(openFinanceStagedTransactions.approvedTransactionId),
+            ),
+          );
+        for (const row of approvedRows) {
+          if (row.approvedTransactionId !== null) {
+            approvedTxIdSet.add(row.approvedTransactionId);
+          }
+        }
+      }
+
       if (parsed.data.deletePluggyTransactions) {
         const pluggyTxs = await tx
           .select({
@@ -1107,11 +1174,18 @@ export async function rollbackPluggyImportedData(input: {
             parentTransactionId: transactions.parentTransactionId,
           })
           .from(transactions)
-          .where(and(eq(transactions.userId, userId), like(transactions.importHash, "pluggy:%")));
+          .where(and(eq(transactions.userId, userId), buildPluggyTransactionFilter()));
 
         if (pluggyTxs.length > 0) {
           for (const ptx of pluggyTxs) {
-            if (ptx.accountId !== null && !deleteAccountSet.has(ptx.accountId) && ptx.status === "paid") {
+            // Apenas lançamentos aprovados pela nova fila aplicaram delta de saldo;
+            // a importação legada antiga não aplicava delta ao inserir transações.
+            if (
+              approvedTxIdSet.has(ptx.id) &&
+              ptx.accountId !== null &&
+              !deleteAccountSet.has(ptx.accountId) &&
+              ptx.status === "paid"
+            ) {
               await applyBalanceDelta(
                 tx,
                 ptx.accountId,
@@ -1125,6 +1199,12 @@ export async function rollbackPluggyImportedData(input: {
             }
           }
 
+          const pluggyTxIds = pluggyTxs.map((t) => t.id);
+          for (let i = 0; i < pluggyTxIds.length; i += 200) {
+            const chunk = pluggyTxIds.slice(i, i + 200);
+            await tx.delete(marketReceiptTransactions).where(inArray(marketReceiptTransactions.transactionId, chunk));
+          }
+
           if (hasStagingTable) {
             await tx
               .update(openFinanceStagedTransactions)
@@ -1134,7 +1214,7 @@ export async function rollbackPluggyImportedData(input: {
 
           const deleted = await tx
             .delete(transactions)
-            .where(and(eq(transactions.userId, userId), like(transactions.importHash, "pluggy:%")))
+            .where(and(eq(transactions.userId, userId), buildPluggyTransactionFilter()))
             .returning({ id: transactions.id });
 
           deletedTransactionsCount = deleted.length;
@@ -1260,6 +1340,54 @@ export async function rollbackPluggyImportedData(input: {
           .set({ lastSyncedAt: null, updatedAt: new Date() })
           .where(eq(openFinanceConnections.userId, userId));
       }
+
+      if (parsed.data.deleteEmptyOpenFinanceCategories) {
+        const autoCategories = await tx
+          .select({ id: categories.id, name: categories.name })
+          .from(categories)
+          .where(and(eq(categories.userId, userId), sql`lower(trim(${categories.name})) = 'open finance'`));
+
+        for (const cat of autoCategories) {
+          const [txRef, fixedRef, overrideRef, budgetRef, subRef] = await Promise.all([
+            tx
+              .select({ id: transactions.id })
+              .from(transactions)
+              .where(and(eq(transactions.userId, userId), eq(transactions.categoryId, cat.id)))
+              .limit(1),
+            tx
+              .select({ id: fixedTransactions.id })
+              .from(fixedTransactions)
+              .where(and(eq(fixedTransactions.userId, userId), eq(fixedTransactions.categoryId, cat.id)))
+              .limit(1),
+            tx
+              .select({ id: fixedTransactionOverrides.id })
+              .from(fixedTransactionOverrides)
+              .where(and(eq(fixedTransactionOverrides.userId, userId), eq(fixedTransactionOverrides.categoryId, cat.id)))
+              .limit(1),
+            tx
+              .select({ id: budgets.id })
+              .from(budgets)
+              .where(and(eq(budgets.userId, userId), eq(budgets.categoryId, cat.id)))
+              .limit(1),
+            tx
+              .select({ id: subcategories.id })
+              .from(subcategories)
+              .where(and(eq(subcategories.userId, userId), eq(subcategories.categoryId, cat.id)))
+              .limit(1),
+          ]);
+
+          if (
+            txRef.length === 0 &&
+            fixedRef.length === 0 &&
+            overrideRef.length === 0 &&
+            budgetRef.length === 0 &&
+            subRef.length === 0
+          ) {
+            await tx.delete(categories).where(and(eq(categories.id, cat.id), eq(categories.userId, userId)));
+            deletedCategoriesCount += 1;
+          }
+        }
+      }
     });
 
     revalidateFinancePaths();
@@ -1269,6 +1397,7 @@ export async function rollbackPluggyImportedData(input: {
       deletedTransactionsCount,
       deletedCardsCount,
       deletedAccountsCount,
+      deletedCategoriesCount,
       skippedProtectedNames,
     };
   } catch (error) {

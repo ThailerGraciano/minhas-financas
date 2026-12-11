@@ -1,4 +1,5 @@
 import { getAccounts } from "@/app/actions/accounts";
+import { getOpenFinanceLinksSummary } from "@/app/actions/open-finance";
 import { AccountsClientPage } from "./accounts-client-page";
 
 export const metadata = {
@@ -6,7 +7,10 @@ export const metadata = {
 };
 
 export default async function AccountsPage() {
-  const initialAccounts = await getAccounts();
+  const [initialAccounts, openFinanceSummary] = await Promise.all([
+    getAccounts(),
+    getOpenFinanceLinksSummary(),
+  ]);
 
   const mappedAccounts = initialAccounts.map((acc) => ({
     id: acc.id,
@@ -18,7 +22,10 @@ export default async function AccountsPage() {
 
   return (
     <div className="container mx-auto px-0 py-4 md:p-8">
-      <AccountsClientPage initialAccounts={mappedAccounts} />
+      <AccountsClientPage
+        initialAccounts={mappedAccounts}
+        openFinanceByAccountId={openFinanceSummary.byAccountId}
+      />
     </div>
   );
 }

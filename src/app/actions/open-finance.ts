@@ -196,6 +196,45 @@ export interface OpenFinanceOverviewData {
   totalImportedTransactions: number;
 }
 
+export interface LinkedTargetSummary {
+  linkIds: string[];
+  connectionIds: string[];
+  institutionNames: string[];
+  externalAccountNames: string[];
+  pendingCount: number;
+}
+
+export interface OpenFinanceLinksSummary {
+  isConfigured: boolean;
+  tablesReady: boolean;
+  byAccountId: Record<number, LinkedTargetSummary>;
+  byCreditCardId: Record<number, LinkedTargetSummary>;
+}
+
+export interface ScopedOpenFinanceReviewData {
+  targetKind: "account" | "credit_card";
+  targetId: number;
+  targetName: string;
+  isConfigured: boolean;
+  tablesReady: boolean;
+  links: Array<{
+    id: string;
+    connectionId: string;
+    institutionName: string;
+    externalAccountName: string;
+    externalAccountType: string;
+    lastSyncedAt: string | null;
+  }>;
+  userCategories: UserCategoryItem[];
+  userSubcategories: UserSubcategoryItem[];
+  stagedTransactions: StagedTransactionView[];
+  stagedCounts: {
+    pending: number;
+    approved: number;
+    ignored: number;
+  };
+}
+
 export interface PluggyConnectorSample {
   id: number;
   name: string;
@@ -493,6 +532,136 @@ async function checkOpenFinanceTables(): Promise<{
   }
 }
 
+const scopedTargetSchema = z.object({
+  kind: z.enum(["account", "credit_card"]),
+  id: z.number().int().positive(),
+});
+
+const syncScopedTargetSchema = z.object({
+  kind: z.enum(["account", "credit_card"]),
+  id: z.number().int().positive(),
+  daysBack: z.number().int().min(1).max(365).optional(),
+});
+
+async function buildStagedTransactionViews(params: {
+  userId: string;
+  stagedRows: Array<typeof openFinanceStagedTransactions.$inferSelect>;
+  institutionByConnectionId: Map<string, string>;
+  linkById: Map<
+    string,
+    {
+      localAccountId: number | null;
+      localCreditCardId: number | null;
+      externalAccountName: string;
+      externalAccountType: string;
+    }
+  >;
+  localAccountNameById: Map<number, string>;
+  localCardNameById: Map<number, string>;
+}): Promise<StagedTransactionView[]> {
+  const { userId, stagedRows, institutionByConnectionId, linkById, localAccountNameById, localCardNameById } = params;
+
+  const pendingRows = stagedRows.filter((row) => row.reviewStatus === "pending");
+  let manualCandidates: ExistingManualTransactionCandidate[] = [];
+
+  if (pendingRows.length > 0) {
+    let minDateStr = pendingRows[0].launchDate;
+    let maxDateStr = pendingRows[0].launchDate;
+    for (const row of pendingRows) {
+      if (row.launchDate < minDateStr) minDateStr = row.launchDate;
+      if (row.launchDate > maxDateStr) maxDateStr = row.launchDate;
+    }
+    const minWindowDate = format(subDays(parseISO(minDateStr), 5), "yyyy-MM-dd");
+    const maxWindowDate = format(addDays(parseISO(maxDateStr), 5), "yyyy-MM-dd");
+
+    manualCandidates = await db
+      .select({
+        id: transactions.id,
+        type: transactions.type,
+        amount: transactions.amount,
+        description: transactions.description,
+        launchDate: transactions.launchDate,
+        dueDate: transactions.dueDate,
+        accountId: transactions.accountId,
+        creditCardId: transactions.creditCardId,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          ne(transactions.status, "ignored"),
+          buildNonPluggyTransactionFilter(),
+          gte(transactions.launchDate, minWindowDate),
+          lte(transactions.launchDate, maxWindowDate),
+        ),
+      );
+  }
+
+  return stagedRows.map((row) => {
+    const link = linkById.get(row.accountLinkId);
+    const localAccountId = link?.localAccountId ?? null;
+    const localCreditCardId = link?.localCreditCardId ?? null;
+    const localTargetName =
+      localCreditCardId !== null
+        ? (localCardNameById.get(localCreditCardId) ?? null)
+        : localAccountId !== null
+          ? (localAccountNameById.get(localAccountId) ?? null)
+          : null;
+
+    const possibleDuplicate =
+      row.reviewStatus === "pending"
+        ? findPossibleDuplicate(
+            {
+              type: row.type,
+              amount: row.amount,
+              launchDate: row.launchDate,
+              dueDate: row.dueDate,
+              localAccountId,
+              localCreditCardId,
+            },
+            manualCandidates,
+          )
+        : null;
+
+    const normalizedType: "income" | "expense" | "credit_card_expense" =
+      row.type === "income" || row.type === "credit_card_expense" ? row.type : "expense";
+    const normalizedTxStatus: "paid" | "pending" = row.txStatus === "pending" ? "pending" : "paid";
+    const normalizedReviewStatus: "pending" | "approved" | "ignored" =
+      row.reviewStatus === "approved" || row.reviewStatus === "ignored" ? row.reviewStatus : "pending";
+
+    return {
+      id: row.id,
+      connectionId: row.connectionId,
+      accountLinkId: row.accountLinkId,
+      externalTransactionId: row.externalTransactionId,
+      importHash: row.importHash,
+      rawDescription: row.rawDescription,
+      editedDescription: row.editedDescription,
+      type: normalizedType,
+      amount: row.amount,
+      launchDate: row.launchDate,
+      dueDate: row.dueDate,
+      competencyMonth: row.competencyMonth,
+      invoiceMonth: row.invoiceMonth,
+      txStatus: normalizedTxStatus,
+      pluggyCategory: row.pluggyCategory,
+      suggestedCategoryId: row.suggestedCategoryId,
+      suggestedSubcategoryId: row.suggestedSubcategoryId,
+      installmentCurrent: row.installmentCurrent,
+      installmentTotal: row.installmentTotal,
+      reviewStatus: normalizedReviewStatus,
+      approvedTransactionId: row.approvedTransactionId,
+      institutionName: institutionByConnectionId.get(row.connectionId) ?? "Instituição",
+      externalAccountName: link?.externalAccountName ?? "Conta externa",
+      externalAccountType: link?.externalAccountType ?? "BANK",
+      localAccountId,
+      localCreditCardId,
+      localTargetName,
+      possibleDuplicate,
+    };
+  });
+}
+
 export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData> {
   const session = await auth();
   const userId = session?.user?.id;
@@ -718,115 +887,23 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
         else if (c.reviewStatus === "ignored") stagedCounts.ignored = c.count;
       }
 
-      const connectionById = new Map(connections.map((c) => [c.id, c]));
+      const institutionByConnectionId = new Map(connections.map((c) => [c.id, c.institutionName]));
       const linkById = new Map<string, OpenFinanceAccountLinkView>();
       for (const conn of connections) {
         for (const link of conn.accountLinks) {
           linkById.set(link.id, link);
         }
       }
-      const localAccountById = new Map(localAccounts.map((a) => [a.id, a]));
-      const localCardById = new Map(localCreditCards.map((c) => [c.id, c]));
+      const localAccountNameById = new Map(localAccounts.map((a) => [a.id, a.name]));
+      const localCardNameById = new Map(localCreditCards.map((c) => [c.id, c.name]));
 
-      const pendingRows = stagedRows.filter((row) => row.reviewStatus === "pending");
-      let manualCandidates: ExistingManualTransactionCandidate[] = [];
-
-      if (pendingRows.length > 0) {
-        let minDateStr = pendingRows[0].launchDate;
-        let maxDateStr = pendingRows[0].launchDate;
-        for (const row of pendingRows) {
-          if (row.launchDate < minDateStr) minDateStr = row.launchDate;
-          if (row.launchDate > maxDateStr) maxDateStr = row.launchDate;
-        }
-        const minWindowDate = format(subDays(parseISO(minDateStr), 5), "yyyy-MM-dd");
-        const maxWindowDate = format(addDays(parseISO(maxDateStr), 5), "yyyy-MM-dd");
-
-        manualCandidates = await db
-          .select({
-            id: transactions.id,
-            type: transactions.type,
-            amount: transactions.amount,
-            description: transactions.description,
-            launchDate: transactions.launchDate,
-            dueDate: transactions.dueDate,
-            accountId: transactions.accountId,
-            creditCardId: transactions.creditCardId,
-          })
-          .from(transactions)
-          .where(
-            and(
-              eq(transactions.userId, userId),
-              ne(transactions.status, "ignored"),
-              buildNonPluggyTransactionFilter(),
-              gte(transactions.launchDate, minWindowDate),
-              lte(transactions.launchDate, maxWindowDate),
-            ),
-          );
-      }
-
-      stagedTransactions = stagedRows.map((row) => {
-        const conn = connectionById.get(row.connectionId);
-        const link = linkById.get(row.accountLinkId);
-        const localAccountId = link?.localAccountId ?? null;
-        const localCreditCardId = link?.localCreditCardId ?? null;
-        const localTargetName =
-          localCreditCardId !== null
-            ? (localCardById.get(localCreditCardId)?.name ?? null)
-            : localAccountId !== null
-              ? (localAccountById.get(localAccountId)?.name ?? null)
-              : null;
-
-        const possibleDuplicate =
-          row.reviewStatus === "pending"
-            ? findPossibleDuplicate(
-                {
-                  type: row.type,
-                  amount: row.amount,
-                  launchDate: row.launchDate,
-                  dueDate: row.dueDate,
-                  localAccountId,
-                  localCreditCardId,
-                },
-                manualCandidates,
-              )
-            : null;
-
-        const normalizedType: "income" | "expense" | "credit_card_expense" =
-          row.type === "income" || row.type === "credit_card_expense" ? row.type : "expense";
-        const normalizedTxStatus: "paid" | "pending" = row.txStatus === "pending" ? "pending" : "paid";
-        const normalizedReviewStatus: "pending" | "approved" | "ignored" =
-          row.reviewStatus === "approved" || row.reviewStatus === "ignored" ? row.reviewStatus : "pending";
-
-        return {
-          id: row.id,
-          connectionId: row.connectionId,
-          accountLinkId: row.accountLinkId,
-          externalTransactionId: row.externalTransactionId,
-          importHash: row.importHash,
-          rawDescription: row.rawDescription,
-          editedDescription: row.editedDescription,
-          type: normalizedType,
-          amount: row.amount,
-          launchDate: row.launchDate,
-          dueDate: row.dueDate,
-          competencyMonth: row.competencyMonth,
-          invoiceMonth: row.invoiceMonth,
-          txStatus: normalizedTxStatus,
-          pluggyCategory: row.pluggyCategory,
-          suggestedCategoryId: row.suggestedCategoryId,
-          suggestedSubcategoryId: row.suggestedSubcategoryId,
-          installmentCurrent: row.installmentCurrent,
-          installmentTotal: row.installmentTotal,
-          reviewStatus: normalizedReviewStatus,
-          approvedTransactionId: row.approvedTransactionId,
-          institutionName: conn?.institutionName ?? "Instituição",
-          externalAccountName: link?.externalAccountName ?? "Conta externa",
-          externalAccountType: link?.externalAccountType ?? "BANK",
-          localAccountId,
-          localCreditCardId,
-          localTargetName,
-          possibleDuplicate,
-        };
+      stagedTransactions = await buildStagedTransactionViews({
+        userId,
+        stagedRows,
+        institutionByConnectionId,
+        linkById,
+        localAccountNameById,
+        localCardNameById,
       });
     } catch (error) {
       console.error("Error loading Open Finance staged transactions:", error);
@@ -1579,6 +1656,7 @@ export async function approveStagedTransactions(
 
     let approvedCount = 0;
     let skippedAlreadyExistsCount = 0;
+    const touchedCreditCardIds = new Set<number>();
     const now = new Date();
 
     await db.transaction(async (tx) => {
@@ -1597,6 +1675,7 @@ export async function approveStagedTransactions(
         if (item.type === "credit_card_expense") {
           const card = cardById.get(link.localCreditCardId!)!;
           finalCreditCardId = card.id;
+          touchedCreditCardIds.add(card.id);
           finalInvoiceMonth =
             item.invoiceMonth ||
             staged.invoiceMonth ||
@@ -1682,6 +1761,9 @@ export async function approveStagedTransactions(
     });
 
     revalidateFinancePaths();
+    for (const cardId of touchedCreditCardIds) {
+      revalidatePath(`/credit-cards/${cardId}`);
+    }
 
     return {
       success: true,
@@ -2472,3 +2554,420 @@ export async function disconnectOpenFinanceConnection(
     };
   }
 }
+
+export async function getOpenFinanceLinksSummary(): Promise<OpenFinanceLinksSummary> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  const configured = isPluggyConfigured();
+
+  if (!userId) {
+    return {
+      isConfigured: configured,
+      tablesReady: false,
+      byAccountId: {},
+      byCreditCardId: {},
+    };
+  }
+
+  const { tablesReady, existingTables } = await checkOpenFinanceTables();
+  const hasCore =
+    existingTables.has("open_finance_connections") && existingTables.has("open_finance_account_links");
+  const hasStaging = existingTables.has("open_finance_staged_transactions");
+
+  if (!hasCore) {
+    return {
+      isConfigured: configured,
+      tablesReady: false,
+      byAccountId: {},
+      byCreditCardId: {},
+    };
+  }
+
+  try {
+    const [links, conns, pendingByLinkRows] = await Promise.all([
+      db
+        .select()
+        .from(openFinanceAccountLinks)
+        .where(eq(openFinanceAccountLinks.userId, userId)),
+      db
+        .select({
+          id: openFinanceConnections.id,
+          institutionName: openFinanceConnections.institutionName,
+        })
+        .from(openFinanceConnections)
+        .where(eq(openFinanceConnections.userId, userId)),
+      hasStaging
+        ? db
+            .select({
+              accountLinkId: openFinanceStagedTransactions.accountLinkId,
+              count: sql<number>`count(*)::int`,
+            })
+            .from(openFinanceStagedTransactions)
+            .where(
+              and(
+                eq(openFinanceStagedTransactions.userId, userId),
+                eq(openFinanceStagedTransactions.reviewStatus, "pending"),
+              ),
+            )
+            .groupBy(openFinanceStagedTransactions.accountLinkId)
+        : Promise.resolve([] as Array<{ accountLinkId: string; count: number }>),
+    ]);
+
+    const institutionByConnId = new Map(conns.map((c) => [c.id, c.institutionName]));
+    const pendingByLinkId = new Map(pendingByLinkRows.map((r) => [r.accountLinkId, r.count]));
+
+    interface MutableSummary {
+      linkIds: Set<string>;
+      connectionIds: Set<string>;
+      institutionNames: Set<string>;
+      externalAccountNames: Set<string>;
+      pendingCount: number;
+    }
+
+    const accountBuckets = new Map<number, MutableSummary>();
+    const cardBuckets = new Map<number, MutableSummary>();
+
+    const getOrCreate = (map: Map<number, MutableSummary>, targetId: number): MutableSummary => {
+      const existing = map.get(targetId);
+      if (existing) return existing;
+      const created: MutableSummary = {
+        linkIds: new Set<string>(),
+        connectionIds: new Set<string>(),
+        institutionNames: new Set<string>(),
+        externalAccountNames: new Set<string>(),
+        pendingCount: 0,
+      };
+      map.set(targetId, created);
+      return created;
+    };
+
+    for (const link of links) {
+      const instName = institutionByConnId.get(link.connectionId) ?? "Open Finance";
+      const linkPending = pendingByLinkId.get(link.id) ?? 0;
+
+      if (link.localAccountId !== null) {
+        const bucket = getOrCreate(accountBuckets, link.localAccountId);
+        bucket.linkIds.add(link.id);
+        bucket.connectionIds.add(link.connectionId);
+        bucket.institutionNames.add(instName);
+        bucket.externalAccountNames.add(link.externalAccountName);
+        bucket.pendingCount += linkPending;
+      }
+
+      if (link.localCreditCardId !== null) {
+        const bucket = getOrCreate(cardBuckets, link.localCreditCardId);
+        bucket.linkIds.add(link.id);
+        bucket.connectionIds.add(link.connectionId);
+        bucket.institutionNames.add(instName);
+        bucket.externalAccountNames.add(link.externalAccountName);
+        bucket.pendingCount += linkPending;
+      }
+    }
+
+    const byAccountId: Record<number, LinkedTargetSummary> = {};
+    for (const [id, bucket] of accountBuckets.entries()) {
+      byAccountId[id] = {
+        linkIds: Array.from(bucket.linkIds),
+        connectionIds: Array.from(bucket.connectionIds),
+        institutionNames: Array.from(bucket.institutionNames),
+        externalAccountNames: Array.from(bucket.externalAccountNames),
+        pendingCount: bucket.pendingCount,
+      };
+    }
+
+    const byCreditCardId: Record<number, LinkedTargetSummary> = {};
+    for (const [id, bucket] of cardBuckets.entries()) {
+      byCreditCardId[id] = {
+        linkIds: Array.from(bucket.linkIds),
+        connectionIds: Array.from(bucket.connectionIds),
+        institutionNames: Array.from(bucket.institutionNames),
+        externalAccountNames: Array.from(bucket.externalAccountNames),
+        pendingCount: bucket.pendingCount,
+      };
+    }
+
+    return {
+      isConfigured: configured,
+      tablesReady,
+      byAccountId,
+      byCreditCardId,
+    };
+  } catch (error) {
+    console.error("Error loading Open Finance links summary:", error);
+    return {
+      isConfigured: configured,
+      tablesReady: false,
+      byAccountId: {},
+      byCreditCardId: {},
+    };
+  }
+}
+
+export async function getScopedOpenFinanceReviewData(input: {
+  kind: "account" | "credit_card";
+  id: number;
+}): Promise<ScopedOpenFinanceReviewData | null> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return null;
+  }
+
+  const parsed = scopedTargetSchema.safeParse(input);
+  if (!parsed.success) {
+    return null;
+  }
+
+  let targetName: string | null = null;
+  if (parsed.data.kind === "account") {
+    const [acc] = await db
+      .select({ id: accounts.id, name: accounts.name })
+      .from(accounts)
+      .where(and(eq(accounts.id, parsed.data.id), eq(accounts.userId, userId)))
+      .limit(1);
+    targetName = acc?.name ?? null;
+  } else {
+    const [card] = await db
+      .select({ id: creditCards.id, name: creditCards.name })
+      .from(creditCards)
+      .where(and(eq(creditCards.id, parsed.data.id), eq(creditCards.userId, userId)))
+      .limit(1);
+    targetName = card?.name ?? null;
+  }
+
+  if (!targetName) {
+    return null;
+  }
+
+  const configured = isPluggyConfigured();
+  const { tablesReady, existingTables } = await checkOpenFinanceTables();
+  const hasCore =
+    existingTables.has("open_finance_connections") && existingTables.has("open_finance_account_links");
+  const hasStaging = existingTables.has("open_finance_staged_transactions");
+
+  const [userCategories, userSubcategories] = await Promise.all([
+    db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        type: categories.type,
+        icon: categories.icon,
+      })
+      .from(categories)
+      .where(eq(categories.userId, userId))
+      .orderBy(asc(categories.name)),
+    db
+      .select({
+        id: subcategories.id,
+        categoryId: subcategories.categoryId,
+        name: subcategories.name,
+      })
+      .from(subcategories)
+      .where(eq(subcategories.userId, userId))
+      .orderBy(asc(subcategories.name)),
+  ]);
+
+  if (!hasCore) {
+    return {
+      targetKind: parsed.data.kind,
+      targetId: parsed.data.id,
+      targetName,
+      isConfigured: configured,
+      tablesReady: false,
+      links: [],
+      userCategories,
+      userSubcategories,
+      stagedTransactions: [],
+      stagedCounts: { pending: 0, approved: 0, ignored: 0 },
+    };
+  }
+
+  const linkCondition =
+    parsed.data.kind === "account"
+      ? eq(openFinanceAccountLinks.localAccountId, parsed.data.id)
+      : eq(openFinanceAccountLinks.localCreditCardId, parsed.data.id);
+
+  const [targetLinks, conns] = await Promise.all([
+    db
+      .select()
+      .from(openFinanceAccountLinks)
+      .where(and(eq(openFinanceAccountLinks.userId, userId), linkCondition)),
+    db
+      .select({
+        id: openFinanceConnections.id,
+        institutionName: openFinanceConnections.institutionName,
+      })
+      .from(openFinanceConnections)
+      .where(eq(openFinanceConnections.userId, userId)),
+  ]);
+
+  const institutionByConnectionId = new Map(conns.map((c) => [c.id, c.institutionName]));
+  const scopedLinks = targetLinks.map((link) => ({
+    id: link.id,
+    connectionId: link.connectionId,
+    institutionName: institutionByConnectionId.get(link.connectionId) ?? "Open Finance",
+    externalAccountName: link.externalAccountName,
+    externalAccountType: link.externalAccountType,
+    lastSyncedAt: link.lastSyncedAt ? link.lastSyncedAt.toISOString() : null,
+  }));
+
+  const stagedCounts = { pending: 0, approved: 0, ignored: 0 };
+  let stagedTransactions: StagedTransactionView[] = [];
+
+  if (hasStaging && targetLinks.length > 0) {
+    const targetLinkIds = targetLinks.map((l) => l.id);
+
+    const [stagedRows, countRows] = await Promise.all([
+      db
+        .select()
+        .from(openFinanceStagedTransactions)
+        .where(
+          and(
+            eq(openFinanceStagedTransactions.userId, userId),
+            inArray(openFinanceStagedTransactions.accountLinkId, targetLinkIds),
+          ),
+        )
+        .orderBy(desc(openFinanceStagedTransactions.launchDate), desc(openFinanceStagedTransactions.createdAt))
+        .limit(300),
+      db
+        .select({
+          reviewStatus: openFinanceStagedTransactions.reviewStatus,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(openFinanceStagedTransactions)
+        .where(
+          and(
+            eq(openFinanceStagedTransactions.userId, userId),
+            inArray(openFinanceStagedTransactions.accountLinkId, targetLinkIds),
+          ),
+        )
+        .groupBy(openFinanceStagedTransactions.reviewStatus),
+    ]);
+
+    for (const c of countRows) {
+      if (c.reviewStatus === "pending") stagedCounts.pending = c.count;
+      else if (c.reviewStatus === "approved") stagedCounts.approved = c.count;
+      else if (c.reviewStatus === "ignored") stagedCounts.ignored = c.count;
+    }
+
+    const linkById = new Map(
+      targetLinks.map((l) => [
+        l.id,
+        {
+          localAccountId: l.localAccountId,
+          localCreditCardId: l.localCreditCardId,
+          externalAccountName: l.externalAccountName,
+          externalAccountType: l.externalAccountType,
+        },
+      ]),
+    );
+    const localAccountNameById = new Map<number, string>();
+    const localCardNameById = new Map<number, string>();
+    if (parsed.data.kind === "account") {
+      localAccountNameById.set(parsed.data.id, targetName);
+    } else {
+      localCardNameById.set(parsed.data.id, targetName);
+    }
+
+    stagedTransactions = await buildStagedTransactionViews({
+      userId,
+      stagedRows,
+      institutionByConnectionId,
+      linkById,
+      localAccountNameById,
+      localCardNameById,
+    });
+  }
+
+  return {
+    targetKind: parsed.data.kind,
+    targetId: parsed.data.id,
+    targetName,
+    isConfigured: configured,
+    tablesReady,
+    links: scopedLinks,
+    userCategories,
+    userSubcategories,
+    stagedTransactions,
+    stagedCounts,
+  };
+}
+
+export async function syncScopedOpenFinanceTarget(input: {
+  kind: "account" | "credit_card";
+  id: number;
+  daysBack?: number;
+}): Promise<
+  | { success: true; stagedNewCount: number; skippedExistingCount: number }
+  | { success: false; error: string }
+> {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) {
+      return { success: false, error: "Não autorizado." };
+    }
+
+    if (!isPluggyConfigured()) {
+      return {
+        success: false,
+        error: "Credenciais do Pluggy não configuradas no ambiente.",
+      };
+    }
+
+    const parsed = syncScopedTargetSchema.safeParse(input);
+    if (!parsed.success) {
+      return { success: false, error: "Parâmetros inválidos para sincronização." };
+    }
+
+    const { tablesReady } = await checkOpenFinanceTables();
+    if (!tablesReady) {
+      return {
+        success: false,
+        error: "Atualize as tabelas do Open Finance em /import antes de sincronizar.",
+      };
+    }
+
+    const linkCondition =
+      parsed.data.kind === "account"
+        ? eq(openFinanceAccountLinks.localAccountId, parsed.data.id)
+        : eq(openFinanceAccountLinks.localCreditCardId, parsed.data.id);
+
+    const linkedRows = await db
+      .select({ connectionId: openFinanceAccountLinks.connectionId })
+      .from(openFinanceAccountLinks)
+      .where(and(eq(openFinanceAccountLinks.userId, userId), linkCondition));
+
+    const connectionIds = Array.from(new Set(linkedRows.map((r) => r.connectionId)));
+    if (connectionIds.length === 0) {
+      return { success: false, error: "Esta conta/cartão não está vinculada ao Open Finance." };
+    }
+
+    let stagedNewCount = 0;
+    let skippedExistingCount = 0;
+
+    for (const connectionId of connectionIds) {
+      const res = await syncPluggyConnection(userId, connectionId, { daysBack: parsed.data.daysBack });
+      stagedNewCount += res.stagedNewCount;
+      skippedExistingCount += res.skippedExistingCount;
+    }
+
+    revalidateFinancePaths();
+    if (parsed.data.kind === "credit_card") {
+      revalidatePath(`/credit-cards/${parsed.data.id}`);
+    }
+
+    return {
+      success: true,
+      stagedNewCount,
+      skippedExistingCount,
+    };
+  } catch (error) {
+    console.error("Error syncing scoped Open Finance target:", error);
+    return {
+      success: false,
+      error: extractErrorMessage(error, "Falha ao buscar lançamentos do Open Finance."),
+    };
+  }
+}
+

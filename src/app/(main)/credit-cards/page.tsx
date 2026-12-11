@@ -1,4 +1,5 @@
 import { getCreditCardsWithSummary } from "@/app/actions/credit-cards";
+import { getOpenFinanceLinksSummary } from "@/app/actions/open-finance";
 import { getSettings } from "@/app/actions/settings";
 import { getDefaultCompetencyMonth } from "@/lib/date-utils";
 import { Suspense } from "react";
@@ -10,7 +11,10 @@ export const metadata = {
 };
 
 export default async function CreditCardsPage() {
-  const settingsData = await getSettings();
+  const [settingsData, openFinanceSummary] = await Promise.all([
+    getSettings(),
+    getOpenFinanceLinksSummary(),
+  ]);
   const currentMonth = getDefaultCompetencyMonth(settingsData.closingDay);
   const initialCards = await getCreditCardsWithSummary(currentMonth);
 
@@ -25,7 +29,11 @@ export default async function CreditCardsPage() {
       </div>
 
       <Suspense fallback={null}>
-        <CreditCardsClientPage closingDay={settingsData.closingDay} initialCards={initialCards} />
+        <CreditCardsClientPage
+          closingDay={settingsData.closingDay}
+          initialCards={initialCards}
+          openFinanceByCardId={openFinanceSummary.byCreditCardId}
+        />
       </Suspense>
     </div>
   );

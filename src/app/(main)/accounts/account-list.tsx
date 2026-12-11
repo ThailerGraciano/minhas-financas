@@ -1,5 +1,7 @@
 "use client";
 
+import type { LinkedTargetSummary } from "@/app/actions/open-finance";
+import { ScopedOpenFinanceTrigger } from "@/components/open-finance/scoped-open-finance-modal";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -17,12 +19,13 @@ import {
   MoreHorizontal,
   Pencil,
   PiggyBank,
+  RefreshCw,
   SlidersHorizontal,
   Utensils,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AccountFormDialog } from "./account-form-dialog";
 import { AdjustBalanceDialog } from "./adjust-balance-dialog";
 
@@ -175,9 +178,18 @@ const renderBadge = (account: Account, goalData: ReturnType<typeof getGoalData>)
   );
 };
 
-function AccountCard({ account, showBalance = true }: { account: Account; showBalance?: boolean }) {
+function AccountCard({
+  account,
+  showBalance = true,
+  openFinanceLink,
+}: {
+  account: Account;
+  showBalance?: boolean;
+  openFinanceLink?: LinkedTargetSummary;
+}) {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isAdjustOpen, setIsAdjustOpen] = useState(false);
+  const openImportBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const balanceNum = Number(account.currentBalance || 0);
   const isNegative = balanceNum < 0;
@@ -203,7 +215,7 @@ function AccountCard({ account, showBalance = true }: { account: Account; showBa
         aria-label={`Ver extrato de ${account.name}`}
       />
 
-      <div className="relative z-10 flex flex-col gap-3">
+      <div className="relative z-10 flex flex-col gap-3 pointer-events-none">
         {/* Linha 1 (Cabeçalho do Card) */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
@@ -240,6 +252,19 @@ function AccountCard({ account, showBalance = true }: { account: Account; showBa
                     Ver Extrato
                   </Link>
                 </DropdownMenuItem>
+
+                {openFinanceLink && (
+                  <DropdownMenuItem
+                    onSelect={(e) => {
+                      e.preventDefault();
+                      openImportBtnRef.current?.click();
+                    }}
+                    className="cursor-pointer"
+                  >
+                    <RefreshCw className="mr-2 h-4 w-4 text-primary" />
+                    Importar Open Finance
+                  </DropdownMenuItem>
+                )}
 
                 <DropdownMenuItem
                   onSelect={(e) => {
@@ -304,6 +329,22 @@ function AccountCard({ account, showBalance = true }: { account: Account; showBa
             )}
           </div>
         </div>
+
+        {/* Linha 4 (Ação Open Finance para conta vinculada) */}
+        {openFinanceLink && (
+          <div className="pointer-events-auto relative z-20 pt-1">
+            <ScopedOpenFinanceTrigger
+              triggerRef={openImportBtnRef}
+              targetKind="account"
+              targetId={account.id}
+              targetName={account.name}
+              pendingCount={openFinanceLink.pendingCount}
+              institutionNames={openFinanceLink.institutionNames}
+              triggerVariant="card-button"
+              buttonLabel={`Open Finance (${openFinanceLink.institutionNames[0] || "Importar"})`}
+            />
+          </div>
+        )}
       </div>
 
       <AccountFormDialog accountToEdit={account} open={isEditOpen} onOpenChange={setIsEditOpen} hideTrigger />
@@ -313,7 +354,15 @@ function AccountCard({ account, showBalance = true }: { account: Account; showBa
   );
 }
 
-export function AccountList({ accounts, showBalance = true }: { accounts: Account[]; showBalance?: boolean }) {
+export function AccountList({
+  accounts,
+  showBalance = true,
+  openFinanceByAccountId,
+}: {
+  accounts: Account[];
+  showBalance?: boolean;
+  openFinanceByAccountId?: Record<number, LinkedTargetSummary>;
+}) {
   if (accounts.length === 0) {
     return (
       <div className="text-center p-8 text-muted-foreground border rounded-2xl border-dashed border-white/10 mt-2 bg-card/60 backdrop-blur-md">
@@ -325,7 +374,12 @@ export function AccountList({ accounts, showBalance = true }: { accounts: Accoun
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
       {accounts.map((account) => (
-        <AccountCard key={account.id} account={account} showBalance={showBalance} />
+        <AccountCard
+          key={account.id}
+          account={account}
+          showBalance={showBalance}
+          openFinanceLink={openFinanceByAccountId?.[account.id]}
+        />
       ))}
     </div>
   );

@@ -3,10 +3,12 @@
 import { useCallback } from 'react';
 
 import { getTransactions } from '@/app/actions/transactions';
+import type { LinkedTargetSummary } from '@/app/actions/open-finance';
 import { groupPairedTransfers } from '@/lib/transfer-utils';
 import { TransactionList } from './transaction-list';
 import { TransactionSummaryCards } from './transaction-summary-cards';
 import { ClientDataLoader } from '@/components/client-data-loader';
+import { ScopedOpenFinanceTrigger } from '@/components/open-finance/scoped-open-finance-modal';
 import { RecentTransactionsSheet } from '@/components/recent-transactions-sheet';
 import { Button } from '@/components/ui/button';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
@@ -21,12 +23,16 @@ export function TransactionsClientPage({
   closingDay, 
   initialTransactions,
   initialAccountId,
-  accounts
+  accounts,
+  linkedOpenFinance,
+  selectedAccountName,
 }: { 
   closingDay: number; 
   initialTransactions: TransactionsData;
   initialAccountId?: number;
   accounts: { id: number; name: string }[];
+  linkedOpenFinance?: LinkedTargetSummary | null;
+  selectedAccountName?: string | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -55,7 +61,22 @@ export function TransactionsClientPage({
             {totalCount} {totalCount === 1 ? "lançamento" : "lançamentos"}
           </span>
         </div>
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex items-center gap-2 w-full md:w-auto flex-wrap">
+          {initialAccountId && linkedOpenFinance ? (
+            <ScopedOpenFinanceTrigger
+              targetKind="account"
+              targetId={initialAccountId}
+              targetName={
+                selectedAccountName ||
+                linkedOpenFinance.externalAccountNames[0] ||
+                "Conta"
+              }
+              pendingCount={linkedOpenFinance.pendingCount}
+              institutionNames={linkedOpenFinance.institutionNames}
+              triggerVariant="compact-outline"
+              buttonLabel="Open Finance"
+            />
+          ) : null}
           <RecentTransactionsSheet
             currentSelectedMonth={selectedMonth}
             trigger={

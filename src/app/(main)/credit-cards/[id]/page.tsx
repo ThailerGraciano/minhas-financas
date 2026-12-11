@@ -1,12 +1,14 @@
 import { getAccounts } from "@/app/actions/accounts";
 import { getCategories } from "@/app/actions/categories";
 import { getCreditCard, getInvoiceSummary } from "@/app/actions/credit-cards";
+import { getScopedOpenFinanceReviewData } from "@/app/actions/open-finance";
 import { CompetencyFilter } from "@/components/competency-filter";
+import { ScopedOpenFinanceTrigger } from "@/components/open-finance/scoped-open-finance-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { getDefaultCompetencyMonth } from "@/lib/date-utils";
-import { ArrowLeft, CalendarClock, CreditCard as CreditCardIcon, Sparkles } from "lucide-react";
+import { ArrowLeft, CalendarClock, CreditCard as CreditCardIcon, RefreshCw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdjustInvoiceDialog } from "./adjust-invoice-dialog";
@@ -37,11 +39,17 @@ export default async function CreditCardInvoicePage(props: {
 
   const currentMonth = monthParam || getDefaultCompetencyMonth(card.closingDay);
 
-  const [summary, accounts, categories] = await Promise.all([
+  const [summary, accounts, categories, scopedOpenFinance] = await Promise.all([
     getInvoiceSummary(id, currentMonth),
     getAccounts(),
     getCategories(),
+    getScopedOpenFinanceReviewData({ kind: "credit_card", id }),
   ]);
+
+  const isLinkedToOpenFinance = Boolean(scopedOpenFinance && scopedOpenFinance.links.length > 0);
+  const openFinanceInstitutions = scopedOpenFinance
+    ? Array.from(new Set(scopedOpenFinance.links.map((l) => l.institutionName)))
+    : [];
 
   const progressPercentage =
     summary.total_amount > 0 ? Math.round((summary.paid_amount / summary.total_amount) * 100) : 0;
@@ -155,11 +163,56 @@ export default async function CreditCardInvoicePage(props: {
         </Card>
       </div>
 
+      {/* Pending Open Finance Callout */}
+      {isLinkedToOpenFinance && scopedOpenFinance && scopedOpenFinance.stagedCounts.pending > 0 && (
+        <Card className="bg-primary/[0.08] border border-primary/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/20 text-primary">
+              <RefreshCw className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground">
+                {scopedOpenFinance.stagedCounts.pending}{" "}
+                {scopedOpenFinance.stagedCounts.pending === 1
+                  ? "lançamento do Open Finance aguardando aprovação"
+                  : "lançamentos do Open Finance aguardando aprovação"}
+              </p>
+              <p className="text-xs text-muted-foreground truncate">
+                Revise, renomeie e categorize antes de lançar na fatura de {card.name}.
+              </p>
+            </div>
+          </div>
+
+          <ScopedOpenFinanceTrigger
+            targetKind="credit_card"
+            targetId={id}
+            targetName={card.name}
+            pendingCount={scopedOpenFinance.stagedCounts.pending}
+            institutionNames={openFinanceInstitutions}
+            initialData={scopedOpenFinance}
+            triggerVariant="button"
+            buttonLabel="Revisar e Importar"
+          />
+        </Card>
+      )}
+
       {/* Expenses Table */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 sm:px-6 flex-wrap">
           <CardTitle className="text-sm md:text-lg shrink-0">Despesas da Fatura - {currentMonth}</CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {isLinkedToOpenFinance && scopedOpenFinance && (
+              <ScopedOpenFinanceTrigger
+                targetKind="credit_card"
+                targetId={id}
+                targetName={card.name}
+                pendingCount={scopedOpenFinance.stagedCounts.pending}
+                institutionNames={openFinanceInstitutions}
+                initialData={scopedOpenFinance}
+                triggerVariant="compact-outline"
+                buttonLabel="Open Finance"
+              />
+            )}
             <Button variant="outline" size="sm" className="h-8 text-xs sm:text-sm gap-2" asChild>
               <Link href={`/credit-cards/${id}/reconcile?month=${currentMonth}`}>
                 <Sparkles className="w-4 h-4 text-purple-400" />

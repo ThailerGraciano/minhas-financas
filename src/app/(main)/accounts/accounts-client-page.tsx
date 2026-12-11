@@ -1,5 +1,6 @@
 "use client";
 
+import type { LinkedTargetSummary } from "@/app/actions/open-finance";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Eye, EyeOff } from "lucide-react";
@@ -7,7 +8,13 @@ import { useMemo, useState } from "react";
 import { AccountFormDialog } from "./account-form-dialog";
 import { AccountList, type Account } from "./account-list";
 
-export function AccountsClientPage({ initialAccounts }: { initialAccounts: Account[] }) {
+export function AccountsClientPage({
+  initialAccounts,
+  openFinanceByAccountId,
+}: {
+  initialAccounts: Account[];
+  openFinanceByAccountId?: Record<number, LinkedTargetSummary>;
+}) {
   const [showBalance, setShowBalance] = useState(true);
   const [selectedFilter, setSelectedFilter] = useState("all");
 
@@ -145,7 +152,11 @@ export function AccountsClientPage({ initialAccounts }: { initialAccounts: Accou
       </div>
 
       {/* 4. Listagem de Contas */}
-      <AccountList accounts={filteredAccounts} showBalance={showBalance} />
+      <AccountList
+        accounts={filteredAccounts}
+        showBalance={showBalance}
+        openFinanceByAccountId={openFinanceByAccountId}
+      />
     </div>
   );
 }

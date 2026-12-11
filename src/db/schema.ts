@@ -277,6 +277,7 @@ export const usersRelations = relations(users, ({ many }) => ({
   loans: many(loans),
   openFinanceConnections: many(openFinanceConnections),
   openFinanceAccountLinks: many(openFinanceAccountLinks),
+  openFinanceStagedTransactions: many(openFinanceStagedTransactions),
 }));
 
 export const settingsRelations = relations(settings, ({ one }) => ({
@@ -587,15 +588,57 @@ export const openFinanceAccountLinks = pgTable(
   ],
 );
 
+export const openFinanceStagedTransactions = pgTable(
+  "open_finance_staged_transactions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    connectionId: uuid("connection_id")
+      .references(() => openFinanceConnections.id, { onDelete: "cascade" })
+      .notNull(),
+    accountLinkId: uuid("account_link_id")
+      .references(() => openFinanceAccountLinks.id, { onDelete: "cascade" })
+      .notNull(),
+    externalTransactionId: varchar("external_transaction_id", { length: 255 }).notNull(),
+    importHash: varchar("import_hash", { length: 255 }).notNull(),
+    rawDescription: varchar("raw_description", { length: 255 }).notNull(),
+    editedDescription: varchar("edited_description", { length: 255 }).notNull(),
+    type: varchar("type", { length: 50 }).notNull(), // income | expense | credit_card_expense
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    launchDate: date("launch_date").notNull(),
+    dueDate: date("due_date").notNull(),
+    competencyMonth: varchar("competency_month", { length: 7 }).notNull(),
+    invoiceMonth: varchar("invoice_month", { length: 7 }),
+    txStatus: varchar("tx_status", { length: 32 }).default("paid").notNull(), // paid | pending
+    pluggyCategory: varchar("pluggy_category", { length: 255 }),
+    suggestedCategoryId: integer("suggested_category_id").references(() => categories.id, { onDelete: "set null" }),
+    suggestedSubcategoryId: integer("suggested_subcategory_id").references(() => subcategories.id, { onDelete: "set null" }),
+    installmentCurrent: integer("installment_current"),
+    installmentTotal: integer("installment_total"),
+    reviewStatus: varchar("review_status", { length: 32 }).default("pending").notNull(), // pending | approved | ignored
+    approvedTransactionId: integer("approved_transaction_id").references(() => transactions.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("open_finance_staged_user_ext_tx_idx").on(table.userId, table.externalTransactionId),
+    index("open_finance_staged_user_status_idx").on(table.userId, table.reviewStatus, table.launchDate),
+    index("open_finance_staged_link_idx").on(table.accountLinkId),
+  ],
+);
+
 export const openFinanceConnectionsRelations = relations(openFinanceConnections, ({ one, many }) => ({
   user: one(users, {
     fields: [openFinanceConnections.userId],
     references: [users.id],
   }),
   accountLinks: many(openFinanceAccountLinks),
+  stagedTransactions: many(openFinanceStagedTransactions),
 }));
 
-export const openFinanceAccountLinksRelations = relations(openFinanceAccountLinks, ({ one }) => ({
+export const openFinanceAccountLinksRelations = relations(openFinanceAccountLinks, ({ one, many }) => ({
   user: one(users, {
     fields: [openFinanceAccountLinks.userId],
     references: [users.id],
@@ -612,5 +655,34 @@ export const openFinanceAccountLinksRelations = relations(openFinanceAccountLink
     fields: [openFinanceAccountLinks.localCreditCardId],
     references: [creditCards.id],
   }),
+  stagedTransactions: many(openFinanceStagedTransactions),
 }));
+
+export const openFinanceStagedTransactionsRelations = relations(openFinanceStagedTransactions, ({ one }) => ({
+  user: one(users, {
+    fields: [openFinanceStagedTransactions.userId],
+    references: [users.id],
+  }),
+  connection: one(openFinanceConnections, {
+    fields: [openFinanceStagedTransactions.connectionId],
+    references: [openFinanceConnections.id],
+  }),
+  accountLink: one(openFinanceAccountLinks, {
+    fields: [openFinanceStagedTransactions.accountLinkId],
+    references: [openFinanceAccountLinks.id],
+  }),
+  suggestedCategory: one(categories, {
+    fields: [openFinanceStagedTransactions.suggestedCategoryId],
+    references: [categories.id],
+  }),
+  suggestedSubcategory: one(subcategories, {
+    fields: [openFinanceStagedTransactions.suggestedSubcategoryId],
+    references: [subcategories.id],
+  }),
+  approvedTransaction: one(transactions, {
+    fields: [openFinanceStagedTransactions.approvedTransactionId],
+    references: [transactions.id],
+  }),
+}));
+
 

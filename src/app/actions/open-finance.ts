@@ -6,11 +6,22 @@ import {
   accounts,
   categories,
   creditCards,
+  fixedTransactionOverrides,
+  fixedTransactions,
   openFinanceAccountLinks,
   openFinanceConnections,
+  openFinanceStagedTransactions,
   settings,
+  subcategories,
   transactions,
 } from "@/db/schema";
+import { applyBalanceDelta } from "@/lib/balance-utils";
+import { calculateCreditCardDueDate, getCompetencyMonth } from "@/lib/competency-utils";
+import {
+  findPossibleDuplicate,
+  type ExistingManualTransactionCandidate,
+  type PossibleDuplicateMatch,
+} from "@/lib/open-finance/duplicate-detector";
 import {
   classifyPluggyTransaction,
   extractCreditCardSettings,
@@ -25,12 +36,13 @@ import {
   type PluggyEnvDiagnostics,
 } from "@/lib/open-finance/pluggy-client";
 import {
+  recalculatePendingStagedDatesForLink,
   registerPluggyConnection,
   syncPluggyConnection,
   type SyncConnectionResult,
 } from "@/lib/open-finance/sync-service";
-import { format, subDays } from "date-fns";
-import { and, asc, desc, eq, inArray, like, sql } from "drizzle-orm";
+import { addDays, endOfMonth, format, parseISO, subDays } from "date-fns";
+import { and, asc, desc, eq, gte, inArray, isNull, like, lt, lte, ne, not, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -84,6 +96,61 @@ export interface LocalCreditCardOption {
   dueDay: number;
 }
 
+export interface UserCategoryItem {
+  id: number;
+  name: string;
+  type: string;
+  icon: string;
+}
+
+export interface UserSubcategoryItem {
+  id: number;
+  categoryId: number;
+  name: string;
+}
+
+export interface StagedTransactionView {
+  id: string;
+  connectionId: string;
+  accountLinkId: string;
+  externalTransactionId: string;
+  importHash: string;
+  rawDescription: string;
+  editedDescription: string;
+  type: "income" | "expense" | "credit_card_expense";
+  amount: string;
+  launchDate: string;
+  dueDate: string;
+  competencyMonth: string;
+  invoiceMonth: string | null;
+  txStatus: "paid" | "pending";
+  pluggyCategory: string | null;
+  suggestedCategoryId: number | null;
+  suggestedSubcategoryId: number | null;
+  installmentCurrent: number | null;
+  installmentTotal: number | null;
+  reviewStatus: "pending" | "approved" | "ignored";
+  approvedTransactionId: number | null;
+  institutionName: string;
+  externalAccountName: string;
+  externalAccountType: string;
+  localAccountId: number | null;
+  localCreditCardId: number | null;
+  localTargetName: string | null;
+  possibleDuplicate: PossibleDuplicateMatch | null;
+}
+
+export interface RollbackCandidateView {
+  kind: "credit_card" | "account";
+  id: number;
+  name: string;
+  pluggyTxCount: number;
+  manualTxCount: number;
+  fixedTxCount: number;
+  canSafelyDelete: boolean;
+  isLinkedToOpenFinance: boolean;
+}
+
 export interface ImportedPluggyTransactionView {
   id: number;
   type: string;
@@ -113,6 +180,15 @@ export interface OpenFinanceOverviewData {
   connections: OpenFinanceConnectionView[];
   localAccounts: LocalAccountOption[];
   localCreditCards: LocalCreditCardOption[];
+  userCategories: UserCategoryItem[];
+  userSubcategories: UserSubcategoryItem[];
+  stagedTransactions: StagedTransactionView[];
+  stagedCounts: {
+    pending: number;
+    approved: number;
+    ignored: number;
+  };
+  rollbackCandidates: RollbackCandidateView[];
   importedTransactions: ImportedPluggyTransactionView[];
   totalImportedTransactions: number;
 }
@@ -248,7 +324,11 @@ export interface LivePluggyInspectionData {
   transactionsPreview: LivePluggyTransactionPreview[];
 }
 
-const REQUIRED_OPEN_FINANCE_TABLES = ["open_finance_connections", "open_finance_account_links"] as const;
+const REQUIRED_OPEN_FINANCE_TABLES = [
+  "open_finance_connections",
+  "open_finance_account_links",
+  "open_finance_staged_transactions",
+] as const;
 
 const connectItemSchema = z.object({
   itemId: z.string().trim().min(1, "Informe o Item ID da conexão Pluggy."),
@@ -263,6 +343,48 @@ const updateMappingSchema = z.object({
   localCreditCardId: z.number().int().positive().nullable(),
   syncEnabled: z.boolean(),
   syncBalance: z.boolean(),
+});
+
+const rollbackSchema = z.object({
+  deletePluggyTransactions: z.boolean(),
+  deleteAccountIds: z.array(z.number().int().positive()),
+  deleteCreditCardIds: z.array(z.number().int().positive()),
+});
+
+const updateStagedDraftSchema = z.object({
+  id: z.string().uuid("ID do lançamento em revisão inválido."),
+  editedDescription: z.string().trim().min(1, "Descrição não pode ficar vazia.").max(255).optional(),
+  suggestedCategoryId: z.number().int().positive().nullable().optional(),
+  suggestedSubcategoryId: z.number().int().positive().nullable().optional(),
+  type: z.enum(["income", "expense", "credit_card_expense"]).optional(),
+  invoiceMonth: z
+    .string()
+    .regex(/^\d{4}-\d{2}$/, "Fatura inválida")
+    .nullable()
+    .optional(),
+  txStatus: z.enum(["paid", "pending"]).optional(),
+});
+
+const approveStagedItemSchema = z.object({
+  id: z.string().uuid(),
+  description: z.string().trim().min(1, "Descrição é obrigatória.").max(255),
+  categoryId: z.number().int().positive("Selecione uma categoria antes de aprovar."),
+  subcategoryId: z.number().int().positive().nullable(),
+  type: z.enum(["income", "expense", "credit_card_expense"]),
+  invoiceMonth: z
+    .string()
+    .regex(/^\d{4}-\d{2}$/, "Fatura inválida")
+    .nullable(),
+  txStatus: z.enum(["paid", "pending"]),
+});
+
+const approveStagedListSchema = z.array(approveStagedItemSchema).min(1, "Selecione ao menos um item para aprovar.");
+
+const stagedIdsSchema = z.array(z.string().uuid()).min(1, "Selecione ao menos um item.");
+
+const ignoreBeforeSchema = z.object({
+  cutoffDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data de corte inválida (AAAA-MM-DD)."),
+  connectionId: z.string().uuid().optional(),
 });
 
 function extractErrorMessage(err: unknown, fallback: string): string {
@@ -298,12 +420,14 @@ function revalidateFinancePaths() {
   revalidatePath("/accounts");
   revalidatePath("/credit-cards");
   revalidatePath("/transactions");
+  revalidatePath("/planning");
   revalidatePath("/");
 }
 
 async function checkOpenFinanceTables(): Promise<{
   tablesReady: boolean;
   missingTables: string[];
+  existingTables: Set<string>;
   error?: string;
 }> {
   try {
@@ -311,20 +435,26 @@ async function checkOpenFinanceTables(): Promise<{
       SELECT tablename
       FROM pg_tables
       WHERE schemaname = 'public'
-        AND tablename IN ('open_finance_connections', 'open_finance_account_links')
+        AND tablename IN (
+          'open_finance_connections',
+          'open_finance_account_links',
+          'open_finance_staged_transactions'
+        )
     `);
 
-    const existingSet = new Set(Array.from(rows).map((r) => r.tablename));
-    const missingTables = REQUIRED_OPEN_FINANCE_TABLES.filter((tbl) => !existingSet.has(tbl));
+    const existingTables = new Set(Array.from(rows).map((r) => r.tablename));
+    const missingTables = REQUIRED_OPEN_FINANCE_TABLES.filter((tbl) => !existingTables.has(tbl));
     return {
       tablesReady: missingTables.length === 0,
       missingTables,
+      existingTables,
     };
   } catch (error) {
     console.error("Error checking Open Finance tables:", error);
     return {
       tablesReady: false,
       missingTables: [...REQUIRED_OPEN_FINANCE_TABLES],
+      existingTables: new Set<string>(),
       error: extractErrorMessage(error, "Falha ao verificar tabelas do Open Finance no banco."),
     };
   }
@@ -344,10 +474,13 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
   if (tableCheck.error) {
     errors.push(tableCheck.error);
   }
-  const { tablesReady, missingTables } = tableCheck;
+  const { tablesReady, missingTables, existingTables } = tableCheck;
+  const hasCoreOpenFinanceTables =
+    existingTables.has("open_finance_connections") && existingTables.has("open_finance_account_links");
+  const hasStagingTable = existingTables.has("open_finance_staged_transactions");
 
   let connections: OpenFinanceConnectionView[] = [];
-  if (tablesReady) {
+  if (hasCoreOpenFinanceTables) {
     try {
       const rawConnections = await db.query.openFinanceConnections.findMany({
         where: eq(openFinanceConnections.userId, userId),
@@ -435,6 +568,35 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
     errors.push(`Cartões locais: ${extractErrorMessage(error, "erro ao carregar")}`);
   }
 
+  let userCategories: UserCategoryItem[] = [];
+  let userSubcategories: UserSubcategoryItem[] = [];
+  try {
+    [userCategories, userSubcategories] = await Promise.all([
+      db
+        .select({
+          id: categories.id,
+          name: categories.name,
+          type: categories.type,
+          icon: categories.icon,
+        })
+        .from(categories)
+        .where(eq(categories.userId, userId))
+        .orderBy(asc(categories.name)),
+      db
+        .select({
+          id: subcategories.id,
+          categoryId: subcategories.categoryId,
+          name: subcategories.name,
+        })
+        .from(subcategories)
+        .where(eq(subcategories.userId, userId))
+        .orderBy(asc(subcategories.name)),
+    ]);
+  } catch (error) {
+    console.error("Error loading categories:", error);
+    errors.push(`Categorias: ${extractErrorMessage(error, "erro ao carregar")}`);
+  }
+
   let importedTransactions: ImportedPluggyTransactionView[] = [];
   let totalImportedTransactions = 0;
   try {
@@ -495,6 +657,268 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
     errors.push(`Transações importadas: ${extractErrorMessage(error, "erro ao carregar")}`);
   }
 
+  // Carrega fila de revisão (staging) e detecta possíveis duplicatas contra lançamentos manuais
+  const stagedCounts = { pending: 0, approved: 0, ignored: 0 };
+  let stagedTransactions: StagedTransactionView[] = [];
+  if (hasStagingTable && hasCoreOpenFinanceTables) {
+    try {
+      const [stagedRows, countRows] = await Promise.all([
+        db
+          .select()
+          .from(openFinanceStagedTransactions)
+          .where(eq(openFinanceStagedTransactions.userId, userId))
+          .orderBy(desc(openFinanceStagedTransactions.launchDate), desc(openFinanceStagedTransactions.createdAt))
+          .limit(300),
+        db
+          .select({
+            reviewStatus: openFinanceStagedTransactions.reviewStatus,
+            count: sql<number>`count(*)::int`,
+          })
+          .from(openFinanceStagedTransactions)
+          .where(eq(openFinanceStagedTransactions.userId, userId))
+          .groupBy(openFinanceStagedTransactions.reviewStatus),
+      ]);
+
+      for (const c of countRows) {
+        if (c.reviewStatus === "pending") stagedCounts.pending = c.count;
+        else if (c.reviewStatus === "approved") stagedCounts.approved = c.count;
+        else if (c.reviewStatus === "ignored") stagedCounts.ignored = c.count;
+      }
+
+      const connectionById = new Map(connections.map((c) => [c.id, c]));
+      const linkById = new Map<string, OpenFinanceAccountLinkView>();
+      for (const conn of connections) {
+        for (const link of conn.accountLinks) {
+          linkById.set(link.id, link);
+        }
+      }
+      const localAccountById = new Map(localAccounts.map((a) => [a.id, a]));
+      const localCardById = new Map(localCreditCards.map((c) => [c.id, c]));
+
+      const pendingRows = stagedRows.filter((row) => row.reviewStatus === "pending");
+      let manualCandidates: ExistingManualTransactionCandidate[] = [];
+
+      if (pendingRows.length > 0) {
+        let minDateStr = pendingRows[0].launchDate;
+        let maxDateStr = pendingRows[0].launchDate;
+        for (const row of pendingRows) {
+          if (row.launchDate < minDateStr) minDateStr = row.launchDate;
+          if (row.launchDate > maxDateStr) maxDateStr = row.launchDate;
+        }
+        const minWindowDate = format(subDays(parseISO(minDateStr), 5), "yyyy-MM-dd");
+        const maxWindowDate = format(addDays(parseISO(maxDateStr), 5), "yyyy-MM-dd");
+
+        manualCandidates = await db
+          .select({
+            id: transactions.id,
+            type: transactions.type,
+            amount: transactions.amount,
+            description: transactions.description,
+            launchDate: transactions.launchDate,
+            dueDate: transactions.dueDate,
+            accountId: transactions.accountId,
+            creditCardId: transactions.creditCardId,
+          })
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.userId, userId),
+              ne(transactions.status, "ignored"),
+              or(isNull(transactions.importHash), not(like(transactions.importHash, "pluggy:%"))),
+              gte(transactions.launchDate, minWindowDate),
+              lte(transactions.launchDate, maxWindowDate),
+            ),
+          );
+      }
+
+      stagedTransactions = stagedRows.map((row) => {
+        const conn = connectionById.get(row.connectionId);
+        const link = linkById.get(row.accountLinkId);
+        const localAccountId = link?.localAccountId ?? null;
+        const localCreditCardId = link?.localCreditCardId ?? null;
+        const localTargetName =
+          localCreditCardId !== null
+            ? (localCardById.get(localCreditCardId)?.name ?? null)
+            : localAccountId !== null
+              ? (localAccountById.get(localAccountId)?.name ?? null)
+              : null;
+
+        const possibleDuplicate =
+          row.reviewStatus === "pending"
+            ? findPossibleDuplicate(
+                {
+                  type: row.type,
+                  amount: row.amount,
+                  launchDate: row.launchDate,
+                  dueDate: row.dueDate,
+                  localAccountId,
+                  localCreditCardId,
+                },
+                manualCandidates,
+              )
+            : null;
+
+        const normalizedType: "income" | "expense" | "credit_card_expense" =
+          row.type === "income" || row.type === "credit_card_expense" ? row.type : "expense";
+        const normalizedTxStatus: "paid" | "pending" = row.txStatus === "pending" ? "pending" : "paid";
+        const normalizedReviewStatus: "pending" | "approved" | "ignored" =
+          row.reviewStatus === "approved" || row.reviewStatus === "ignored" ? row.reviewStatus : "pending";
+
+        return {
+          id: row.id,
+          connectionId: row.connectionId,
+          accountLinkId: row.accountLinkId,
+          externalTransactionId: row.externalTransactionId,
+          importHash: row.importHash,
+          rawDescription: row.rawDescription,
+          editedDescription: row.editedDescription,
+          type: normalizedType,
+          amount: row.amount,
+          launchDate: row.launchDate,
+          dueDate: row.dueDate,
+          competencyMonth: row.competencyMonth,
+          invoiceMonth: row.invoiceMonth,
+          txStatus: normalizedTxStatus,
+          pluggyCategory: row.pluggyCategory,
+          suggestedCategoryId: row.suggestedCategoryId,
+          suggestedSubcategoryId: row.suggestedSubcategoryId,
+          installmentCurrent: row.installmentCurrent,
+          installmentTotal: row.installmentTotal,
+          reviewStatus: normalizedReviewStatus,
+          approvedTransactionId: row.approvedTransactionId,
+          institutionName: conn?.institutionName ?? "Instituição",
+          externalAccountName: link?.externalAccountName ?? "Conta externa",
+          externalAccountType: link?.externalAccountType ?? "BANK",
+          localAccountId,
+          localCreditCardId,
+          localTargetName,
+          possibleDuplicate,
+        };
+      });
+    } catch (error) {
+      console.error("Error loading Open Finance staged transactions:", error);
+      errors.push(`Fila de revisão: ${extractErrorMessage(error, "erro ao carregar")}`);
+    }
+  }
+
+  // Identifica contas e cartões locais elegíveis para rollback (vinculados ao Open Finance ou que receberam tx Pluggy)
+  let rollbackCandidates: RollbackCandidateView[] = [];
+  try {
+    const linkedAccountIds = new Set<number>();
+    const linkedCardIds = new Set<number>();
+    for (const conn of connections) {
+      for (const link of conn.accountLinks) {
+        if (link.localAccountId !== null) linkedAccountIds.add(link.localAccountId);
+        if (link.localCreditCardId !== null) linkedCardIds.add(link.localCreditCardId);
+      }
+    }
+
+    const [txStatsByAccount, txStatsByCard, fixedAll, overrideAll] = await Promise.all([
+      db
+        .select({
+          accountId: transactions.accountId,
+          pluggyCount: sql<number>`count(*) filter (where ${transactions.importHash} like 'pluggy:%')::int`,
+          manualCount: sql<number>`count(*) filter (where ${transactions.importHash} is null or ${transactions.importHash} not like 'pluggy:%')::int`,
+        })
+        .from(transactions)
+        .where(and(eq(transactions.userId, userId), sql`${transactions.accountId} is not null`))
+        .groupBy(transactions.accountId),
+      db
+        .select({
+          creditCardId: transactions.creditCardId,
+          pluggyCount: sql<number>`count(*) filter (where ${transactions.importHash} like 'pluggy:%')::int`,
+          manualCount: sql<number>`count(*) filter (where ${transactions.importHash} is null or ${transactions.importHash} not like 'pluggy:%')::int`,
+        })
+        .from(transactions)
+        .where(and(eq(transactions.userId, userId), sql`${transactions.creditCardId} is not null`))
+        .groupBy(transactions.creditCardId),
+      db
+        .select({
+          accountId: fixedTransactions.accountId,
+          destinationAccountId: fixedTransactions.destinationAccountId,
+          creditCardId: fixedTransactions.creditCardId,
+        })
+        .from(fixedTransactions)
+        .where(eq(fixedTransactions.userId, userId)),
+      db
+        .select({
+          accountId: fixedTransactionOverrides.accountId,
+          destinationAccountId: fixedTransactionOverrides.destinationAccountId,
+          creditCardId: fixedTransactionOverrides.creditCardId,
+        })
+        .from(fixedTransactionOverrides)
+        .where(eq(fixedTransactionOverrides.userId, userId)),
+    ]);
+
+    const accStatsMap = new Map<number, { pluggy: number; manual: number }>();
+    for (const r of txStatsByAccount) {
+      if (r.accountId !== null) {
+        accStatsMap.set(r.accountId, { pluggy: r.pluggyCount, manual: r.manualCount });
+      }
+    }
+    const cardStatsMap = new Map<number, { pluggy: number; manual: number }>();
+    for (const r of txStatsByCard) {
+      if (r.creditCardId !== null) {
+        cardStatsMap.set(r.creditCardId, { pluggy: r.pluggyCount, manual: r.manualCount });
+      }
+    }
+
+    const fixedCountByAccount = new Map<number, number>();
+    const fixedCountByCard = new Map<number, number>();
+    for (const f of [...fixedAll, ...overrideAll]) {
+      if (f.accountId !== null) {
+        fixedCountByAccount.set(f.accountId, (fixedCountByAccount.get(f.accountId) ?? 0) + 1);
+      }
+      if (f.destinationAccountId !== null) {
+        fixedCountByAccount.set(f.destinationAccountId, (fixedCountByAccount.get(f.destinationAccountId) ?? 0) + 1);
+      }
+      if (f.creditCardId !== null) {
+        fixedCountByCard.set(f.creditCardId, (fixedCountByCard.get(f.creditCardId) ?? 0) + 1);
+      }
+    }
+
+    const candidates: RollbackCandidateView[] = [];
+    for (const card of localCreditCards) {
+      const stats = cardStatsMap.get(card.id) ?? { pluggy: 0, manual: 0 };
+      const isLinked = linkedCardIds.has(card.id);
+      if (!isLinked && stats.pluggy === 0) continue;
+
+      const fixedTxCount = fixedCountByCard.get(card.id) ?? 0;
+      candidates.push({
+        kind: "credit_card",
+        id: card.id,
+        name: card.name,
+        pluggyTxCount: stats.pluggy,
+        manualTxCount: stats.manual,
+        fixedTxCount,
+        canSafelyDelete: stats.manual === 0 && fixedTxCount === 0,
+        isLinkedToOpenFinance: isLinked,
+      });
+    }
+
+    for (const acc of localAccounts) {
+      const stats = accStatsMap.get(acc.id) ?? { pluggy: 0, manual: 0 };
+      const isLinked = linkedAccountIds.has(acc.id);
+      if (!isLinked && stats.pluggy === 0) continue;
+
+      const fixedTxCount = fixedCountByAccount.get(acc.id) ?? 0;
+      candidates.push({
+        kind: "account",
+        id: acc.id,
+        name: acc.name,
+        pluggyTxCount: stats.pluggy,
+        manualTxCount: stats.manual,
+        fixedTxCount,
+        canSafelyDelete: stats.manual === 0 && fixedTxCount === 0,
+        isLinkedToOpenFinance: isLinked,
+      });
+    }
+
+    rollbackCandidates = candidates;
+  } catch (error) {
+    console.error("Error computing rollback candidates:", error);
+  }
+
   return {
     loadError: errors.length > 0 ? errors.join(" | ") : null,
     diagnostics,
@@ -505,6 +929,11 @@ export async function getOpenFinanceOverview(): Promise<OpenFinanceOverviewData>
     connections,
     localAccounts,
     localCreditCards,
+    userCategories,
+    userSubcategories,
+    stagedTransactions,
+    stagedCounts,
+    rollbackCandidates,
     importedTransactions,
     totalImportedTransactions,
   };
@@ -574,15 +1003,686 @@ export async function ensureOpenFinanceTables(): Promise<{ success: true } | { s
         CREATE INDEX IF NOT EXISTS "open_finance_links_conn_idx"
         ON "open_finance_account_links" ("connection_id")
       `);
+      await tx.execute(sql`
+        CREATE TABLE IF NOT EXISTS "open_finance_staged_transactions" (
+          "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+          "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+          "connection_id" uuid NOT NULL REFERENCES "open_finance_connections"("id") ON DELETE CASCADE,
+          "account_link_id" uuid NOT NULL REFERENCES "open_finance_account_links"("id") ON DELETE CASCADE,
+          "external_transaction_id" varchar(255) NOT NULL,
+          "import_hash" varchar(255) NOT NULL,
+          "raw_description" varchar(255) NOT NULL,
+          "edited_description" varchar(255) NOT NULL,
+          "type" varchar(50) NOT NULL,
+          "amount" numeric(12, 2) NOT NULL,
+          "launch_date" date NOT NULL,
+          "due_date" date NOT NULL,
+          "competency_month" varchar(7) NOT NULL,
+          "invoice_month" varchar(7),
+          "tx_status" varchar(32) DEFAULT 'paid' NOT NULL,
+          "pluggy_category" varchar(255),
+          "suggested_category_id" integer REFERENCES "categories"("id") ON DELETE SET NULL,
+          "suggested_subcategory_id" integer REFERENCES "subcategories"("id") ON DELETE SET NULL,
+          "installment_current" integer,
+          "installment_total" integer,
+          "review_status" varchar(32) DEFAULT 'pending' NOT NULL,
+          "approved_transaction_id" integer REFERENCES "transactions"("id") ON DELETE SET NULL,
+          "created_at" timestamp DEFAULT now() NOT NULL,
+          "updated_at" timestamp DEFAULT now() NOT NULL
+        )
+      `);
+      await tx.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS "open_finance_staged_user_ext_tx_idx"
+        ON "open_finance_staged_transactions" ("user_id", "external_transaction_id")
+      `);
+      await tx.execute(sql`
+        CREATE INDEX IF NOT EXISTS "open_finance_staged_user_status_idx"
+        ON "open_finance_staged_transactions" ("user_id", "review_status", "launch_date")
+      `);
+      await tx.execute(sql`
+        CREATE INDEX IF NOT EXISTS "open_finance_staged_link_idx"
+        ON "open_finance_staged_transactions" ("account_link_id")
+      `);
     });
 
-    revalidatePath("/import");
+    revalidateFinancePaths();
     return { success: true };
   } catch (error) {
     console.error("Error ensuring Open Finance tables:", error);
     return {
       success: false,
       error: extractErrorMessage(error, "Erro ao criar tabelas do Open Finance no banco."),
+    };
+  }
+}
+
+export async function rollbackPluggyImportedData(input: {
+  deletePluggyTransactions: boolean;
+  deleteAccountIds: number[];
+  deleteCreditCardIds: number[];
+}): Promise<
+  | {
+      success: true;
+      deletedTransactionsCount: number;
+      deletedCardsCount: number;
+      deletedAccountsCount: number;
+      skippedProtectedNames: string[];
+    }
+  | { success: false; error: string }
+> {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) {
+      return { success: false, error: "Não autorizado." };
+    }
+
+    const parsed = rollbackSchema.safeParse(input);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message || "Parâmetros inválidos para rollback." };
+    }
+
+    const { existingTables } = await checkOpenFinanceTables();
+    const hasLinksTable = existingTables.has("open_finance_account_links");
+    const hasConnectionsTable = existingTables.has("open_finance_connections");
+    const hasStagingTable = existingTables.has("open_finance_staged_transactions");
+
+    const deleteAccountSet = new Set(parsed.data.deleteAccountIds);
+    const deleteCardSet = new Set(parsed.data.deleteCreditCardIds);
+
+    let deletedTransactionsCount = 0;
+    let deletedCardsCount = 0;
+    let deletedAccountsCount = 0;
+    const skippedProtectedNames: string[] = [];
+
+    await db.transaction(async (tx) => {
+      if (parsed.data.deletePluggyTransactions) {
+        const pluggyTxs = await tx
+          .select({
+            id: transactions.id,
+            accountId: transactions.accountId,
+            amount: transactions.amount,
+            type: transactions.type,
+            status: transactions.status,
+            parentTransactionId: transactions.parentTransactionId,
+          })
+          .from(transactions)
+          .where(and(eq(transactions.userId, userId), like(transactions.importHash, "pluggy:%")));
+
+        if (pluggyTxs.length > 0) {
+          for (const ptx of pluggyTxs) {
+            if (ptx.accountId !== null && !deleteAccountSet.has(ptx.accountId) && ptx.status === "paid") {
+              await applyBalanceDelta(
+                tx,
+                ptx.accountId,
+                ptx.amount,
+                ptx.type,
+                ptx.status,
+                ptx.parentTransactionId,
+                true,
+                userId,
+              );
+            }
+          }
+
+          if (hasStagingTable) {
+            await tx
+              .update(openFinanceStagedTransactions)
+              .set({ approvedTransactionId: null })
+              .where(eq(openFinanceStagedTransactions.userId, userId));
+          }
+
+          const deleted = await tx
+            .delete(transactions)
+            .where(and(eq(transactions.userId, userId), like(transactions.importHash, "pluggy:%")))
+            .returning({ id: transactions.id });
+
+          deletedTransactionsCount = deleted.length;
+        }
+      }
+
+      for (const cardId of deleteCardSet) {
+        const [card] = await tx
+          .select({ id: creditCards.id, name: creditCards.name })
+          .from(creditCards)
+          .where(and(eq(creditCards.id, cardId), eq(creditCards.userId, userId)))
+          .limit(1);
+
+        if (!card) continue;
+
+        const [remainingTx, remainingFixed, remainingOverride] = await Promise.all([
+          tx
+            .select({ id: transactions.id })
+            .from(transactions)
+            .where(and(eq(transactions.userId, userId), eq(transactions.creditCardId, card.id)))
+            .limit(1),
+          tx
+            .select({ id: fixedTransactions.id })
+            .from(fixedTransactions)
+            .where(and(eq(fixedTransactions.userId, userId), eq(fixedTransactions.creditCardId, card.id)))
+            .limit(1),
+          tx
+            .select({ id: fixedTransactionOverrides.id })
+            .from(fixedTransactionOverrides)
+            .where(
+              and(eq(fixedTransactionOverrides.userId, userId), eq(fixedTransactionOverrides.creditCardId, card.id)),
+            )
+            .limit(1),
+        ]);
+
+        if (remainingTx.length > 0 || remainingFixed.length > 0 || remainingOverride.length > 0) {
+          skippedProtectedNames.push(card.name);
+          continue;
+        }
+
+        if (hasLinksTable) {
+          await tx
+            .update(openFinanceAccountLinks)
+            .set({ localCreditCardId: null, updatedAt: new Date() })
+            .where(and(eq(openFinanceAccountLinks.userId, userId), eq(openFinanceAccountLinks.localCreditCardId, card.id)));
+        }
+
+        await tx.delete(creditCards).where(and(eq(creditCards.id, card.id), eq(creditCards.userId, userId)));
+        deletedCardsCount += 1;
+      }
+
+      for (const accountId of deleteAccountSet) {
+        const [account] = await tx
+          .select({ id: accounts.id, name: accounts.name })
+          .from(accounts)
+          .where(and(eq(accounts.id, accountId), eq(accounts.userId, userId)))
+          .limit(1);
+
+        if (!account) continue;
+
+        const [remainingTx, remainingFixed, remainingOverride] = await Promise.all([
+          tx
+            .select({ id: transactions.id })
+            .from(transactions)
+            .where(and(eq(transactions.userId, userId), eq(transactions.accountId, account.id)))
+            .limit(1),
+          tx
+            .select({ id: fixedTransactions.id })
+            .from(fixedTransactions)
+            .where(
+              and(
+                eq(fixedTransactions.userId, userId),
+                or(
+                  eq(fixedTransactions.accountId, account.id),
+                  eq(fixedTransactions.destinationAccountId, account.id),
+                ),
+              ),
+            )
+            .limit(1),
+          tx
+            .select({ id: fixedTransactionOverrides.id })
+            .from(fixedTransactionOverrides)
+            .where(
+              and(
+                eq(fixedTransactionOverrides.userId, userId),
+                or(
+                  eq(fixedTransactionOverrides.accountId, account.id),
+                  eq(fixedTransactionOverrides.destinationAccountId, account.id),
+                ),
+              ),
+            )
+            .limit(1),
+        ]);
+
+        if (remainingTx.length > 0 || remainingFixed.length > 0 || remainingOverride.length > 0) {
+          skippedProtectedNames.push(account.name);
+          continue;
+        }
+
+        if (hasLinksTable) {
+          await tx
+            .update(openFinanceAccountLinks)
+            .set({ localAccountId: null, updatedAt: new Date() })
+            .where(and(eq(openFinanceAccountLinks.userId, userId), eq(openFinanceAccountLinks.localAccountId, account.id)));
+        }
+
+        await tx.delete(accounts).where(and(eq(accounts.id, account.id), eq(accounts.userId, userId)));
+        deletedAccountsCount += 1;
+      }
+
+      if (hasStagingTable) {
+        await tx.delete(openFinanceStagedTransactions).where(eq(openFinanceStagedTransactions.userId, userId));
+      }
+      if (hasLinksTable) {
+        await tx
+          .update(openFinanceAccountLinks)
+          .set({ lastSyncedAt: null, updatedAt: new Date() })
+          .where(eq(openFinanceAccountLinks.userId, userId));
+      }
+      if (hasConnectionsTable) {
+        await tx
+          .update(openFinanceConnections)
+          .set({ lastSyncedAt: null, updatedAt: new Date() })
+          .where(eq(openFinanceConnections.userId, userId));
+      }
+    });
+
+    revalidateFinancePaths();
+
+    return {
+      success: true,
+      deletedTransactionsCount,
+      deletedCardsCount,
+      deletedAccountsCount,
+      skippedProtectedNames,
+    };
+  } catch (error) {
+    console.error("Error rolling back Pluggy imported data:", error);
+    return {
+      success: false,
+      error: extractErrorMessage(error, "Falha ao reverter importação do Open Finance."),
+    };
+  }
+}
+
+export async function updateStagedTransactionDraft(input: {
+  id: string;
+  editedDescription?: string;
+  suggestedCategoryId?: number | null;
+  suggestedSubcategoryId?: number | null;
+  type?: "income" | "expense" | "credit_card_expense";
+  invoiceMonth?: string | null;
+  txStatus?: "paid" | "pending";
+}): Promise<{ success: true } | { success: false; error: string }> {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) {
+      return { success: false, error: "Não autorizado." };
+    }
+
+    const parsed = updateStagedDraftSchema.safeParse(input);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message || "Dados inválidos." };
+    }
+
+    const [existing] = await db
+      .select()
+      .from(openFinanceStagedTransactions)
+      .where(and(eq(openFinanceStagedTransactions.id, parsed.data.id), eq(openFinanceStagedTransactions.userId, userId)))
+      .limit(1);
+
+    if (!existing) {
+      return { success: false, error: "Lançamento em revisão não encontrado." };
+    }
+
+    if (existing.reviewStatus === "approved") {
+      return { success: false, error: "Este lançamento já foi aprovado e importado." };
+    }
+
+    const updateSet: Partial<typeof openFinanceStagedTransactions.$inferInsert> = {
+      updatedAt: new Date(),
+    };
+
+    if (parsed.data.editedDescription !== undefined) {
+      updateSet.editedDescription = parsed.data.editedDescription;
+    }
+    if (parsed.data.suggestedCategoryId !== undefined) {
+      updateSet.suggestedCategoryId = parsed.data.suggestedCategoryId;
+    }
+    if (parsed.data.suggestedSubcategoryId !== undefined) {
+      updateSet.suggestedSubcategoryId = parsed.data.suggestedSubcategoryId;
+    }
+    if (parsed.data.type !== undefined) {
+      updateSet.type = parsed.data.type;
+    }
+    if (parsed.data.invoiceMonth !== undefined) {
+      updateSet.invoiceMonth = parsed.data.invoiceMonth;
+    }
+    if (parsed.data.txStatus !== undefined) {
+      updateSet.txStatus = parsed.data.txStatus;
+    }
+
+    await db
+      .update(openFinanceStagedTransactions)
+      .set(updateSet)
+      .where(and(eq(openFinanceStagedTransactions.id, existing.id), eq(openFinanceStagedTransactions.userId, userId)));
+
+    revalidatePath("/import");
+    return { success: true };
+  } catch (error) {
+    console.error("Error updating staged transaction draft:", error);
+    return {
+      success: false,
+      error: extractErrorMessage(error, "Erro ao salvar edição do lançamento."),
+    };
+  }
+}
+
+export async function approveStagedTransactions(
+  items: Array<{
+    id: string;
+    description: string;
+    categoryId: number;
+    subcategoryId: number | null;
+    type: "income" | "expense" | "credit_card_expense";
+    invoiceMonth: string | null;
+    txStatus: "paid" | "pending";
+  }>,
+): Promise<{ success: true; approvedCount: number; skippedAlreadyExistsCount: number } | { success: false; error: string }> {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) {
+      return { success: false, error: "Não autorizado." };
+    }
+
+    const parsed = approveStagedListSchema.safeParse(items);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message || "Itens inválidos para aprovação." };
+    }
+
+    const itemIds = parsed.data.map((i) => i.id);
+
+    const [stagedRows, linksRows, appSettingsRows, userCategories, userSubcategories, userCards] = await Promise.all([
+      db
+        .select()
+        .from(openFinanceStagedTransactions)
+        .where(and(eq(openFinanceStagedTransactions.userId, userId), inArray(openFinanceStagedTransactions.id, itemIds))),
+      db.select().from(openFinanceAccountLinks).where(eq(openFinanceAccountLinks.userId, userId)),
+      db.select().from(settings).where(eq(settings.userId, userId)).limit(1),
+      db.select().from(categories).where(eq(categories.userId, userId)),
+      db.select().from(subcategories).where(eq(subcategories.userId, userId)),
+      db.select().from(creditCards).where(eq(creditCards.userId, userId)),
+    ]);
+
+    const stagedById = new Map(stagedRows.map((row) => [row.id, row]));
+    const linkById = new Map(linksRows.map((link) => [link.id, link]));
+    const categoryById = new Map(userCategories.map((cat) => [cat.id, cat]));
+    const subcategoryById = new Map(userSubcategories.map((sub) => [sub.id, sub]));
+    const cardById = new Map(userCards.map((card) => [card.id, card]));
+    const globalClosingDay = appSettingsRows[0]?.closingDay ?? 25;
+
+    for (const item of parsed.data) {
+      const staged = stagedById.get(item.id);
+      if (!staged) {
+        return { success: false, error: "Um dos lançamentos selecionados não foi encontrado." };
+      }
+      if (staged.reviewStatus === "approved") {
+        continue;
+      }
+
+      const link = linkById.get(staged.accountLinkId);
+      if (!link) {
+        return { success: false, error: "Vínculo de conta do Open Finance não encontrado." };
+      }
+
+      if (item.type === "credit_card_expense") {
+        if (link.localCreditCardId === null || !cardById.has(link.localCreditCardId)) {
+          return {
+            success: false,
+            error: `Aponte "${link.externalAccountName}" para um cartão de crédito seu antes de aprovar.`,
+          };
+        }
+      } else {
+        if (link.localAccountId === null) {
+          return {
+            success: false,
+            error: `Aponte "${link.externalAccountName}" para uma conta bancária sua antes de aprovar.`,
+          };
+        }
+      }
+
+      const cat = categoryById.get(item.categoryId);
+      if (!cat) {
+        return { success: false, error: `Categoria inválida para "${item.description}".` };
+      }
+      const expectedCatType = item.type === "income" ? "income" : "expense";
+      if (cat.type !== expectedCatType) {
+        return {
+          success: false,
+          error: `A categoria "${cat.name}" não corresponde ao tipo de lançamento "${item.description}".`,
+        };
+      }
+
+      if (item.subcategoryId !== null) {
+        const sub = subcategoryById.get(item.subcategoryId);
+        if (!sub || sub.categoryId !== item.categoryId) {
+          return { success: false, error: `Subcategoria inválida para "${item.description}".` };
+        }
+      }
+    }
+
+    let approvedCount = 0;
+    let skippedAlreadyExistsCount = 0;
+    const now = new Date();
+
+    await db.transaction(async (tx) => {
+      for (const item of parsed.data) {
+        const staged = stagedById.get(item.id);
+        if (!staged || staged.reviewStatus === "approved") {
+          continue;
+        }
+
+        const link = linkById.get(staged.accountLinkId)!;
+        let finalDueDate = staged.launchDate;
+        let finalInvoiceMonth: string | null = null;
+        let finalAccountId: number | null = null;
+        let finalCreditCardId: number | null = null;
+
+        if (item.type === "credit_card_expense") {
+          const card = cardById.get(link.localCreditCardId!)!;
+          finalCreditCardId = card.id;
+          finalInvoiceMonth =
+            item.invoiceMonth ||
+            staged.invoiceMonth ||
+            format(calculateCreditCardDueDate(parseISO(staged.launchDate), card.closingDay, card.dueDay), "yyyy-MM");
+
+          const invoiceBaseDate = parseISO(`${finalInvoiceMonth}-01`);
+          const clampedDueDay = Math.min(card.dueDay, endOfMonth(invoiceBaseDate).getDate());
+          finalDueDate = `${finalInvoiceMonth}-${String(clampedDueDay).padStart(2, "0")}`;
+        } else {
+          finalAccountId = link.localAccountId;
+          finalDueDate = staged.launchDate;
+        }
+
+        const finalCompetencyMonth = getCompetencyMonth(parseISO(finalDueDate), globalClosingDay);
+        const paidAt = item.txStatus === "paid" ? new Date(`${staged.launchDate}T12:00:00.000Z`) : null;
+
+        const obsParts = ["Importado via Open Finance (Pluggy)"];
+        if (staged.pluggyCategory) {
+          obsParts.push(`Categoria Pluggy: ${staged.pluggyCategory}`);
+        }
+        const observations = obsParts.join(" • ").slice(0, 500);
+
+        const [insertedTx] = await tx
+          .insert(transactions)
+          .values({
+            userId,
+            type: item.type,
+            accountId: finalAccountId,
+            creditCardId: finalCreditCardId,
+            categoryId: item.categoryId,
+            subcategoryId: item.subcategoryId,
+            amount: staged.amount,
+            description: item.description,
+            dueDate: finalDueDate,
+            launchDate: staged.launchDate,
+            competencyMonth: finalCompetencyMonth,
+            status: item.txStatus,
+            isFixed: false,
+            installmentCurrent: staged.installmentCurrent,
+            installmentTotal: staged.installmentTotal,
+            observations,
+            paidAt,
+            importHash: staged.importHash,
+            invoiceMonth: finalInvoiceMonth,
+          })
+          .onConflictDoNothing({ target: transactions.importHash })
+          .returning({ id: transactions.id });
+
+        let resolvedTransactionId: number | null = insertedTx?.id ?? null;
+
+        if (insertedTx) {
+          approvedCount += 1;
+          if (finalAccountId !== null && item.txStatus === "paid") {
+            await applyBalanceDelta(tx, finalAccountId, staged.amount, item.type, item.txStatus, null, false, userId);
+          }
+        } else {
+          skippedAlreadyExistsCount += 1;
+          const [existingTx] = await tx
+            .select({ id: transactions.id })
+            .from(transactions)
+            .where(and(eq(transactions.userId, userId), eq(transactions.importHash, staged.importHash)))
+            .limit(1);
+          resolvedTransactionId = existingTx?.id ?? null;
+        }
+
+        await tx
+          .update(openFinanceStagedTransactions)
+          .set({
+            editedDescription: item.description,
+            suggestedCategoryId: item.categoryId,
+            suggestedSubcategoryId: item.subcategoryId,
+            type: item.type,
+            dueDate: finalDueDate,
+            competencyMonth: finalCompetencyMonth,
+            invoiceMonth: finalInvoiceMonth,
+            txStatus: item.txStatus,
+            reviewStatus: "approved",
+            approvedTransactionId: resolvedTransactionId,
+            updatedAt: now,
+          })
+          .where(and(eq(openFinanceStagedTransactions.id, staged.id), eq(openFinanceStagedTransactions.userId, userId)));
+      }
+    });
+
+    revalidateFinancePaths();
+
+    return {
+      success: true,
+      approvedCount,
+      skippedAlreadyExistsCount,
+    };
+  } catch (error) {
+    console.error("Error approving staged transactions:", error);
+    return {
+      success: false,
+      error: extractErrorMessage(error, "Falha ao aprovar lançamentos."),
+    };
+  }
+}
+
+export async function ignoreStagedTransactions(
+  ids: string[],
+): Promise<{ success: true; count: number } | { success: false; error: string }> {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) {
+      return { success: false, error: "Não autorizado." };
+    }
+
+    const parsed = stagedIdsSchema.safeParse(ids);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message || "IDs inválidos." };
+    }
+
+    const updated = await db
+      .update(openFinanceStagedTransactions)
+      .set({ reviewStatus: "ignored", updatedAt: new Date() })
+      .where(
+        and(
+          eq(openFinanceStagedTransactions.userId, userId),
+          inArray(openFinanceStagedTransactions.id, parsed.data),
+          ne(openFinanceStagedTransactions.reviewStatus, "approved"),
+        ),
+      )
+      .returning({ id: openFinanceStagedTransactions.id });
+
+    revalidatePath("/import");
+    return { success: true, count: updated.length };
+  } catch (error) {
+    console.error("Error ignoring staged transactions:", error);
+    return {
+      success: false,
+      error: extractErrorMessage(error, "Erro ao ignorar lançamentos."),
+    };
+  }
+}
+
+export async function ignoreStagedBeforeDate(input: {
+  cutoffDate: string;
+  connectionId?: string;
+}): Promise<{ success: true; count: number } | { success: false; error: string }> {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) {
+      return { success: false, error: "Não autorizado." };
+    }
+
+    const parsed = ignoreBeforeSchema.safeParse(input);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message || "Data inválida." };
+    }
+
+    const conditions = [
+      eq(openFinanceStagedTransactions.userId, userId),
+      eq(openFinanceStagedTransactions.reviewStatus, "pending"),
+      lt(openFinanceStagedTransactions.launchDate, parsed.data.cutoffDate),
+    ];
+
+    if (parsed.data.connectionId) {
+      conditions.push(eq(openFinanceStagedTransactions.connectionId, parsed.data.connectionId));
+    }
+
+    const updated = await db
+      .update(openFinanceStagedTransactions)
+      .set({ reviewStatus: "ignored", updatedAt: new Date() })
+      .where(and(...conditions))
+      .returning({ id: openFinanceStagedTransactions.id });
+
+    revalidatePath("/import");
+    return { success: true, count: updated.length };
+  } catch (error) {
+    console.error("Error ignoring staged transactions before date:", error);
+    return {
+      success: false,
+      error: extractErrorMessage(error, "Erro ao ignorar lançamentos antigos."),
+    };
+  }
+}
+
+export async function restoreStagedTransactions(
+  ids: string[],
+): Promise<{ success: true; count: number } | { success: false; error: string }> {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) {
+      return { success: false, error: "Não autorizado." };
+    }
+
+    const parsed = stagedIdsSchema.safeParse(ids);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message || "IDs inválidos." };
+    }
+
+    const updated = await db
+      .update(openFinanceStagedTransactions)
+      .set({ reviewStatus: "pending", updatedAt: new Date() })
+      .where(
+        and(
+          eq(openFinanceStagedTransactions.userId, userId),
+          inArray(openFinanceStagedTransactions.id, parsed.data),
+          eq(openFinanceStagedTransactions.reviewStatus, "ignored"),
+        ),
+      )
+      .returning({ id: openFinanceStagedTransactions.id });
+
+    revalidatePath("/import");
+    return { success: true, count: updated.length };
+  } catch (error) {
+    console.error("Error restoring staged transactions:", error);
+    return {
+      success: false,
+      error: extractErrorMessage(error, "Erro ao restaurar lançamentos."),
     };
   }
 }
@@ -717,7 +1817,6 @@ export async function inspectPluggyItemLive(
       })),
     }));
 
-    // Faturas de cartão (opcional / graceful fallback)
     const billItems: LivePluggyBillPreview[] = [];
     const billErrors: string[] = [];
     for (const acc of accountsPage.results.filter((a) => a.type === "CREDIT")) {
@@ -740,7 +1839,6 @@ export async function inspectPluggyItemLive(
       }
     }
 
-    // Empréstimos (opcional / graceful fallback)
     let loansSummary: LivePluggyInspectionData["loans"] = { available: true, items: [] };
     try {
       const loansPage = await pluggy.fetchLoans(connection.externalItemId);
@@ -764,7 +1862,6 @@ export async function inspectPluggyItemLive(
       };
     }
 
-    // Investimentos (opcional / graceful fallback)
     let investmentsSummary: LivePluggyInspectionData["investments"] = { available: true, items: [] };
     try {
       const investmentsPage = await pluggy.fetchInvestments(connection.externalItemId);
@@ -787,7 +1884,6 @@ export async function inspectPluggyItemLive(
       };
     }
 
-    // Prévia de transações e classificação real sem gravar no banco
     const dateFrom = format(subDays(new Date(), safeDaysBack), "yyyy-MM-dd");
     const candidatePreviews: Array<{
       externalId: string;
@@ -806,9 +1902,10 @@ export async function inspectPluggyItemLive(
     for (const acc of accountsPage.results.filter((a) => a.type === "BANK" || a.type === "CREDIT")) {
       const pluggyTxs = await pluggy.fetchAllTransactions(acc.id, { dateFrom });
       const link = linkByExtAccountId.get(acc.id);
-      const linkedCard = link?.localCreditCardId !== null && link?.localCreditCardId !== undefined
-        ? cardById.get(link.localCreditCardId)
-        : undefined;
+      const linkedCard =
+        link?.localCreditCardId !== null && link?.localCreditCardId !== undefined
+          ? cardById.get(link.localCreditCardId)
+          : undefined;
       const fallbackCardSettings = extractCreditCardSettings(acc.creditData);
       const cardClosingDay = linkedCard?.closingDay ?? fallbackCardSettings.closingDay;
       const cardDueDay = linkedCard?.dueDay ?? fallbackCardSettings.dueDay;
@@ -894,7 +1991,7 @@ export async function inspectPluggyItemLive(
       const alreadyImported = existingHashSet.has(mapped.importHash);
       const mappedCategoryName =
         mapped.categoryId === 0
-          ? "Open Finance (fallback)"
+          ? "Sem correspondência automática (escolher na fila)"
           : (categoryNameById.get(mapped.categoryId) ?? "Categoria");
 
       return {
@@ -1038,12 +2135,12 @@ export async function syncOpenFinanceConnection(
   }
 }
 
-export async function syncAllOpenFinanceConnections(): Promise<
+export async function syncAllOpenFinanceConnections(daysBack?: number): Promise<
   | {
       success: true;
       totalConnections: number;
       syncedConnections: number;
-      totalImported: number;
+      totalStagedNew: number;
       totalSkippedExisting: number;
       errors: { connectionId: string; institutionName: string; message: string }[];
     }
@@ -1065,15 +2162,15 @@ export async function syncAllOpenFinanceConnections(): Promise<
     const activeConnections = connections.filter((conn) => conn.status !== "DELETED");
 
     let syncedConnections = 0;
-    let totalImported = 0;
+    let totalStagedNew = 0;
     let totalSkippedExisting = 0;
     const errors: { connectionId: string; institutionName: string; message: string }[] = [];
 
     for (const conn of activeConnections) {
       try {
-        const result = await syncPluggyConnection(userId, conn.id);
+        const result = await syncPluggyConnection(userId, conn.id, { daysBack });
         syncedConnections += 1;
-        totalImported += result.importedCount;
+        totalStagedNew += result.stagedNewCount;
         totalSkippedExisting += result.skippedExistingCount;
       } catch (err) {
         errors.push({
@@ -1090,7 +2187,7 @@ export async function syncAllOpenFinanceConnections(): Promise<
       success: true,
       totalConnections: activeConnections.length,
       syncedConnections,
-      totalImported,
+      totalStagedNew,
       totalSkippedExisting,
       errors,
     };
@@ -1134,6 +2231,7 @@ export async function updateAccountLinkMapping(input: {
 
     let nextLocalAccountId: number | null = null;
     let nextLocalCreditCardId: number | null = null;
+    let mappedCard: { id: number; closingDay: number; dueDay: number } | null = null;
 
     if (link.externalAccountType === "BANK") {
       if (parsed.data.localAccountId !== null) {
@@ -1150,7 +2248,11 @@ export async function updateAccountLinkMapping(input: {
     } else if (link.externalAccountType === "CREDIT") {
       if (parsed.data.localCreditCardId !== null) {
         const [ownedCard] = await db
-          .select({ id: creditCards.id })
+          .select({
+            id: creditCards.id,
+            closingDay: creditCards.closingDay,
+            dueDay: creditCards.dueDay,
+          })
           .from(creditCards)
           .where(and(eq(creditCards.id, parsed.data.localCreditCardId), eq(creditCards.userId, userId)))
           .limit(1);
@@ -1158,6 +2260,7 @@ export async function updateAccountLinkMapping(input: {
           return { success: false, error: "Cartão local não encontrado." };
         }
         nextLocalCreditCardId = ownedCard.id;
+        mappedCard = ownedCard;
       }
     }
 
@@ -1171,6 +2274,13 @@ export async function updateAccountLinkMapping(input: {
         updatedAt: new Date(),
       })
       .where(and(eq(openFinanceAccountLinks.id, link.id), eq(openFinanceAccountLinks.userId, userId)));
+
+    if (mappedCard) {
+      const { existingTables } = await checkOpenFinanceTables();
+      if (existingTables.has("open_finance_staged_transactions")) {
+        await recalculatePendingStagedDatesForLink(userId, link.id, mappedCard.closingDay, mappedCard.dueDay);
+      }
+    }
 
     revalidateFinancePaths();
 

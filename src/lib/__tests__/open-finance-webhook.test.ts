@@ -116,7 +116,7 @@ describe("open-finance webhook processor", () => {
 
     const receivedPayloads: PluggyWebhookEventInput[] = [];
     const backgroundTasks: Array<() => Promise<void>> = [];
-    let resolveGate: (() => void) | null = null;
+    let resolveGate: () => void = () => {};
     const gate = new Promise<void>((resolve) => {
       resolveGate = resolve;
     });
@@ -166,7 +166,7 @@ describe("open-finance webhook processor", () => {
       error: { code: "INVALID_CREDENTIALS", message: "Senha incorreta" },
     });
 
-    resolveGate?.();
+    resolveGate();
     await Promise.all(runningPromises);
   });
 });

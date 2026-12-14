@@ -1,21 +1,54 @@
 "use server";
 
-import { getHistoricalBalance } from "@/app/actions/accounts";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { accounts, creditCards, fixedTransactions, settings, transactions } from "@/db/schema";
-import { getCompetencyMonth, getTargetInvoiceMonth } from "@/lib/competency-utils";
-import { getDefaultCompetencyMonth } from "@/lib/date-utils";
+import { getCompetencyMonth } from "@/lib/competency-utils";
+import { getDefaultCompetencyMonth, getTodayInBrazil } from "@/lib/date-utils";
 import {
   getFixedOverride,
   getFixedOverridesMapSimple,
   isFixedActiveForMonth,
   resolveFixedOccurrence,
 } from "@/lib/fixed-transactions";
-import { addDays, addMonths, differenceInDays, format, lastDayOfMonth, parseISO } from "date-fns";
+import {
+  buildPlanningCashFlow,
+  type PaidMovementLike,
+  type PlanningCashFlowResult,
+  type PlanningTransactionItem,
+} from "@/lib/planning-balance";
+import { addMonths, format, lastDayOfMonth, parseISO, startOfMonth, subMonths } from "date-fns";
 import { and, asc, eq, gt, gte, inArray, isNotNull, lte, ne, or, sql, SQL } from "drizzle-orm";
 
-export async function getProjectedCashFlow(accountId?: string, reqCompetencyMonth?: string) {
+function getCompetencyBounds(compMonth: string, closingDay: number): { startDateStr: string; endDateStr: string } {
+  const [yearStr, monthStr] = compMonth.split("-");
+  const year = parseInt(yearStr, 10);
+  const monthIndex = parseInt(monthStr, 10) - 1;
+
+  const lastDayOfCompMonth = lastDayOfMonth(new Date(year, monthIndex, 1)).getDate();
+  const safeEndDay = Math.min(closingDay, lastDayOfCompMonth);
+  const endDateStr = `${compMonth}-${String(safeEndDay).padStart(2, "0")}`;
+
+  const prevMonthDate = new Date(year, monthIndex - 1, 1);
+  const lastDayOfPrevMonth = lastDayOfMonth(prevMonthDate).getDate();
+  const safeStartDay = Math.min(closingDay, lastDayOfPrevMonth) + 1;
+
+  const startDateObj = new Date(prevMonthDate.getFullYear(), prevMonthDate.getMonth(), safeStartDay);
+  const startDateStr = format(startDateObj, "yyyy-MM-dd");
+
+  return { startDateStr, endDateStr };
+}
+
+function buildPaymentDateForInvoice(invMonth: string, dueDay: number): string {
+  const invMonthDate = parseISO(`${invMonth}-01`);
+  const safeDueDay = Math.min(dueDay, lastDayOfMonth(invMonthDate).getDate());
+  return `${invMonth}-${String(safeDueDay).padStart(2, "0")}`;
+}
+
+export async function getProjectedCashFlow(
+  accountId?: string,
+  reqCompetencyMonth?: string,
+): Promise<PlanningCashFlowResult> {
   const session = await auth();
   if (!session?.user?.id) throw new Error("Unauthorized");
   const userId = session.user.id;
@@ -23,32 +56,18 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
   const [appSettings] = await db.select().from(settings).where(eq(settings.userId, userId)).limit(1);
   const closingDay = appSettings?.closingDay || 25;
 
-  const currentCompMonth = getDefaultCompetencyMonth(closingDay);
+  const todayInBrazil = getTodayInBrazil();
+  const todayDate = format(todayInBrazil, "yyyy-MM-dd");
+  const currentCompMonth = getDefaultCompetencyMonth(closingDay, todayInBrazil);
   const competencyMonth = reqCompetencyMonth || currentCompMonth;
 
-  // Calculate startDate and endDate for the requested competency
-  const [yearStr, monthStr] = competencyMonth.split("-");
-  const year = parseInt(yearStr);
-  const monthIndex = parseInt(monthStr) - 1;
-
-  // End date is closingDay of the competency month
-  const lastDayOfCompMonth = lastDayOfMonth(new Date(year, monthIndex, 1)).getDate();
-  const safeEndDay = Math.min(closingDay, lastDayOfCompMonth);
-  const targetEndDateStr = `${competencyMonth}-${String(safeEndDay).padStart(2, "0")}`;
-  const targetEndDate = parseISO(targetEndDateStr);
-
-  // Start date is closingDay + 1 of the PREVIOUS month
-  const prevMonthDate = new Date(year, monthIndex - 1, 1);
-  const lastDayOfPrevMonth = lastDayOfMonth(prevMonthDate).getDate();
-  const safeStartDay = Math.min(closingDay, lastDayOfPrevMonth) + 1;
-
-  const targetStartDateObj = new Date(prevMonthDate.getFullYear(), prevMonthDate.getMonth(), safeStartDay);
-  const targetStartDateStr = format(targetStartDateObj, "yyyy-MM-dd");
-  const targetStartDate = parseISO(targetStartDateStr);
-
-  const baseDate = new Date();
-  const todayDate = format(baseDate, "yyyy-MM-dd");
-  const todayParsed = parseISO(todayDate);
+  const currentCompBounds = getCompetencyBounds(currentCompMonth, closingDay);
+  const { startDateStr: targetStartDateStr, endDateStr: targetEndDateStr } = getCompetencyBounds(
+    competencyMonth,
+    closingDay,
+  );
+  const windowFetchStartStr =
+    targetStartDateStr < currentCompBounds.startDateStr ? targetStartDateStr : currentCompBounds.startDateStr;
 
   let allAccounts;
   if (accountId === "checking_accounts") {
@@ -56,7 +75,7 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
       .select()
       .from(accounts)
       .where(and(eq(accounts.type, "checking"), eq(accounts.userId, userId)));
-  } else if (accountId) {
+  } else if (accountId && accountId !== "all") {
     allAccounts = await db
       .select()
       .from(accounts)
@@ -65,78 +84,35 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
     allAccounts = await db.select().from(accounts).where(eq(accounts.userId, userId));
   }
 
-  let currentBalance = 0;
-  let startProjectionDateParsed = todayParsed;
-  let startProjectionDateStr = todayDate;
+  const accountIds = allAccounts.map((a) => a.id);
+  const hasAccounts = accountIds.length > 0;
+  const realCurrentBalance = allAccounts.reduce((acc, curr) => acc + Number(curr.currentBalance), 0);
 
-  // Se a competência solicitada for igual ou anterior à atual, projetamos a partir de hoje
-  // Se for futura, projetamos a partir do start_date
-  const isFutureCompetency = targetStartDateStr > todayDate;
+  const accountMap = new Map(allAccounts.map((acc) => [acc.id, acc]));
 
-  if (!isFutureCompetency) {
-    currentBalance = allAccounts.reduce((acc, curr) => acc + Number(curr.currentBalance), 0);
-    startProjectionDateParsed = todayParsed;
-    startProjectionDateStr = todayDate;
-  } else {
-    const dayBeforeStart = addDays(targetStartDate, -1);
-    let totalHistBalance = 0;
-    for (const acc of allAccounts) {
-      const histBal = await getHistoricalBalance(acc.id, dayBeforeStart);
-      totalHistBalance += histBal || 0;
-    }
-    currentBalance = totalHistBalance;
-    startProjectionDateParsed = targetStartDate;
-    startProjectionDateStr = targetStartDateStr;
-  }
+  const isCheckingAccount =
+    accountId === "checking_accounts" ||
+    Boolean(accountId && accountId !== "all" && allAccounts.some((a) => a.id === Number(accountId) && a.type === "checking"));
 
-  // Limitar se o end date for menor que o start date (ex: competência passada, o hoje já passou do end date)
-  const diffDays = Math.max(0, differenceInDays(targetEndDate, startProjectionDateParsed));
-
-  // 2. Busca Ampla: Buscar TODAS as transações normais na janela da competência (EXCLUINDO CARTÃO)
-  const broadConditions: (SQL | undefined)[] = [
+  const broadConditions: SQL[] = [
     eq(transactions.userId, userId),
     lte(transactions.dueDate, targetEndDateStr),
     ne(transactions.type, "credit_card_expense"),
+    or(
+      gte(transactions.dueDate, windowFetchStartStr),
+      eq(transactions.status, "pending"),
+      eq(transactions.competencyMonth, competencyMonth),
+    )!,
   ];
 
-  if (isFutureCompetency) {
-    broadConditions.push(
-      or(gte(transactions.dueDate, targetStartDateStr), eq(transactions.competencyMonth, competencyMonth)),
-    );
-  } else {
-    // Se for atual, pega a janela inteira E as pendentes atrasadas
-    broadConditions.push(
-      or(
-        gte(transactions.dueDate, targetStartDateStr),
-        eq(transactions.status, "pending"),
-        eq(transactions.competencyMonth, competencyMonth),
-      ),
-    );
-  }
-
-  let isCheckingAccount = false;
-  if (accountId === "checking_accounts" || (allAccounts.length === 1 && allAccounts[0].type === "checking")) {
-    isCheckingAccount = true;
+  if (!hasAccounts) {
+    broadConditions.push(eq(transactions.id, -1));
   } else if (accountId && accountId !== "all") {
-    const acc = allAccounts.find((a) => a.id === Number(accountId));
-    if (acc?.type === "checking") isCheckingAccount = true;
-  }
-
-  if (accountId) {
-    if (accountId === "checking_accounts") {
-      const checkingIds = allAccounts.map((a) => a.id);
-      if (checkingIds.length > 0) {
-        broadConditions.push(inArray(transactions.accountId, checkingIds));
-      } else {
-        broadConditions.push(eq(transactions.id, -1)); // Force no results
-      }
-    } else {
-      broadConditions.push(eq(transactions.accountId, Number(accountId)));
-    }
+    broadConditions.push(inArray(transactions.accountId, accountIds));
   }
 
   const userCards = await db.query.creditCards.findMany({
-    where: eq(creditCards.userId, session.user.id),
+    where: eq(creditCards.userId, userId),
     columns: { id: true, dueDay: true, closingDay: true, name: true },
   });
 
@@ -144,29 +120,32 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
     where: and(...broadConditions),
     with: {
       category: true,
+      subcategory: true,
       account: true,
       creditCard: true,
     },
     orderBy: [asc(transactions.dueDate)],
   });
 
-  // 2.1 Deduplicação Correta: Coletar os fixedTransactionIds de TUDO (incluindo 'paid') na competência
-  const materializedFixedIds = new Set<string>();
+  // Deduplicação por (fixedTransactionId, competencyMonth) para não suprimir meses futuros quando o atual já está materializado
+  const materializedFixedKeys = new Set<string>();
   for (const tx of allTxs) {
-    // Consideramos apenas as que estão dentro da janela da competência para deduplicar
-    if (tx.fixedTransactionId && tx.dueDate >= targetStartDateStr && tx.dueDate <= targetEndDateStr) {
-      materializedFixedIds.add(tx.fixedTransactionId);
+    if (tx.fixedTransactionId) {
+      if (tx.competencyMonth) {
+        materializedFixedKeys.add(`${tx.fixedTransactionId}:${tx.competencyMonth}`);
+      }
+      const derivedComp = getCompetencyMonth(parseISO(tx.dueDate), closingDay);
+      materializedFixedKeys.add(`${tx.fixedTransactionId}:${derivedComp}`);
     }
   }
 
-  // Deduplicação de cartão de crédito: buscar fixedTransactionIds de despesas de cartão no ciclo
+  // Deduplicação de cartão de crédito: buscar fixedTransactionIds de despesas de cartão
   const ccFixedTxs = await db
     .select({
       fixedTransactionId: transactions.fixedTransactionId,
       dueDate: transactions.dueDate,
       invoiceMonth: transactions.invoiceMonth,
       competencyMonth: transactions.competencyMonth,
-      creditCardId: transactions.creditCardId,
     })
     .from(transactions)
     .where(
@@ -177,24 +156,16 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
       ),
     );
 
-  const targetInvoiceMonths = new Set<string>([competencyMonth]);
-  for (const card of userCards) {
-    targetInvoiceMonths.add(getTargetInvoiceMonth(competencyMonth, closingDay, card.dueDay));
-  }
-
   for (const tx of ccFixedTxs) {
-    if (tx.fixedTransactionId) {
-      if (
-        (tx.dueDate >= targetStartDateStr && tx.dueDate <= targetEndDateStr) ||
-        tx.competencyMonth === competencyMonth ||
-        (tx.invoiceMonth && targetInvoiceMonths.has(tx.invoiceMonth))
-      ) {
-        materializedFixedIds.add(tx.fixedTransactionId);
-      }
+    if (!tx.fixedTransactionId) continue;
+    if (tx.competencyMonth) {
+      materializedFixedKeys.add(`${tx.fixedTransactionId}:${tx.competencyMonth}`);
+    }
+    if (tx.invoiceMonth) {
+      materializedFixedKeys.add(`${tx.fixedTransactionId}:${tx.invoiceMonth}`);
     }
   }
 
-  // 2.2 Geração das Virtuais
   const activeFixed = await db
     .select()
     .from(fixedTransactions)
@@ -211,109 +182,224 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
     activeFixed.map((ft) => ft.id),
   );
 
-  type TransactionItem = (typeof allTxs)[0];
-  const virtualTxs: TransactionItem[] = [];
+  const accountIdSet = new Set(accountIds);
+  const matchesAccountFilter = (accId: number | null | undefined): boolean => {
+    if (!hasAccounts) return false;
+    if (!accountId || accountId === "all") return !accId || accountIdSet.has(accId);
+    return Boolean(accId && accountIdSet.has(accId));
+  };
+
+  let virtualCounter = 1;
+  const virtualTxs: PlanningTransactionItem[] = [];
+
+  const monthCursorStart = subMonths(startOfMonth(parseISO(windowFetchStartStr)), 1);
+  const monthCursorEnd = startOfMonth(parseISO(targetEndDateStr));
+
   for (const ft of activeFixed) {
-    // Filter by account
-    if (accountId) {
-      if (accountId === "checking_accounts") {
-        const checkingIds = allAccounts.map((a) => a.id);
-        if (ft.type !== "credit_card_expense" && (!ft.accountId || !checkingIds.includes(ft.accountId))) continue;
-      } else if (isCheckingAccount) {
-        if (ft.type !== "credit_card_expense" && ft.accountId !== Number(accountId)) continue;
-      } else {
-        if (ft.accountId !== Number(accountId)) continue;
-      }
-    }
-
-    if (materializedFixedIds.has(ft.id)) continue;
-
-    const ftStartDate = new Date(ft.startDate);
-    const cursor = new Date(targetStartDateStr + "T00:00:00");
-    cursor.setDate(ftStartDate.getDate());
-
-    if (format(cursor, "yyyy-MM-dd") < targetStartDateStr) {
-      cursor.setMonth(cursor.getMonth() + 1);
-    }
-
+    const ftStartParsed = parseISO(ft.startDate);
+    const ftDay = ftStartParsed.getDate();
     const card = ft.creditCardId ? userCards.find((c) => c.id === ft.creditCardId) : undefined;
     const cardClosingDay = card?.closingDay ?? closingDay;
+    const cardDueDay = card?.dueDay ?? 10;
 
-    while (cursor <= targetEndDate) {
-      const virtDateStr = format(cursor, "yyyy-MM-dd");
+    let monthCursor = new Date(monthCursorStart);
+    while (monthCursor <= monthCursorEnd) {
+      const safeDay = Math.min(ftDay, lastDayOfMonth(monthCursor).getDate());
+      const virtDateObj = new Date(monthCursor.getFullYear(), monthCursor.getMonth(), safeDay);
+      const virtDateStr = format(virtDateObj, "yyyy-MM-dd");
 
-      let virtInvoiceMonth: string | null = null;
-      if (ft.type === "credit_card_expense") {
-        if (cursor.getDate() > cardClosingDay) {
-          virtInvoiceMonth = format(addMonths(cursor, 1), "yyyy-MM");
-        } else {
-          virtInvoiceMonth = format(cursor, "yyyy-MM");
+      if (virtDateStr >= ft.startDate) {
+        let virtInvoiceMonth: string | null = null;
+        if (ft.type === "credit_card_expense") {
+          virtInvoiceMonth =
+            virtDateObj.getDate() > cardClosingDay
+              ? format(addMonths(virtDateObj, 1), "yyyy-MM")
+              : format(virtDateObj, "yyyy-MM");
+        }
+
+        const virtCompMonth = virtInvoiceMonth || getCompetencyMonth(virtDateObj, closingDay);
+        const alreadyMaterialized =
+          materializedFixedKeys.has(`${ft.id}:${virtCompMonth}`) ||
+          Boolean(virtInvoiceMonth && materializedFixedKeys.has(`${ft.id}:${virtInvoiceMonth}`));
+
+        if (!alreadyMaterialized && isFixedActiveForMonth(ft, virtCompMonth)) {
+          const override = getFixedOverride(overridesMap, ft.id, virtCompMonth);
+          const resolved = resolveFixedOccurrence(ft, override);
+
+          if (resolved) {
+            const resolvedDueDate = resolved.overrideDueDate || virtDateStr;
+            const resolvedLaunchDate = resolved.overrideLaunchDate || resolvedDueDate;
+
+            if (resolved.type === "credit_card_expense") {
+              const paymentDate = buildPaymentDateForInvoice(virtInvoiceMonth || virtCompMonth, cardDueDay);
+              if (paymentDate >= windowFetchStartStr && paymentDate <= targetEndDateStr) {
+                virtualTxs.push({
+                  id: -(1_000_000 + virtualCounter++),
+                  type: resolved.type,
+                  amount: resolved.amount,
+                  dueDate: resolvedDueDate,
+                  launchDate: resolvedLaunchDate,
+                  description: `${resolved.description} (Projetada)`,
+                  accountId: resolved.accountId,
+                  creditCardId: resolved.creditCardId,
+                  categoryId: resolved.categoryId,
+                  subcategoryId: resolved.subcategoryId,
+                  status: "pending",
+                  competencyMonth: virtCompMonth,
+                  invoiceMonth: virtInvoiceMonth,
+                  isFixed: false,
+                  fixedTransactionId: ft.id,
+                  installmentCurrent: null,
+                  installmentTotal: null,
+                  parentTransactionId: null,
+                  installmentParentId: null,
+                  observations: null,
+                  category: { id: resolved.categoryId, name: "Virtual", icon: "virtual" },
+                  account: null,
+                  creditCard: card
+                    ? { id: card.id, name: card.name, closingDay: card.closingDay, dueDay: card.dueDay }
+                    : null,
+                });
+              }
+            } else if (resolvedDueDate >= windowFetchStartStr && resolvedDueDate <= targetEndDateStr) {
+              if (resolved.type === "transfer") {
+                let originVirtualId: number | null = null;
+                if (matchesAccountFilter(resolved.accountId)) {
+                  originVirtualId = -(1_000_000 + virtualCounter++);
+                  const originAcc = resolved.accountId ? accountMap.get(resolved.accountId) : undefined;
+                  virtualTxs.push({
+                    id: originVirtualId,
+                    type: "transfer",
+                    amount: resolved.amount,
+                    dueDate: resolvedDueDate,
+                    launchDate: resolvedLaunchDate,
+                    description: `${resolved.description} (Saída) (Projetada)`,
+                    accountId: resolved.accountId,
+                    creditCardId: null,
+                    categoryId: resolved.categoryId,
+                    subcategoryId: resolved.subcategoryId,
+                    status: "pending",
+                    competencyMonth: virtCompMonth,
+                    invoiceMonth: null,
+                    isFixed: false,
+                    fixedTransactionId: ft.id,
+                    installmentCurrent: null,
+                    installmentTotal: null,
+                    parentTransactionId: null,
+                    installmentParentId: null,
+                    observations: null,
+                    category: { id: resolved.categoryId, name: "Virtual", icon: "virtual" },
+                    account: originAcc ? { id: originAcc.id, name: originAcc.name, type: originAcc.type } : null,
+                    creditCard: null,
+                  });
+                }
+
+                if (resolved.destinationAccountId && matchesAccountFilter(resolved.destinationAccountId)) {
+                  const destVirtualId = -(1_000_000 + virtualCounter++);
+                  const destAcc = accountMap.get(resolved.destinationAccountId);
+                  virtualTxs.push({
+                    id: destVirtualId,
+                    type: "transfer",
+                    amount: resolved.amount,
+                    dueDate: resolvedDueDate,
+                    launchDate: resolvedLaunchDate,
+                    description: `${resolved.description} (Entrada) (Projetada)`,
+                    accountId: resolved.destinationAccountId,
+                    creditCardId: null,
+                    categoryId: resolved.categoryId,
+                    subcategoryId: resolved.subcategoryId,
+                    status: "pending",
+                    competencyMonth: virtCompMonth,
+                    invoiceMonth: null,
+                    isFixed: false,
+                    fixedTransactionId: ft.id,
+                    installmentCurrent: null,
+                    installmentTotal: null,
+                    parentTransactionId: originVirtualId ?? -destVirtualId,
+                    installmentParentId: null,
+                    observations: null,
+                    category: { id: resolved.categoryId, name: "Virtual", icon: "virtual" },
+                    account: destAcc ? { id: destAcc.id, name: destAcc.name, type: destAcc.type } : null,
+                    creditCard: null,
+                  });
+                }
+              } else if (matchesAccountFilter(resolved.accountId)) {
+                const resolvedAcc = resolved.accountId ? accountMap.get(resolved.accountId) : undefined;
+                virtualTxs.push({
+                  id: -(1_000_000 + virtualCounter++),
+                  type: resolved.type,
+                  amount: resolved.amount,
+                  dueDate: resolvedDueDate,
+                  launchDate: resolvedLaunchDate,
+                  description: `${resolved.description} (Projetada)`,
+                  accountId: resolved.accountId,
+                  creditCardId: resolved.creditCardId,
+                  categoryId: resolved.categoryId,
+                  subcategoryId: resolved.subcategoryId,
+                  status: "pending",
+                  competencyMonth: virtCompMonth,
+                  invoiceMonth: null,
+                  isFixed: false,
+                  fixedTransactionId: ft.id,
+                  installmentCurrent: null,
+                  installmentTotal: null,
+                  parentTransactionId: null,
+                  installmentParentId: null,
+                  observations: null,
+                  category: { id: resolved.categoryId, name: "Virtual", icon: "virtual" },
+                  account: resolvedAcc ? { id: resolvedAcc.id, name: resolvedAcc.name, type: resolvedAcc.type } : null,
+                  creditCard: null,
+                });
+              }
+            }
+          }
         }
       }
 
-      const virtCompMonth = virtInvoiceMonth || getCompetencyMonth(cursor, closingDay);
-      if (isFixedActiveForMonth(ft, virtCompMonth)) {
-        const override = getFixedOverride(overridesMap, ft.id, virtCompMonth);
-        const resolved = resolveFixedOccurrence(ft, override);
-        if (resolved) {
-          virtualTxs.push({
-            id: -Math.floor(Math.random() * 1000000), // virtual id
-            type: resolved.type,
-            amount: resolved.amount,
-            dueDate: resolved.overrideDueDate || virtDateStr,
-            launchDate: resolved.overrideLaunchDate || resolved.overrideDueDate || virtDateStr,
-            description: resolved.description + " (Projetada)",
-            accountId: resolved.accountId,
-            creditCardId: resolved.creditCardId,
-            categoryId: resolved.categoryId,
-            subcategoryId: resolved.subcategoryId,
-            userId: ft.userId,
-            status: "pending",
-            competencyMonth: virtCompMonth,
-            invoiceMonth: virtInvoiceMonth,
-            isFixed: false,
-            fixedTransactionId: ft.id,
-            installmentCurrent: null,
-            installmentTotal: null,
-            parentTransactionId: null,
-            installmentParentId: null,
-            observations: null,
-            paidAt: null,
-            importHash: null,
-            loanId: null,
-            consumptionNature: null,
-            consumptionNatureSource: null,
-            consumptionClassifiedAt: null,
-            category: {
-              id: resolved.categoryId,
-              name: "Virtual",
-              userId: ft.userId,
-              type: resolved.type,
-              icon: "virtual",
-              isPredictable: false,
-              defaultConsumptionNature: null,
-            },
-            account: null,
-            creditCard: null,
-          });
-        }
-      }
-      cursor.setMonth(cursor.getMonth() + 1);
+      monthCursor = addMonths(monthCursor, 1);
     }
   }
 
-  const mergedTxs = [...allTxs, ...virtualTxs].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const realPendingItems: PlanningTransactionItem[] = allTxs
+    .filter((tx) => tx.status === "pending")
+    .map((tx) => ({
+      id: tx.id,
+      type: tx.type,
+      amount: tx.amount,
+      description: tx.description,
+      dueDate: tx.dueDate,
+      launchDate: tx.launchDate,
+      competencyMonth: tx.competencyMonth,
+      invoiceMonth: tx.invoiceMonth,
+      status: tx.status,
+      isFixed: tx.isFixed,
+      fixedTransactionId: tx.fixedTransactionId,
+      installmentCurrent: tx.installmentCurrent,
+      installmentTotal: tx.installmentTotal,
+      parentTransactionId: tx.parentTransactionId,
+      installmentParentId: tx.installmentParentId,
+      observations: tx.observations,
+      accountId: tx.accountId,
+      creditCardId: tx.creditCardId,
+      categoryId: tx.categoryId,
+      subcategoryId: tx.subcategoryId,
+      account: tx.account ? { id: tx.account.id, name: tx.account.name, type: tx.account.type } : null,
+      creditCard: tx.creditCard
+        ? {
+            id: tx.creditCard.id,
+            name: tx.creditCard.name,
+            closingDay: tx.creditCard.closingDay,
+            dueDay: tx.creditCard.dueDay,
+          }
+        : null,
+      category: tx.category ? { id: tx.category.id, name: tx.category.name, icon: tx.category.icon } : null,
+      subcategory: tx.subcategory ? { id: tx.subcategory.id, name: tx.subcategory.name } : null,
+    }));
 
-  // 2.3 Filtro Final em Memória: Manter apenas pending para projeção e atrasadas
-  // As 'paid' já cumpriram seu papel na deduplicação
-  const finalPendingTxs = mergedTxs.filter((tx) => tx.status === "pending");
+  const processedTxs: PlanningTransactionItem[] = [];
+  const pendingCCTxs: PlanningTransactionItem[] = [];
 
-  // 2.5 Buscar e agrupar faturas de cartão de crédito pendentes
-  const processedTxs: typeof finalPendingTxs = [];
-  const pendingCCTxs: typeof finalPendingTxs = [];
-
-  // Extrair as virtuais de cartão de crédito de finalPendingTxs e separar do resto
-  for (const tx of finalPendingTxs) {
+  for (const tx of [...realPendingItems, ...virtualTxs]) {
     if (tx.type === "credit_card_expense") {
       pendingCCTxs.push(tx);
     } else {
@@ -323,8 +409,7 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
 
   const includeCreditCards = !accountId || accountId === "all" || isCheckingAccount;
 
-  if (includeCreditCards) {
-    // Buscar também as transações pendentes reais do banco de dados
+  if (includeCreditCards && hasAccounts) {
     const dbPendingCCTxs = await db.query.transactions.findMany({
       where: and(
         eq(transactions.userId, userId),
@@ -338,7 +423,6 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
       },
     });
 
-    // Identificar faturas que já foram pagas no banco de dados para evitar projeções fantasmas
     const paidInvoiceTransfers = await db
       .select({
         creditCardId: transactions.creditCardId,
@@ -366,7 +450,6 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
       }
     }
 
-    // Contabilizar quantas transações REAIS pendentes existem por fatura
     const realPendingCountByGroup = new Map<string, number>();
     for (const tx of dbPendingCCTxs) {
       if (!tx.creditCardId) continue;
@@ -375,18 +458,51 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
       realPendingCountByGroup.set(groupKey, (realPendingCountByGroup.get(groupKey) || 0) + 1);
     }
 
-    pendingCCTxs.push(...dbPendingCCTxs);
+    for (const tx of dbPendingCCTxs) {
+      pendingCCTxs.push({
+        id: tx.id,
+        type: tx.type,
+        amount: tx.amount,
+        description: tx.description,
+        dueDate: tx.dueDate,
+        launchDate: tx.launchDate,
+        competencyMonth: tx.competencyMonth,
+        invoiceMonth: tx.invoiceMonth,
+        status: tx.status,
+        isFixed: tx.isFixed,
+        fixedTransactionId: tx.fixedTransactionId,
+        installmentCurrent: tx.installmentCurrent,
+        installmentTotal: tx.installmentTotal,
+        parentTransactionId: tx.parentTransactionId,
+        installmentParentId: tx.installmentParentId,
+        observations: tx.observations,
+        accountId: tx.accountId,
+        creditCardId: tx.creditCardId,
+        categoryId: tx.categoryId,
+        subcategoryId: tx.subcategoryId,
+        account: tx.account ? { id: tx.account.id, name: tx.account.name, type: tx.account.type } : null,
+        creditCard: tx.creditCard
+          ? {
+              id: tx.creditCard.id,
+              name: tx.creditCard.name,
+              closingDay: tx.creditCard.closingDay,
+              dueDay: tx.creditCard.dueDay,
+            }
+          : null,
+        category: tx.category ? { id: tx.category.id, name: tx.category.name, icon: tx.category.icon } : null,
+      });
+    }
 
-    const ccGroups = new Map<string, (typeof processedTxs)[0]>();
+    const ccGroups = new Map<string, PlanningTransactionItem>();
+    let invoiceCounter = 1;
 
     for (const tx of pendingCCTxs) {
       if (!tx.creditCardId) continue;
 
       const invMonth = tx.invoiceMonth || tx.competencyMonth || tx.dueDate.substring(0, 7);
       const groupKey = `${tx.creditCardId}-${invMonth}`;
-
-      // Se a fatura já foi paga e não há novas transações reais pendentes no banco, ignorar projeção
       const realPendingCount = realPendingCountByGroup.get(groupKey) || 0;
+
       if (paidInvoiceKeys.has(groupKey) && realPendingCount === 0) {
         continue;
       }
@@ -394,23 +510,27 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
       if (!ccGroups.has(groupKey)) {
         const card = tx.creditCard || userCards.find((c) => c.id === tx.creditCardId);
         const dueDay = card?.dueDay || 10;
-        const paymentDate = `${invMonth}-${String(dueDay).padStart(2, "0")}`;
+        const paymentDate = buildPaymentDateForInvoice(invMonth, dueDay);
 
-        // Se a data de vencimento da fatura já passou e não há nenhuma transação REAL pendente no banco,
-        // não devemos projetar uma dívida fantasma retroativa baseada em virtuais
-        if (paymentDate < startProjectionDateStr && realPendingCount === 0) {
+        // Não projetar dívida fantasma retroativa baseada apenas em lançamentos virtuais
+        if (paymentDate < todayDate && realPendingCount === 0) {
           continue;
         }
 
         ccGroups.set(groupKey, {
-          ...tx,
-          id: -(tx.creditCardId + 900000 + Math.floor(Math.random() * 10000)),
-          type: "expense", // Invoice will manifest as a checking account expense
+          id: -(2_000_000 + invoiceCounter++),
+          type: "expense",
           amount: "0",
           dueDate: paymentDate,
           launchDate: paymentDate,
-          description: `Fatura Projetada: ${card?.name || "Cartão"}`,
+          competencyMonth: getCompetencyMonth(parseISO(paymentDate), closingDay),
           invoiceMonth: invMonth,
+          status: "pending",
+          description: `Fatura Projetada: ${card?.name || "Cartão"}`,
+          accountId: null,
+          creditCardId: tx.creditCardId,
+          categoryId: 0,
+          subcategoryId: null,
           isFixed: false,
           fixedTransactionId: null,
           installmentCurrent: null,
@@ -418,21 +538,16 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
           parentTransactionId: null,
           installmentParentId: null,
           observations: null,
-          paidAt: null,
-          importHash: null,
-          loanId: null,
-          consumptionNature: null,
-          consumptionNatureSource: null,
-          consumptionClassifiedAt: null,
-          category: {
-            id: 0,
-            name: "Fatura",
-            userId: tx.userId,
-            type: "expense",
-            icon: "credit-card",
-            isPredictable: false,
-            defaultConsumptionNature: null,
-          },
+          account: null,
+          creditCard: card
+            ? {
+                id: card.id,
+                name: card.name,
+                closingDay: card.closingDay,
+                dueDay: card.dueDay,
+              }
+            : null,
+          category: { id: 0, name: "Fatura", icon: "credit-card" },
         });
       }
 
@@ -442,129 +557,49 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
       }
     }
 
-    // Apenas inserir a fatura projetada se sua data de vencimento cair dentro da nossa janela de interesse
     for (const group of ccGroups.values()) {
       if (group.dueDate <= targetEndDateStr) {
-        if (!isFutureCompetency || group.dueDate >= targetStartDateStr) {
-          processedTxs.push(group);
-        }
+        processedTxs.push(group);
       }
     }
   }
 
-  // Split into overdue (before start projection date) and projected (start projection date and future)
-  const overdueTransactions = processedTxs.filter((tx) => tx.dueDate < startProjectionDateStr);
-  const futurePendingTxs = processedTxs.filter((tx) => tx.dueDate >= startProjectionDateStr);
+  let postCompPaidTxs: PaidMovementLike[] = [];
+  let paidWindowTxs: PaidMovementLike[] = [];
 
-  // Apply effect of overdue transactions to initial balance
-  for (const tx of overdueTransactions) {
-    const amount = Number(tx.amount);
-    if (tx.type === "income" || (tx.type === "transfer" && tx.parentTransactionId)) {
-      currentBalance += amount;
-    } else if (
-      tx.type === "expense" ||
-      tx.type === "credit_card_expense" ||
-      (tx.type === "transfer" && !tx.parentTransactionId)
-    ) {
-      currentBalance -= amount;
-    }
-  }
+  if (hasAccounts && targetStartDateStr <= todayDate) {
+    const lastPastDateStr = targetEndDateStr < todayDate ? targetEndDateStr : todayDate;
 
-  // 3. Group by date map (only for future/today transactions)
-  const grouped = new Map<string, typeof futurePendingTxs>();
-  for (const tx of futurePendingTxs) {
-    if (!grouped.has(tx.dueDate)) {
-      grouped.set(tx.dueDate, []);
-    }
-    grouped.get(tx.dueDate)!.push(tx);
-  }
-
-  // 4. Generate days up to the end of the competency month
-  const projection = [];
-
-  for (let i = 0; i <= diffDays; i++) {
-    const targetDate = format(addDays(startProjectionDateParsed, i), "yyyy-MM-dd");
-    const dailyTxs = grouped.get(targetDate) || [];
-
-    let dailyIncome = 0;
-    let dailyExpense = 0;
-
-    for (const tx of dailyTxs) {
-      const amount = Number(tx.amount);
-      if (tx.type === "income" || (tx.type === "transfer" && tx.parentTransactionId)) {
-        dailyIncome += amount;
-      } else if (
-        tx.type === "expense" ||
-        tx.type === "credit_card_expense" ||
-        (tx.type === "transfer" && !tx.parentTransactionId)
-      ) {
-        dailyExpense += amount;
-      }
-    }
-
-    currentBalance += dailyIncome - dailyExpense;
-
-    projection.push({
-      date: targetDate,
-      income: dailyIncome,
-      expense: dailyExpense,
-      total_incomes: dailyIncome,
-      total_expenses: dailyExpense,
-      projected_balance: currentBalance,
-      transactions: dailyTxs,
-      transactions_of_the_day: dailyTxs,
-    });
-  }
-
-  // 5. Chart Data: Historical paid balance + Future projected balance
-  const chartData: {
-    date: string;
-    balancePast: number | null;
-    balanceProjected: number | null;
-  }[] = [];
-
-  const accountIds =
-    !accountId || accountId === "all"
-      ? allAccounts.map((a) => a.id)
-      : accountId === "checking_accounts"
-        ? allAccounts.filter((a) => a.type === "checking").map((a) => a.id)
-        : [Number(accountId)];
-
-  const realCurrentBalance = allAccounts
-    .filter((a) => accountIds.includes(a.id))
-    .reduce((acc, curr) => acc + Number(curr.currentBalance), 0);
-
-  if (accountIds.length > 0) {
-    const hasPastDays = targetStartDateStr <= todayDate;
-
-    if (hasPastDays) {
-      const lastPastDateStr = targetEndDateStr < todayDate ? targetEndDateStr : todayDate;
-      const lastPastDateParsed = parseISO(lastPastDateStr);
-
-      let balanceAtEnd = realCurrentBalance;
-      if (targetEndDateStr < todayDate) {
-        const postCompPaidTxs = await db.query.transactions.findMany({
-          where: and(
+    if (targetEndDateStr < todayDate) {
+      postCompPaidTxs = await db
+        .select({
+          dueDate: transactions.dueDate,
+          type: transactions.type,
+          amount: transactions.amount,
+          parentTransactionId: transactions.parentTransactionId,
+        })
+        .from(transactions)
+        .where(
+          and(
             eq(transactions.userId, userId),
             eq(transactions.status, "paid"),
             gt(transactions.dueDate, targetEndDateStr),
-            lte(transactions.dueDate, todayDate),
             inArray(transactions.accountId, accountIds),
             ne(transactions.type, "credit_card_expense"),
           ),
-        });
-        for (const tx of postCompPaidTxs) {
-          const amt = Number(tx.amount);
-          if (tx.type === "income" || (tx.type === "transfer" && tx.parentTransactionId)) {
-            balanceAtEnd -= amt;
-          } else if (tx.type === "expense" || (tx.type === "transfer" && !tx.parentTransactionId)) {
-            balanceAtEnd += amt;
-          }
-        }
-      }
+        );
+    }
 
-      const pastPaidTxs = await db.query.transactions.findMany({
-        where: and(
+    paidWindowTxs = await db
+      .select({
+        dueDate: transactions.dueDate,
+        type: transactions.type,
+        amount: transactions.amount,
+        parentTransactionId: transactions.parentTransactionId,
+      })
+      .from(transactions)
+      .where(
+        and(
           eq(transactions.userId, userId),
           eq(transactions.status, "paid"),
           gte(transactions.dueDate, targetStartDateStr),
@@ -572,60 +607,18 @@ export async function getProjectedCashFlow(accountId?: string, reqCompetencyMont
           inArray(transactions.accountId, accountIds),
           ne(transactions.type, "credit_card_expense"),
         ),
-        orderBy: [asc(transactions.dueDate)],
-      });
-
-      const dailyPaidDelta = new Map<string, number>();
-      for (const tx of pastPaidTxs) {
-        const amt = Number(tx.amount);
-        let delta = 0;
-        if (tx.type === "income" || (tx.type === "transfer" && tx.parentTransactionId)) {
-          delta = amt;
-        } else if (tx.type === "expense" || (tx.type === "transfer" && !tx.parentTransactionId)) {
-          delta = -amt;
-        }
-        dailyPaidDelta.set(tx.dueDate, (dailyPaidDelta.get(tx.dueDate) || 0) + delta);
-      }
-
-      let totalWindowDelta = 0;
-      for (const delta of dailyPaidDelta.values()) {
-        totalWindowDelta += delta;
-      }
-
-      const startingPastBalance = balanceAtEnd - totalWindowDelta;
-      let runningPastBalance = startingPastBalance;
-
-      const pastDaysCount = differenceInDays(lastPastDateParsed, targetStartDate);
-
-      for (let i = 0; i <= pastDaysCount; i++) {
-        const dateStr = format(addDays(targetStartDate, i), "yyyy-MM-dd");
-        runningPastBalance += dailyPaidDelta.get(dateStr) || 0;
-
-        const isToday = dateStr === todayDate;
-        const isJunction = isToday && dateStr <= targetEndDateStr;
-
-        chartData.push({
-          date: dateStr,
-          balancePast: Math.round(runningPastBalance * 100) / 100,
-          balanceProjected: isJunction ? Math.round(runningPastBalance * 100) / 100 : null,
-        });
-      }
-    }
-
-    for (const p of projection) {
-      if (p.date > todayDate || (isFutureCompetency && p.date >= targetStartDateStr)) {
-        chartData.push({
-          date: p.date,
-          balancePast: null,
-          balanceProjected: Math.round(p.projected_balance * 100) / 100,
-        });
-      }
-    }
+      )
+      .orderBy(asc(transactions.dueDate));
   }
 
-  return {
-    chartData,
-    projection,
-    overdueTransactions,
-  };
+  return buildPlanningCashFlow({
+    todayDate,
+    targetStartDateStr,
+    targetEndDateStr,
+    realCurrentBalance,
+    hasAccounts,
+    paidWindowTxs,
+    postCompPaidTxs,
+    pendingTxs: processedTxs,
+  });
 }

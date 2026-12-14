@@ -1,23 +1,46 @@
-import { getAllocationSettings } from "@/app/actions/allocations";
+"use client";
+
 import { AllocationConfigDialog } from "@/components/allocation-config-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { format, parse } from "date-fns";
+import { cn } from "@/lib/utils";
+import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Wallet } from "lucide-react";
+
+export interface AllocationRuleSummary {
+  id: string;
+  name: string;
+  percentage: number;
+}
+
+export interface AllocationSettingsSummary {
+  baseKeepAmount: number;
+  rules: AllocationRuleSummary[];
+}
 
 interface BalanceAllocatorProps {
   projectedBalance: number;
   competencyMonth?: string;
+  allocationSettings: AllocationSettingsSummary;
+  overdueContext?: {
+    included: boolean;
+    count: number;
+    netImpact: number;
+  };
 }
 
-export async function BalanceAllocator({ projectedBalance, competencyMonth }: BalanceAllocatorProps) {
-  const { baseKeepAmount, rules } = await getAllocationSettings();
-
+export function BalanceAllocator({
+  projectedBalance,
+  competencyMonth,
+  allocationSettings,
+  overdueContext,
+}: BalanceAllocatorProps) {
+  const { baseKeepAmount, rules } = allocationSettings;
   const distributableAmount = projectedBalance - baseKeepAmount;
 
   const safeMonth = competencyMonth || format(new Date(), "yyyy-MM");
-  const dateObj = parse(safeMonth, "yyyy-MM", new Date());
+  const dateObj = parseISO(`${safeMonth}-01`);
   const monthName = format(dateObj, "MMMM", { locale: ptBR });
   const capitalizedMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
@@ -33,9 +56,31 @@ export async function BalanceAllocator({ projectedBalance, competencyMonth }: Ba
       <CardContent className="px-5 sm:px-6 pb-6 pt-0 space-y-4">
         {/* Resumo Superior: 3 linhas de totalizadores textuais */}
         <div className="space-y-2 py-3.5 px-4 sm:px-5 bg-muted/20 border border-white/5 rounded-2xl">
-          <div className="flex justify-between items-center text-xs sm:text-sm">
-            <span className="text-muted-foreground font-medium">Saldo Projetado:</span>
-            <span className="font-semibold text-foreground tabular-nums">{formatBRL(projectedBalance)}</span>
+          <div className="flex justify-between items-center gap-2 text-xs sm:text-sm flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-muted-foreground font-medium">Saldo Projetado:</span>
+              {overdueContext && overdueContext.count > 0 && (
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "text-[10px] font-medium px-2 py-0 rounded-full",
+                    overdueContext.included
+                      ? "bg-primary/10 text-primary border-primary/25"
+                      : "bg-white/5 text-muted-foreground border-white/10",
+                  )}
+                >
+                  {overdueContext.included ? "com atrasados" : "sem atrasados"}
+                </Badge>
+              )}
+            </div>
+            <span
+              className={cn(
+                "font-semibold tabular-nums",
+                projectedBalance < 0 ? "text-rose-400" : "text-foreground",
+              )}
+            >
+              {formatBRL(projectedBalance)}
+            </span>
           </div>
           <div className="flex justify-between items-center text-xs sm:text-sm">
             <span className="text-muted-foreground font-medium">Retido na Conta:</span>
@@ -73,7 +118,6 @@ export async function BalanceAllocator({ projectedBalance, competencyMonth }: Ba
                   className="bg-card/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-primary/40 hover:bg-card/95 transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] group"
                 >
                   <div>
-                    {/* Linha Superior: Título e Badge com fundo laranja translúcido */}
                     <div className="flex items-start justify-between gap-2">
                       <span
                         className="font-bold text-sm sm:text-base text-foreground truncate group-hover:text-primary transition-colors"
@@ -86,11 +130,9 @@ export async function BalanceAllocator({ projectedBalance, competencyMonth }: Ba
                       </Badge>
                     </div>
 
-                    {/* Subcategoria / Meta */}
                     <span className="text-[11px] text-muted-foreground block mt-1">Meta de Reserva</span>
                   </div>
 
-                  {/* Valor Calculado Destacado */}
                   <div
                     className="text-lg sm:text-xl font-black mt-3.5 text-foreground tabular-nums tracking-tight"
                     title={formatBRL(ruleAmount)}

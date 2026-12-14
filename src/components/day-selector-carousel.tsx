@@ -10,6 +10,7 @@ export interface DayItem {
   total_expenses?: number;
   total_incomes?: number;
   projected_balance?: number;
+  hasOverdue?: boolean;
 }
 
 interface DaySelectorCarouselProps {
@@ -70,10 +71,12 @@ export function DaySelectorCarousel({ days, selectedDate, onSelectDate }: DaySel
               {dayNumber}
             </span>
 
-            {/* Ponto de destaque abaixo do número no dia Ativo */}
+            {/* Ponto de destaque abaixo do número: dia ativo ou dia com lançamento vencido */}
             <div className="h-2 flex items-center justify-center mt-1">
               {isActive ? (
                 <span className="w-1.5 h-1.5 rounded-full bg-primary shadow-sm shadow-primary" />
+              ) : item.hasOverdue ? (
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-400" title="Dia com lançamento vencido" />
               ) : (
                 <span className="w-1.5 h-1.5 rounded-full bg-transparent" />
               )}

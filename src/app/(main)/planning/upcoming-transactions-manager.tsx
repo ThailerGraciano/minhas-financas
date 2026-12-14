@@ -4,39 +4,33 @@ import { TransactionDetailsDialog } from "@/components/transaction-details-dialo
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { getCashFlowDelta, type PlanningTransactionItem } from "@/lib/planning-balance";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CreditCard, Landmark, WalletCards } from "lucide-react";
 import { useState } from "react";
 
-export interface Transaction {
-  id: number | string;
-  type: string;
-  amount: string | number;
-  description: string;
-  dueDate?: string;
-  launchDate?: string;
-  date?: string;
-  account?: { id?: number; name: string } | null;
-  creditCard?: { id?: number; name: string } | null;
-  category?: { id?: number; name: string } | null;
-  parentTransactionId?: number | null;
-  status?: string;
-  creditCardId?: number | null;
-}
+export type Transaction = PlanningTransactionItem;
 
 interface UpcomingTransactionsManagerProps {
-  upcomingTransactions: Transaction[];
-  overdueTransactions: Transaction[];
+  upcomingTransactions: PlanningTransactionItem[];
+  overdueTransactions: PlanningTransactionItem[];
+  overdueDialogOpen?: boolean;
+  onOverdueDialogOpenChange?: (open: boolean) => void;
 }
 
 export function UpcomingTransactionsManager({
   upcomingTransactions,
   overdueTransactions,
+  overdueDialogOpen,
+  onOverdueDialogOpenChange,
 }: UpcomingTransactionsManagerProps) {
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [viewingTransaction, setViewingTransaction] = useState<Transaction | null>(null);
+  const [internalDialogOpen, setInternalDialogOpen] = useState(false);
+  const [viewingTransaction, setViewingTransaction] = useState<PlanningTransactionItem | null>(null);
+
+  const isDialogOpen = overdueDialogOpen !== undefined ? overdueDialogOpen : internalDialogOpen;
+  const setIsDialogOpen = onOverdueDialogOpenChange ?? setInternalDialogOpen;
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
@@ -63,17 +57,22 @@ export function UpcomingTransactionsManager({
     }
   };
 
-  // Overdue calculations
-  const overdueExpenses = overdueTransactions.filter(
-    (tx) => tx.type === "expense" || tx.type === "credit_card_expense",
-  );
-  const overdueIncomes = overdueTransactions.filter((tx) => tx.type === "income");
-  const totalOverdueExpenses = overdueExpenses.reduce((sum, tx) => sum + Number(tx.amount), 0);
-  const totalOverdueIncomes = overdueIncomes.reduce((sum, tx) => sum + Number(tx.amount), 0);
-  const netOverdueAmount = totalOverdueIncomes - totalOverdueExpenses;
+  // Overdue calculations using uniform cash-flow delta (includes outgoing/incoming transfers)
+  let totalOverdueExpenses = 0;
+  let totalOverdueIncomes = 0;
+  let netOverdueAmount = 0;
+  for (const tx of overdueTransactions) {
+    const delta = getCashFlowDelta(tx);
+    if (delta < 0) {
+      totalOverdueExpenses += Math.abs(delta);
+    } else if (delta > 0) {
+      totalOverdueIncomes += delta;
+    }
+    netOverdueAmount += delta;
+  }
   const hasOverdue = overdueTransactions.length > 0;
 
-  const getStatusBadge = (tx: Transaction) => {
+  const getStatusBadge = (tx: PlanningTransactionItem) => {
     const isInvoice =
       tx.description.toLowerCase().includes("fatura") ||
       Boolean(tx.creditCard) ||
@@ -114,10 +113,11 @@ export function UpcomingTransactionsManager({
     );
   };
 
-  const getThematicIcon = (tx: Transaction) => {
+  const getThematicIcon = (tx: PlanningTransactionItem) => {
     const isInvoice =
       tx.description.toLowerCase().includes("fatura") || Boolean(tx.creditCard) || Boolean(tx.creditCardId);
-    const isIncome = tx.type === "income" || (tx.type === "transfer" && !!tx.parentTransactionId);
+    const isIncome =
+      getCashFlowDelta(tx) > 0 || tx.type === "income" || (tx.type === "transfer" && !!tx.parentTransactionId);
 
     if (isInvoice) {
       return <CreditCard className="w-4 h-4 text-purple-400" />;
@@ -185,10 +185,13 @@ export function UpcomingTransactionsManager({
           ) : (
             <div className="space-y-2.5">
               {upcomingTransactions.map((tx) => {
-                const isIncome = tx.type === "income" || (tx.type === "transfer" && !!tx.parentTransactionId);
+                const isIncome =
+                  getCashFlowDelta(tx) > 0 ||
+                  tx.type === "income" ||
+                  (tx.type === "transfer" && !!tx.parentTransactionId);
                 const accountName = tx.account?.name || tx.creditCard?.name || "Conta";
                 const categoryName = tx.category?.name || "Geral";
-                const dateParts = getLeftDateParts(tx.dueDate || tx.date || "");
+                const dateParts = getLeftDateParts(tx.dueDate || "");
 
                 return (
                   <div
@@ -196,7 +199,7 @@ export function UpcomingTransactionsManager({
                     onClick={() => setViewingTransaction(tx)}
                     className="p-2.5 sm:p-3.5 rounded-2xl bg-card/90 hover:bg-card/95 hover:border-white/15 border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] transition-colors flex items-center justify-between gap-2.5 sm:gap-3 text-sm cursor-pointer"
                   >
-                    {/* Esquerda: Data empilhada (Data em cima, dia da semana abreviado embaixo) + Ícone + Descrição */}
+                    {/* Esquerda: Data empilhada + Ícone + Descrição */}
                     <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                       <div className="flex flex-col items-center justify-center shrink-0 w-10 sm:w-11 text-center select-none leading-tight">
                         <span className="text-xs sm:text-sm font-bold text-foreground tabular-nums">
@@ -212,7 +215,7 @@ export function UpcomingTransactionsManager({
                         {getThematicIcon(tx)}
                       </div>
 
-                      {/* Título e Subtítulo aproveitando o espaço */}
+                      {/* Título e Subtítulo */}
                       <div className="flex flex-col min-w-0 flex-1">
                         <span
                           className="font-semibold text-xs sm:text-sm text-foreground truncate"
@@ -238,7 +241,6 @@ export function UpcomingTransactionsManager({
                         {formatCurrency(Number(tx.amount))}
                       </span>
 
-                      {/* Badge de Status: Pendente / Previsto / Aberto */}
                       <div>{getStatusBadge(tx)}</div>
                     </div>
                   </div>
@@ -266,7 +268,7 @@ export function UpcomingTransactionsManager({
           <div className="grid grid-cols-2 gap-2 sm:gap-3 my-1 sm:my-2">
             <div className="rounded-xl border border-rose-500/20 p-2.5 sm:p-3 text-center bg-rose-500/10">
               <span className="text-[11px] sm:text-xs text-muted-foreground block mb-0.5 sm:mb-1 font-medium">
-                Total Despesas
+                Total Saídas
               </span>
               <span className="font-bold text-rose-500 text-xs sm:text-sm tabular-nums">
                 {formatCurrency(totalOverdueExpenses)}
@@ -274,7 +276,7 @@ export function UpcomingTransactionsManager({
             </div>
             <div className="rounded-xl border border-emerald-500/20 p-2.5 sm:p-3 text-center bg-emerald-500/10">
               <span className="text-[11px] sm:text-xs text-muted-foreground block mb-0.5 sm:mb-1 font-medium">
-                Total Receitas
+                Total Entradas
               </span>
               <span className="font-bold text-emerald-500 text-xs sm:text-sm tabular-nums">
                 {formatCurrency(totalOverdueIncomes)}
@@ -282,10 +284,13 @@ export function UpcomingTransactionsManager({
             </div>
           </div>
 
-          {/* Lista de Itens Vencidos (Mobile-first, sem overflow horizontal) */}
+          {/* Lista de Itens Vencidos */}
           <div className="max-h-[360px] overflow-y-auto space-y-2 pr-0.5">
             {overdueTransactions.map((tx) => {
-              const isIncome = tx.type === "income" || (tx.type === "transfer" && !!tx.parentTransactionId);
+              const isIncome =
+                getCashFlowDelta(tx) > 0 ||
+                tx.type === "income" ||
+                (tx.type === "transfer" && !!tx.parentTransactionId);
               const accountName = tx.account?.name || tx.creditCard?.name || "Geral";
               const categoryName = tx.category?.name || "Geral";
 
@@ -295,7 +300,6 @@ export function UpcomingTransactionsManager({
                   onClick={() => setViewingTransaction(tx)}
                   className="p-2.5 sm:p-3 rounded-xl bg-card hover:bg-muted/40 border border-white/10 transition-colors flex items-center justify-between gap-2.5 sm:gap-3 cursor-pointer"
                 >
-                  {/* Esquerda: Ícone temático + Descrição e Vencimento */}
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-background/80 border border-white/10 flex items-center justify-center shrink-0 shadow-xs">
                       {getThematicIcon(tx)}
@@ -309,7 +313,7 @@ export function UpcomingTransactionsManager({
                       </span>
                       <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-muted-foreground truncate mt-0.5">
                         <span className="text-rose-500 font-semibold tabular-nums shrink-0">
-                          {formatFullDate(tx.dueDate || tx.date || "")}
+                          {formatFullDate(tx.dueDate)}
                         </span>
                         <span>•</span>
                         <span className="truncate">
@@ -319,7 +323,6 @@ export function UpcomingTransactionsManager({
                     </div>
                   </div>
 
-                  {/* Direita: Valor e Status */}
                   <div className="flex flex-col items-end shrink-0">
                     <span
                       className={cn(

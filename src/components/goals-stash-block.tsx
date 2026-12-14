@@ -218,7 +218,7 @@ export function GoalsStashBlock({ stashAccounts, showBalance = true }: GoalsStas
   }
 
   return (
-    <div className="@container bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] px-3.5 py-5 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-5 w-full min-w-0 relative overflow-hidden">
+    <div className="@container bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-3.5 py-5 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-5 w-full min-w-0 relative overflow-hidden">
       {/* Specular top highlight */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
 
@@ -379,7 +379,7 @@ export function GoalsStashBlock({ stashAccounts, showBalance = true }: GoalsStas
           return (
             <div
               key={account.id}
-              className="bg-card/85 backdrop-blur-md border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-white/20 hover:bg-card/95 transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.3)] group min-w-0"
+              className="bg-card/90 border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-white/20 hover:bg-card/95 transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.3)] group min-w-0"
             >
               <div className="space-y-3 min-w-0">
                 {/* Linha 1: Ícone + Nome da Caixinha */}

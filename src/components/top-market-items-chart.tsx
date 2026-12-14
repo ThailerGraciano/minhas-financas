@@ -103,7 +103,7 @@ export function TopMarketItemsChart({ data }: TopMarketItemsChartProps) {
                 />
               }
             />
-            <Bar dataKey="netPrice" fill="var(--color-netPrice)" radius={[0, 4, 4, 0]} stroke="transparent" />
+            <Bar dataKey="netPrice" fill="var(--color-netPrice)" radius={[0, 4, 4, 0]} stroke="transparent" isAnimationActive={false} />
           </BarChart>
         </ChartContainer>
       </CardContent>

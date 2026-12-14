@@ -224,7 +224,7 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
                 onClick={() => handleNodeClick(node)}
                 title={`${node.data.name}: ${formatCurrency(node.value || 0)}${percentText ? ` (${percentText})` : ""}${hasChildren ? " — Clique para detalhar" : ""}`}
                 className={cn(
-                  "absolute rounded-xl transition-all duration-200 border overflow-hidden flex flex-col justify-between select-none shadow-sm",
+                  "absolute rounded-xl transition-[transform,box-shadow] duration-200 border overflow-hidden flex flex-col justify-between select-none shadow-sm",
                   isBig ? "p-2 sm:p-2.5" : isMedium ? "p-1.5 sm:p-2" : "p-1",
                   hasChildren ? "cursor-pointer hover:scale-[1.01] hover:z-10 hover:shadow-md" : "cursor-default",
                   style.bg,

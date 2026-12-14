@@ -49,7 +49,7 @@ export const AmountCard = React.memo(function AmountCard({
             type="button"
             onClick={onToggleStatus}
             className={cn(
-              "shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition-all duration-200 flex items-center gap-1.5 cursor-pointer",
+              "shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-200 flex items-center gap-1.5 cursor-pointer",
               isPaid
                 ? "bg-[#132A28]/90 text-[#42D6A0] border-[#28634F] shadow-[0_0_12px_rgba(66,214,160,0.15)]"
                 : "bg-[#2A2215]/90 text-[#F59E0B] border-[#5E441D] shadow-[0_0_12px_rgba(245,158,11,0.15)]"

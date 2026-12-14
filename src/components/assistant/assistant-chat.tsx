@@ -124,7 +124,7 @@ export function AssistantChat({ compact = false }: AssistantChatProps) {
       {/* Input */}
       <form
         onSubmit={handleSubmit}
-        className="p-3 border-t border-border/60 bg-background/80 backdrop-blur-sm flex items-center gap-2"
+        className="p-3 border-t border-border/60 bg-background/95 flex items-center gap-2"
       >
         <input
           type="text"

@@ -332,7 +332,7 @@ export function BudgetItemDetailsSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-md bg-card/90 backdrop-blur-2xl border-l border-white/[0.12] p-0 flex flex-col shadow-2xl"
+        className="w-full sm:max-w-md bg-card/95 border-l border-white/[0.12] p-0 flex flex-col shadow-2xl"
       >
         <SheetHeader className="p-5 pb-2 border-b border-white/5">
           <SheetTitle className="text-lg font-bold text-foreground">Detalhes e Alocação do Orçamento</SheetTitle>

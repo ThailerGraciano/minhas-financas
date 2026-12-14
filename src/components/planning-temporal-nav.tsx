@@ -79,7 +79,7 @@ export function PlanningTemporalNav({ defaultMonth, accounts }: PlanningTemporal
   return (
     <div className="flex flex-col items-center justify-center gap-3.5 w-full py-1">
       {/* Seletor de Mês em Formato de Pílula Centralizado */}
-      <div className="inline-flex items-center gap-2 bg-card/90 backdrop-blur-md border border-white/10 rounded-full px-2 py-1 shadow-sm">
+      <div className="inline-flex items-center gap-2 bg-card/95 border border-white/10 rounded-full px-2 py-1 shadow-sm">
         <Button
           variant="ghost"
           size="icon"

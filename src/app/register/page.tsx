@@ -44,11 +44,11 @@ export default function RegisterPage() {
       <InteractiveBackground />
 
       <div className="relative w-full max-w-md z-10">
-        <div className="absolute -inset-2 bg-[#820AD1]/25 blur-3xl opacity-60 rounded-[3rem] pointer-events-none" />
+        <div className="absolute -inset-6 bg-[radial-gradient(circle,rgba(130,10,209,0.22)_0%,transparent_70%)] rounded-[3rem] pointer-events-none" />
 
-        <Card className="relative overflow-hidden w-full border-[#BA42FF]/20 bg-[#08040F]/80 backdrop-blur-2xl shadow-[0_0_50px_-12px_rgba(130,10,209,0.45)] rounded-2xl">
-          <div className="pointer-events-none absolute -top-24 -right-24 w-56 h-56 rounded-full bg-gradient-to-br from-[#BA42FF]/25 via-[#820AD1]/10 to-transparent blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-24 -left-24 w-56 h-56 rounded-full bg-gradient-to-tr from-[#5E0BE0]/25 via-[#820AD1]/10 to-transparent blur-2xl" />
+        <Card className="relative overflow-hidden w-full border-[#BA42FF]/20 bg-[#0B0614]/95 shadow-[0_0_50px_-12px_rgba(130,10,209,0.45)] rounded-2xl">
+          <div className="pointer-events-none absolute -top-24 -right-24 w-56 h-56 rounded-full bg-[radial-gradient(circle,rgba(186,66,255,0.22)_0%,transparent_70%)]" />
+          <div className="pointer-events-none absolute -bottom-24 -left-24 w-56 h-56 rounded-full bg-[radial-gradient(circle,rgba(94,11,224,0.22)_0%,transparent_70%)]" />
 
           <CardHeader className="space-y-3 text-center pb-6 relative z-10">
             <div className="mx-auto pt-2">

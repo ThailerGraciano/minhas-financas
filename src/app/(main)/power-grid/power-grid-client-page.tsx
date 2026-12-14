@@ -301,7 +301,7 @@ export function PowerGridClientPage({ filterOptions }: PowerGridClientPageProps)
 
       {/* ─── Filters Panel ──────────────────────────────── */}
       <Accordion type="single" collapsible defaultValue="filters">
-        <AccordionItem value="filters" className="rounded-xl border border-border bg-card/50 backdrop-blur-sm">
+        <AccordionItem value="filters" className="rounded-xl border border-border bg-card/90">
           <AccordionTrigger className="px-4 py-3 hover:no-underline">
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-primary" />
@@ -605,7 +605,7 @@ export function PowerGridClientPage({ filterOptions }: PowerGridClientPageProps)
       {/* ─── Save Footer Bar ────────────────────────────── */}
       {pendingCount > 0 && !isFullscreen && (
         <div className="fixed bottom-0 left-0 right-0 z-50 animate-in slide-in-from-bottom-6 duration-300 md:left-[--sidebar-width]">
-          <div className="flex items-center justify-between border-t border-border bg-card/80 p-4 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)] backdrop-blur-xl">
+          <div className="flex items-center justify-between border-t border-border bg-card/95 p-4 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.25)]">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
                 <Save className="h-5 w-5 text-primary" />

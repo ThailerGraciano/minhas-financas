@@ -1,6 +1,8 @@
 "use client";
 
 import { TransactionFormDialog } from "@/components/transaction-form-dialog";
+import { useOptionalTransactionModal } from "@/components/transaction-modal-provider";
+import type { TransactionTab } from "@/components/transaction-theme";
 import {
   Archive,
   ArrowDownLeft,
@@ -36,7 +38,17 @@ export function AccountBalancesSummary({
   onToggleShowBalance?: () => void;
 }) {
   const [internalShowBalance, setInternalShowBalance] = useState(true);
+  const [fallbackModalTab, setFallbackModalTab] = useState<TransactionTab | null>(null);
+  const transactionModal = useOptionalTransactionModal();
   const showBalance = controlledShowBalance !== undefined ? controlledShowBalance : internalShowBalance;
+
+  const handleOpenTransaction = (tab: TransactionTab) => {
+    if (transactionModal) {
+      transactionModal.openTransactionModal(tab);
+    } else {
+      setFallbackModalTab(tab);
+    }
+  };
 
   const handleToggle = () => {
     if (onToggleShowBalance) {
@@ -68,11 +80,11 @@ export function AccountBalancesSummary({
   };
 
   return (
-    <div className="bg-card/70 backdrop-blur-xl rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_32px_rgba(0,0,0,0.4)] flex flex-col justify-between p-5 sm:p-6 relative overflow-hidden h-full">
+    <div className="bg-card/90 rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_32px_rgba(0,0,0,0.4)] flex flex-col justify-between p-5 sm:p-6 relative overflow-hidden h-full">
       {/* Specular top highlight */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent" />
       {/* Background Glow */}
-      <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-[radial-gradient(circle,rgba(130,10,209,0.14)_0%,transparent_70%)] rounded-full pointer-events-none" />
 
       {/* Saldo Total Geral Header & Valor */}
       <div className="flex flex-col space-y-3 relative z-10">
@@ -119,7 +131,7 @@ export function AccountBalancesSummary({
             {balancesByType.slice(0, 4).map((b) => (
               <div
                 key={b.type}
-                className="p-2.5 rounded-xl bg-card/85 backdrop-blur-md border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-center min-w-0"
+                className="p-2.5 rounded-xl bg-card/90 border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-center min-w-0"
               >
                 <div className="flex items-center gap-1.5 min-w-0">
                   {getAccountTypeIcon(b.type)}
@@ -137,57 +149,45 @@ export function AccountBalancesSummary({
       {/* Quick Actions Grid (Thumb Zone) */}
       <div className="grid grid-cols-4 gap-2 mt-auto pt-4 border-t border-white/5 relative z-10">
         {/* Transferir */}
-        <TransactionFormDialog
-          initialTab="transfer"
-          trigger={
-            <button
-              type="button"
-              className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-all text-muted-foreground hover:text-foreground cursor-pointer group"
-            >
-              <div className="w-10 h-10 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <ArrowLeftRight className="w-5 h-5" />
-              </div>
-              <span className="text-xs font-medium">Transferir</span>
-            </button>
-          }
-        />
+        <button
+          type="button"
+          onClick={() => handleOpenTransaction("transfer")}
+          className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-colors text-muted-foreground hover:text-foreground cursor-pointer group"
+        >
+          <div className="w-10 h-10 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <ArrowLeftRight className="w-5 h-5" />
+          </div>
+          <span className="text-xs font-medium">Transferir</span>
+        </button>
 
         {/* Depositar */}
-        <TransactionFormDialog
-          initialTab="income"
-          trigger={
-            <button
-              type="button"
-              className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-all text-muted-foreground hover:text-foreground cursor-pointer group"
-            >
-              <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <ArrowDownLeft className="w-5 h-5" />
-              </div>
-              <span className="text-xs font-medium">Depositar</span>
-            </button>
-          }
-        />
+        <button
+          type="button"
+          onClick={() => handleOpenTransaction("income")}
+          className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-colors text-muted-foreground hover:text-foreground cursor-pointer group"
+        >
+          <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <ArrowDownLeft className="w-5 h-5" />
+          </div>
+          <span className="text-xs font-medium">Depositar</span>
+        </button>
 
         {/* Pagar */}
-        <TransactionFormDialog
-          initialTab="expense"
-          trigger={
-            <button
-              type="button"
-              className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-all text-muted-foreground hover:text-foreground cursor-pointer group"
-            >
-              <div className="w-10 h-10 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Barcode className="w-5 h-5" />
-              </div>
-              <span className="text-xs font-medium">Pagar</span>
-            </button>
-          }
-        />
+        <button
+          type="button"
+          onClick={() => handleOpenTransaction("expense")}
+          className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-colors text-muted-foreground hover:text-foreground cursor-pointer group"
+        >
+          <div className="w-10 h-10 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <Barcode className="w-5 h-5" />
+          </div>
+          <span className="text-xs font-medium">Pagar</span>
+        </button>
 
         {/* Mais */}
         <Link
           href="/power-grid"
-          className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-all text-muted-foreground hover:text-foreground cursor-pointer group"
+          className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-colors text-muted-foreground hover:text-foreground cursor-pointer group"
         >
           <div className="w-10 h-10 rounded-full bg-white/10 text-foreground flex items-center justify-center group-hover:scale-110 transition-transform">
             <MoreHorizontal className="w-5 h-5" />
@@ -195,6 +195,16 @@ export function AccountBalancesSummary({
           <span className="text-xs font-medium">Mais</span>
         </Link>
       </div>
+
+      {!transactionModal && (
+        <TransactionFormDialog
+          open={fallbackModalTab !== null}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setFallbackModalTab(null);
+          }}
+          initialTab={fallbackModalTab ?? "expense"}
+        />
+      )}
     </div>
   );
 }

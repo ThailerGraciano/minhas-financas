@@ -164,7 +164,7 @@ const StackedChartTooltip = ({
     : undefined;
 
   return (
-    <div className="bg-popover/95 backdrop-blur-md border border-white/15 text-popover-foreground rounded-xl shadow-lg px-2.5 py-1.5 text-[11px] pointer-events-none space-y-1 z-40 max-w-[260px]">
+    <div className="bg-popover/95 border border-white/15 text-popover-foreground rounded-xl shadow-lg px-2.5 py-1.5 text-[11px] pointer-events-none space-y-1 z-40 max-w-[260px]">
       <div className="flex items-center justify-between gap-2 whitespace-nowrap">
         <div className="flex items-center gap-1.5">
           <span className="font-semibold text-foreground">{fullMonthLabel}</span>
@@ -234,7 +234,7 @@ const VariationChartTooltip = ({
   const isIncrease = delta > 0.005;
 
   return (
-    <div className="bg-popover/95 backdrop-blur-md border border-white/10 text-popover-foreground rounded-2xl shadow-2xl p-3 min-w-[230px] max-w-[300px] space-y-2 z-50 text-xs">
+    <div className="bg-popover/95 border border-white/10 text-popover-foreground rounded-2xl shadow-2xl p-3 min-w-[230px] max-w-[300px] space-y-2 z-50 text-xs">
       <div className="flex items-center justify-between border-b border-white/10 pb-1.5 gap-2">
         <span className="font-bold text-foreground">{point.month}</span>
         <span className="text-[11px] text-muted-foreground tabular-nums">
@@ -323,6 +323,203 @@ const VariationChartTooltip = ({
   );
 };
 
+type AreaChartMouseState = Parameters<NonNullable<React.ComponentProps<typeof AreaChart>["onMouseMove"]>>[0];
+type AreaChartClickState = Parameters<NonNullable<React.ComponentProps<typeof AreaChart>["onClick"]>>[0];
+
+const VARIATION_BAR_CONFIG: ChartConfig = {
+  delta: {
+    label: "Variação",
+    color: "hsl(142, 71%, 45%)",
+  },
+};
+
+interface InstallmentsAreaChartProps {
+  chartConfig: ChartConfig;
+  transformedData: ChartRowData[];
+  sortedKeyMetas: InstallmentKeyMeta[];
+  boundaryShortMonth?: string;
+  hoveredKey: string | null;
+  showBalance: boolean;
+  formatCompact: (val: number) => string;
+  onHoverMonthChange: (idx: number | null) => void;
+  onPinMonth: (idx: number) => void;
+  onHoverKeyChange: (key: string | null) => void;
+}
+
+const InstallmentsAreaChart = React.memo(function InstallmentsAreaChart({
+  chartConfig,
+  transformedData,
+  sortedKeyMetas,
+  boundaryShortMonth,
+  hoveredKey,
+  showBalance,
+  formatCompact,
+  onHoverMonthChange,
+  onPinMonth,
+  onHoverKeyChange,
+}: InstallmentsAreaChartProps) {
+  const handleMouseMove = React.useCallback(
+    (state: AreaChartMouseState) => {
+      const rawIdx = state?.activeTooltipIndex;
+      const idx = typeof rawIdx === "number" ? rawIdx : Number(rawIdx);
+      if (Number.isInteger(idx) && idx >= 0 && idx < transformedData.length) {
+        onHoverMonthChange(idx);
+      }
+    },
+    [transformedData.length, onHoverMonthChange],
+  );
+
+  const handleClick = React.useCallback(
+    (state: AreaChartClickState) => {
+      const rawIdx = state?.activeTooltipIndex;
+      const idx = typeof rawIdx === "number" ? rawIdx : Number(rawIdx);
+      if (Number.isInteger(idx) && idx >= 0 && idx < transformedData.length) {
+        onPinMonth(idx);
+      }
+    },
+    [transformedData.length, onPinMonth],
+  );
+
+  const handleMouseLeave = React.useCallback(() => {
+    onHoverMonthChange(null);
+  }, [onHoverMonthChange]);
+
+  return (
+    <ChartContainer config={chartConfig} className="h-[230px] sm:h-[300px] w-full aspect-auto">
+      <AreaChart
+        accessibilityLayer
+        data={transformedData}
+        margin={{ top: 28, right: 8, left: 0, bottom: 0 }}
+        onMouseMove={handleMouseMove}
+        onClick={handleClick}
+        onMouseLeave={handleMouseLeave}
+      >
+        <defs>
+          {sortedKeyMetas.map((meta, index) => (
+            <linearGradient key={meta.key} id={`fill-inst-${index}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor={meta.color} stopOpacity={0.75} />
+              <stop offset="95%" stopColor={meta.color} stopOpacity={0.18} />
+            </linearGradient>
+          ))}
+        </defs>
+        <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
+        <XAxis
+          dataKey="shortMonth"
+          tickLine={false}
+          tickMargin={8}
+          axisLine={false}
+          minTickGap={16}
+          className="text-[10px] sm:text-xs"
+        />
+        <YAxis
+          tickLine={false}
+          axisLine={false}
+          tickFormatter={formatCompact}
+          className="text-[10px] sm:text-xs"
+          width={56}
+        />
+        {boundaryShortMonth && (
+          <ReferenceLine x={boundaryShortMonth} stroke="rgba(255,255,255,0.2)" strokeDasharray="3 3" />
+        )}
+        <Tooltip
+          position={{ y: 2 }}
+          wrapperStyle={{ pointerEvents: "none", zIndex: 40 }}
+          cursor={{ stroke: "rgba(255,255,255,0.22)", strokeWidth: 1 }}
+          content={<StackedChartTooltip hoveredKey={hoveredKey} showBalance={showBalance} />}
+        />
+        {sortedKeyMetas.map((meta, index) => {
+          const isFaded = Boolean(hoveredKey && hoveredKey !== meta.key);
+          const opacity = isFaded ? 0.2 : 1;
+
+          return (
+            <React.Fragment key={meta.key}>
+              <Area
+                type="monotone"
+                dataKey={`${meta.key}_past`}
+                stackId="past"
+                stroke={meta.color}
+                strokeWidth={1.5}
+                fill={`url(#fill-inst-${index})`}
+                strokeDasharray="4 4"
+                opacity={opacity}
+                onMouseEnter={() => onHoverKeyChange(meta.key)}
+                onMouseLeave={() => onHoverKeyChange(null)}
+                style={{ transition: "opacity 0.2s ease-in-out", cursor: "pointer" }}
+                isAnimationActive={false}
+              />
+              <Area
+                type="monotone"
+                dataKey={`${meta.key}_future`}
+                stackId="future"
+                stroke={meta.color}
+                strokeWidth={1.75}
+                fill={`url(#fill-inst-${index})`}
+                opacity={opacity}
+                onMouseEnter={() => onHoverKeyChange(meta.key)}
+                onMouseLeave={() => onHoverKeyChange(null)}
+                style={{ transition: "opacity 0.2s ease-in-out", cursor: "pointer" }}
+                isAnimationActive={false}
+              />
+            </React.Fragment>
+          );
+        })}
+      </AreaChart>
+    </ChartContainer>
+  );
+});
+
+interface SixMonthVariationBarChartProps {
+  sixMonthVariations: SixMonthVariationPoint[];
+  variationMode: "monthly" | "cumulative";
+  showBalance: boolean;
+  formatCompact: (val: number) => string;
+}
+
+const SixMonthVariationBarChart = React.memo(function SixMonthVariationBarChart({
+  sixMonthVariations,
+  variationMode,
+  showBalance,
+  formatCompact,
+}: SixMonthVariationBarChartProps) {
+  return (
+    <ChartContainer config={VARIATION_BAR_CONFIG} className="h-[180px] sm:h-[210px] w-full aspect-auto">
+      <BarChart accessibilityLayer data={sixMonthVariations} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
+        <XAxis dataKey="shortMonth" tickLine={false} tickMargin={8} axisLine={false} className="text-[10px] sm:text-xs" />
+        <YAxis
+          tickLine={false}
+          axisLine={false}
+          tickFormatter={formatCompact}
+          className="text-[10px] sm:text-xs"
+          width={56}
+        />
+        <ReferenceLine y={0} stroke="rgba(255,255,255,0.2)" strokeDasharray="3 3" />
+        <Tooltip
+          cursor={{ fill: "rgba(255,255,255,0.04)" }}
+          content={<VariationChartTooltip variationMode={variationMode} showBalance={showBalance} />}
+        />
+        <Bar
+          dataKey={variationMode === "monthly" ? "monthlyDelta" : "cumulativeDelta"}
+          radius={[6, 6, 6, 6]}
+          maxBarSize={44}
+          isAnimationActive={false}
+        >
+          {sixMonthVariations.map((entry) => {
+            const val = variationMode === "monthly" ? entry.monthlyDelta : entry.cumulativeDelta;
+            const fill =
+              val < -0.005
+                ? "#10b981"
+                : val > 0.005
+                  ? "#f43f5e"
+                  : "rgba(255,255,255,0.2)";
+            return <Cell key={entry.month} fill={fill} />;
+          })}
+        </Bar>
+      </BarChart>
+    </ChartContainer>
+  );
+});
+
 export function InstallmentsStackedChart({
   data,
   keys,
@@ -338,6 +535,18 @@ export function InstallmentsStackedChart({
   const [hiddenKeys, setHiddenKeys] = React.useState<Set<string>>(new Set());
   const [showAllLegend, setShowAllLegend] = React.useState(false);
   const [variationMode, setVariationMode] = React.useState<"monthly" | "cumulative">("monthly");
+
+  const handleHoverMonthChange = React.useCallback((idx: number | null) => {
+    setHoveredMonthIdx(idx);
+  }, []);
+
+  const handlePinMonth = React.useCallback((idx: number) => {
+    setPinnedMonthIdx((prev) => (prev === idx ? null : idx));
+  }, []);
+
+  const handleHoverKeyChange = React.useCallback((key: string | null) => {
+    setHoveredKey(key);
+  }, []);
 
   const formatCurrency = React.useCallback(
     (value: number) => {
@@ -744,13 +953,6 @@ export function InstallmentsStackedChart({
   const sixMonthNetPercent =
     sixMonthEffectiveBase > 0 ? (sixMonthNetDelta / sixMonthEffectiveBase) * 100 : 0;
 
-  const variationBarConfig: ChartConfig = {
-    delta: {
-      label: "Variação",
-      color: "hsl(142, 71%, 45%)",
-    },
-  };
-
   return (
     <div className="@container space-y-6 w-full min-w-0">
       {/* 1. Resumo Executivo Compacto (Adaptável ao Mobile) */}
@@ -854,100 +1056,18 @@ export function InstallmentsStackedChart({
           </div>
         </div>
 
-        <ChartContainer config={chartConfig} className="h-[230px] sm:h-[300px] w-full aspect-auto">
-          <AreaChart
-            accessibilityLayer
-            data={transformedData}
-            margin={{ top: 28, right: 8, left: 0, bottom: 0 }}
-            onMouseMove={(state) => {
-              const rawIdx = state?.activeTooltipIndex;
-              const idx = typeof rawIdx === "number" ? rawIdx : Number(rawIdx);
-              if (Number.isInteger(idx) && idx >= 0 && idx < data.length) {
-                setHoveredMonthIdx(idx);
-              }
-            }}
-            onClick={(state) => {
-              const rawIdx = state?.activeTooltipIndex;
-              const idx = typeof rawIdx === "number" ? rawIdx : Number(rawIdx);
-              if (Number.isInteger(idx) && idx >= 0 && idx < data.length) {
-                setPinnedMonthIdx((prev) => (prev === idx ? null : idx));
-              }
-            }}
-            onMouseLeave={() => setHoveredMonthIdx(null)}
-          >
-            <defs>
-              {sortedKeyMetas.map((meta, index) => (
-                <linearGradient key={meta.key} id={`fill-inst-${index}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={meta.color} stopOpacity={0.75} />
-                  <stop offset="95%" stopColor={meta.color} stopOpacity={0.18} />
-                </linearGradient>
-              ))}
-            </defs>
-            <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
-            <XAxis
-              dataKey="shortMonth"
-              tickLine={false}
-              tickMargin={8}
-              axisLine={false}
-              minTickGap={16}
-              className="text-[10px] sm:text-xs"
-            />
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              tickFormatter={formatCompact}
-              className="text-[10px] sm:text-xs"
-              width={56}
-            />
-            {boundaryShortMonth && (
-              <ReferenceLine
-                x={boundaryShortMonth}
-                stroke="rgba(255,255,255,0.2)"
-                strokeDasharray="3 3"
-              />
-            )}
-            <Tooltip
-              position={{ y: 2 }}
-              wrapperStyle={{ pointerEvents: "none", zIndex: 40 }}
-              cursor={{ stroke: "rgba(255,255,255,0.22)", strokeWidth: 1 }}
-              content={<StackedChartTooltip hoveredKey={hoveredKey} showBalance={showBalance} />}
-            />
-            {sortedKeyMetas.map((meta, index) => {
-              const isFaded = Boolean(hoveredKey && hoveredKey !== meta.key);
-              const opacity = isFaded ? 0.2 : 1;
-
-              return (
-                <React.Fragment key={meta.key}>
-                  <Area
-                    type="monotone"
-                    dataKey={`${meta.key}_past`}
-                    stackId="past"
-                    stroke={meta.color}
-                    strokeWidth={1.5}
-                    fill={`url(#fill-inst-${index})`}
-                    strokeDasharray="4 4"
-                    opacity={opacity}
-                    onMouseEnter={() => setHoveredKey(meta.key)}
-                    onMouseLeave={() => setHoveredKey(null)}
-                    style={{ transition: "opacity 0.2s ease-in-out", cursor: "pointer" }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey={`${meta.key}_future`}
-                    stackId="future"
-                    stroke={meta.color}
-                    strokeWidth={1.75}
-                    fill={`url(#fill-inst-${index})`}
-                    opacity={opacity}
-                    onMouseEnter={() => setHoveredKey(meta.key)}
-                    onMouseLeave={() => setHoveredKey(null)}
-                    style={{ transition: "opacity 0.2s ease-in-out", cursor: "pointer" }}
-                  />
-                </React.Fragment>
-              );
-            })}
-          </AreaChart>
-        </ChartContainer>
+        <InstallmentsAreaChart
+          chartConfig={chartConfig}
+          transformedData={transformedData}
+          sortedKeyMetas={sortedKeyMetas}
+          boundaryShortMonth={boundaryShortMonth}
+          hoveredKey={hoveredKey}
+          showBalance={showBalance}
+          formatCompact={formatCompact}
+          onHoverMonthChange={handleHoverMonthChange}
+          onPinMonth={handlePinMonth}
+          onHoverKeyChange={handleHoverKeyChange}
+        />
 
         {/* Painel de Detalhes do Mês (exibido abaixo do gráfico para não tampar as curvas) */}
         {inspectedMonth && (
@@ -1089,7 +1209,7 @@ export function InstallmentsStackedChart({
                   onClick={() => toggleKey(meta.key)}
                   onMouseEnter={() => setHoveredKey(meta.key)}
                   onMouseLeave={() => setHoveredKey(null)}
-                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-left text-xs transition-all cursor-pointer min-w-0 ${
+                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-left text-xs transition-colors cursor-pointer min-w-0 ${
                     isHidden
                       ? "bg-white/[0.01] border-white/[0.04] opacity-40 line-through"
                       : isHovered
@@ -1148,7 +1268,7 @@ export function InstallmentsStackedChart({
               <button
                 type="button"
                 onClick={() => setVariationMode("monthly")}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                   variationMode === "monthly"
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -1159,7 +1279,7 @@ export function InstallmentsStackedChart({
               <button
                 type="button"
                 onClick={() => setVariationMode("cumulative")}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                   variationMode === "cumulative"
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -1171,56 +1291,12 @@ export function InstallmentsStackedChart({
           </div>
 
           {/* Gráfico de Barras dos Próximos 6 Meses */}
-          <ChartContainer config={variationBarConfig} className="h-[180px] sm:h-[210px] w-full aspect-auto">
-            <BarChart
-              accessibilityLayer
-              data={sixMonthVariations}
-              margin={{ top: 12, right: 8, left: 0, bottom: 0 }}
-            >
-              <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
-              <XAxis
-                dataKey="shortMonth"
-                tickLine={false}
-                tickMargin={8}
-                axisLine={false}
-                className="text-[10px] sm:text-xs"
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={formatCompact}
-                className="text-[10px] sm:text-xs"
-                width={56}
-              />
-              <ReferenceLine y={0} stroke="rgba(255,255,255,0.2)" strokeDasharray="3 3" />
-              <Tooltip
-                cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                content={
-                  <VariationChartTooltip
-                    variationMode={variationMode}
-                    showBalance={showBalance}
-                  />
-                }
-              />
-              <Bar
-                dataKey={variationMode === "monthly" ? "monthlyDelta" : "cumulativeDelta"}
-                radius={[6, 6, 6, 6]}
-                maxBarSize={44}
-              >
-                {sixMonthVariations.map((entry) => {
-                  const val =
-                    variationMode === "monthly" ? entry.monthlyDelta : entry.cumulativeDelta;
-                  const fill =
-                    val < -0.005
-                      ? "#10b981" // Verde Esmeralda para redução / alívio
-                      : val > 0.005
-                        ? "#f43f5e" // Rosa/Coral para aumento
-                        : "rgba(255,255,255,0.2)";
-                  return <Cell key={entry.month} fill={fill} />;
-                })}
-              </Bar>
-            </BarChart>
-          </ChartContainer>
+          <SixMonthVariationBarChart
+            sixMonthVariations={sixMonthVariations}
+            variationMode={variationMode}
+            showBalance={showBalance}
+            formatCompact={formatCompact}
+          />
 
           {/* Cards Mês a Mês dos Próximos 6 Meses */}
           <div className="grid grid-cols-2 @md:grid-cols-3 @2xl:grid-cols-6 gap-2">

@@ -70,7 +70,7 @@ export function TransactionSummaryCards({ transactions, accountId }: Transaction
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 md:gap-4 mb-6">
       {/* 1. Receitas - Apple Liquid Glass */}
-      <div className="relative rounded-2xl border border-white/[0.08] bg-white/[0.025] backdrop-blur-xl p-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.4)] flex flex-col justify-between overflow-hidden transition-all duration-300 hover:border-white/20 hover:bg-white/[0.04]">
+      <div className="relative rounded-2xl border border-white/[0.08] bg-card/90 p-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.4)] flex flex-col justify-between overflow-hidden transition-colors duration-200 hover:border-white/20 hover:bg-card/95">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-emerald-500/40 to-transparent" />
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-medium text-muted-foreground">
@@ -91,7 +91,7 @@ export function TransactionSummaryCards({ transactions, accountId }: Transaction
       </div>
 
       {/* 2. Despesas - Apple Liquid Glass */}
-      <div className="relative rounded-2xl border border-white/[0.08] bg-white/[0.025] backdrop-blur-xl p-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.4)] flex flex-col justify-between overflow-hidden transition-all duration-300 hover:border-white/20 hover:bg-white/[0.04]">
+      <div className="relative rounded-2xl border border-white/[0.08] bg-card/90 p-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.4)] flex flex-col justify-between overflow-hidden transition-colors duration-200 hover:border-white/20 hover:bg-card/95">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-rose-500/40 to-transparent" />
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-medium text-muted-foreground">
@@ -112,7 +112,7 @@ export function TransactionSummaryCards({ transactions, accountId }: Transaction
       </div>
 
       {/* 3. Saldo Líquido - Apple Liquid Glass */}
-      <div className="relative rounded-2xl border border-white/[0.08] bg-white/[0.025] backdrop-blur-xl p-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.4)] flex flex-col justify-between overflow-hidden transition-all duration-300 hover:border-white/20 hover:bg-white/[0.04]">
+      <div className="relative rounded-2xl border border-white/[0.08] bg-card/90 p-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.4)] flex flex-col justify-between overflow-hidden transition-colors duration-200 hover:border-white/20 hover:bg-card/95">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-medium text-muted-foreground">

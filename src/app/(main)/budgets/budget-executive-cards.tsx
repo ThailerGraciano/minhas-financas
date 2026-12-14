@@ -50,7 +50,7 @@ export function BudgetExecutiveCards({
       {/* 5 Indicadores Resumidos (Seção 4.1) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {/* 1. Receita Prevista */}
-        <div className="bg-card/70 backdrop-blur-xl rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-card/90 rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
               Receita Prevista
@@ -81,7 +81,7 @@ export function BudgetExecutiveCards({
         </div>
 
         {/* 2. Despesas Orçadas */}
-        <div className="bg-card/70 backdrop-blur-xl rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-card/90 rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
               Despesas Orçadas
@@ -109,7 +109,7 @@ export function BudgetExecutiveCards({
         </div>
 
         {/* 3. Saldo Previsto */}
-        <div className="bg-card/70 backdrop-blur-xl rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-card/90 rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
               Saldo Previsto
@@ -154,7 +154,7 @@ export function BudgetExecutiveCards({
         </div>
 
         {/* 4. Total Distribuído */}
-        <div className="bg-card/70 backdrop-blur-xl rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-card/90 rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
               Total Distribuído
@@ -182,7 +182,7 @@ export function BudgetExecutiveCards({
         </div>
 
         {/* 5. Total Sem Distribuição */}
-        <div className="bg-card/70 backdrop-blur-xl rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden sm:col-span-2 lg:col-span-1">
+        <div className="bg-card/90 rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden sm:col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
               Sem Distribuição
@@ -220,7 +220,7 @@ export function BudgetExecutiveCards({
       </div>
 
       {/* Barra de Distribuição por Pilar (Stacked Progress Bar) */}
-      <div className="bg-card/70 backdrop-blur-xl rounded-2xl sm:rounded-3xl p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-4 relative overflow-hidden">
+      <div className="bg-card/90 rounded-2xl sm:rounded-3xl p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-4 relative overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-foreground">Distribuição do Orçamento por Pilar</h3>

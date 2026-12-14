@@ -226,6 +226,7 @@ export function BalanceEvolutionChart({ data, showBalance = true }: BalanceEvolu
             dot={false}
             activeDot={{ r: 5, fill: COLOR_PAST, stroke: "var(--background)", strokeWidth: 2 }}
             connectNulls
+            isAnimationActive={false}
           />
 
           {/* Linha TRACEJADA — projeção futura (mês atual + futuros) */}
@@ -240,6 +241,7 @@ export function BalanceEvolutionChart({ data, showBalance = true }: BalanceEvolu
             dot={false}
             activeDot={{ r: 5, fill: COLOR_FUTURE, stroke: "var(--background)", strokeWidth: 2 }}
             connectNulls
+            isAnimationActive={false}
           />
         </AreaChart>
       </ChartContainer>

@@ -682,7 +682,7 @@ export function OpenFinanceReviewQueue({
   return (
     <div className="space-y-4">
       {/* Toolbar: Fetch + Date Cut + Status Sub-tabs + Quick Date Presets + Sort */}
-      <Card className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-4 sm:p-5 space-y-3.5">
+      <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="w-28">
@@ -854,7 +854,7 @@ export function OpenFinanceReviewQueue({
 
       {/* Bulk Selection & Actions Bar */}
       {filteredStaged.length > 0 && reviewStatusFilter !== "approved" && (
-        <Card className="bg-card/80 backdrop-blur-xl border border-white/[0.08] rounded-2xl px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <Card className="bg-card/80 border border-white/[0.08] rounded-2xl px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer select-none">
               <input
@@ -956,7 +956,7 @@ export function OpenFinanceReviewQueue({
           Atualize as tabelas do Open Finance em <strong>/import</strong> para habilitar a fila de revisão.
         </Card>
       ) : !hasSyncableLinks && !scopedTarget ? (
-        <Card className="bg-card/60 backdrop-blur-xl border border-dashed border-white/15 rounded-3xl p-8 sm:p-12 text-center space-y-4">
+        <Card className="bg-card/60 border border-dashed border-white/15 rounded-3xl p-8 sm:p-12 text-center space-y-4">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 border border-primary/30 text-primary">
             <PlugZap className="h-7 w-7" />
           </div>
@@ -1041,7 +1041,7 @@ export function OpenFinanceReviewQueue({
             return (
               <Card
                 key={tx.id}
-                className={`bg-card/80 backdrop-blur-xl border rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 transition-colors ${
+                className={`bg-card/80 border rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 transition-colors ${
                   tx.possibleDuplicate && tx.reviewStatus === "pending"
                     ? "border-amber-500/45 bg-amber-500/[0.03]"
                     : isSelected
@@ -1379,7 +1379,7 @@ export function OpenFinanceReviewQueue({
 
       {/* Ignore Before Cutoff Date Dialog */}
       <Dialog open={cutoffDialogOpen} onOpenChange={setCutoffDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl border-white/[0.12] bg-card/95 backdrop-blur-2xl">
+        <DialogContent className="sm:max-w-md rounded-3xl border-white/[0.12] bg-card/95">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CalendarX className="w-5 h-5 text-amber-400" />

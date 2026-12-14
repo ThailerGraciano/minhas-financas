@@ -410,7 +410,7 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
   return (
     <div className="space-y-6 mt-4 pb-24">
       {/* Barra superior rápida de ações do Orçamento */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-card/70 backdrop-blur-xl px-4 py-3 rounded-2xl border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-card/90 px-4 py-3 rounded-2xl border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)]">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span
             className={`w-2 h-2 rounded-full ${hasUnsavedChanges ? "bg-amber-400 animate-pulse" : "bg-emerald-500"}`}
@@ -479,10 +479,10 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
       {/* 2.5 Leitura Mensal: Gasto Realizado vs Planejado + Alertas de Limite Ultrapassado */}
       {monthExecution.totalBudgeted > 0 && (
         <div
-          className={`backdrop-blur-xl rounded-2xl sm:rounded-3xl p-4 sm:p-5 border shadow-[inset_0_1px_1px_rgba(255,255,255,0.06),0_8px_24px_rgba(0,0,0,0.35)] space-y-3 ${
+          className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 border shadow-[inset_0_1px_1px_rgba(255,255,255,0.06),0_8px_24px_rgba(0,0,0,0.35)] space-y-3 ${
             monthExecution.exceededItems.length > 0
-              ? "bg-rose-950/20 border-rose-500/30"
-              : "bg-card/70 border-white/[0.08]"
+              ? "bg-rose-950/35 border-rose-500/30"
+              : "bg-card/90 border-white/[0.08]"
           }`}
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -618,7 +618,7 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
       {/* Barra Flutuante de Salvamento quando há alterações pendentes */}
       {hasUnsavedChanges && (
         <div className="fixed bottom-36 md:bottom-20 left-4 right-4 md:left-auto md:right-6 z-40 md:w-[480px] animate-in slide-in-from-bottom-6 duration-200">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-card/90 p-3.5 shadow-2xl backdrop-blur-2xl">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-card/95 p-3.5 shadow-2xl">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
                 <Save className="h-4 w-4" />

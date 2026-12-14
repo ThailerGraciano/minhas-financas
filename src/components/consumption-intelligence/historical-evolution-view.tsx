@@ -36,7 +36,7 @@ function EvolutionTooltip({ active, payload, showBalance }: EvolutionTooltipProp
   const m = row.raw;
 
   return (
-    <div className="bg-popover/95 backdrop-blur-xl border border-white/15 rounded-2xl px-3.5 py-2.5 shadow-2xl text-xs min-w-[215px] space-y-1.5">
+    <div className="bg-popover/95 border border-white/15 rounded-2xl px-3.5 py-2.5 shadow-2xl text-xs min-w-[215px] space-y-1.5">
       <div className="flex items-center justify-between gap-2 pb-1 border-b border-white/10">
         <span className="font-bold text-foreground">{m.label}</span>
         <Badge variant="outline" className="text-[10px] border-white/15">
@@ -128,7 +128,7 @@ export function HistoricalEvolutionView({
               width={68}
             />
             <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} content={<EvolutionTooltip showBalance={showBalance} />} />
-            <Bar dataKey="realized" stackId="evo" radius={[4, 4, 0, 0]} barSize={32}>
+            <Bar dataKey="realized" stackId="evo" radius={[4, 4, 0, 0]} barSize={32} isAnimationActive={false}>
               {chartData.map((entry) => (
                 <Cell
                   key={entry.label}
@@ -150,6 +150,7 @@ export function HistoricalEvolutionView({
               strokeDasharray="3 2"
               radius={[6, 6, 0, 0]}
               barSize={32}
+              isAnimationActive={false}
             />
           </BarChart>
         </ResponsiveContainer>

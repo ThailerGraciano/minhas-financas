@@ -82,14 +82,18 @@ export function MonthlyFinancialHealth({
   const distributableSurplus = Math.max(0, netResult);
 
   return (
-    <div className="bg-card/70 backdrop-blur-xl rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden h-full">
+    <div className="bg-card/90 rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden h-full">
       {/* Specular top highlight */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
       {/* Background glow sutil */}
       <div
         className={cn(
-          "absolute -top-12 -right-12 w-48 h-48 rounded-full blur-3xl pointer-events-none opacity-20",
-          status === "POSITIVO" ? "bg-emerald-500" : status === "ATENÇÃO" ? "bg-amber-500" : "bg-rose-500",
+          "absolute -top-12 -right-12 w-48 h-48 rounded-full pointer-events-none",
+          status === "POSITIVO"
+            ? "bg-[radial-gradient(circle,rgba(16,185,129,0.18)_0%,transparent_70%)]"
+            : status === "ATENÇÃO"
+              ? "bg-[radial-gradient(circle,rgba(245,158,11,0.18)_0%,transparent_70%)]"
+              : "bg-[radial-gradient(circle,rgba(244,63,94,0.18)_0%,transparent_70%)]",
         )}
       />
 

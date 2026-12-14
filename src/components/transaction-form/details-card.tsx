@@ -68,7 +68,7 @@ export const DetailsCard = React.memo(function DetailsCard({
                   : "Ex: PIX entre contas..."
             }
             className={cn(
-              "h-11 pl-10 rounded-xl bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground placeholder:text-muted-foreground transition-all duration-200",
+              "h-11 pl-10 rounded-xl bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground placeholder:text-muted-foreground transition-colors duration-200",
               errors?.description && "border-destructive/80 ring-1 ring-destructive/40 hover:border-destructive",
             )}
             style={{
@@ -86,7 +86,7 @@ export const DetailsCard = React.memo(function DetailsCard({
                 <SelectTrigger
                   aria-invalid={Boolean(errors?.categoryId) || undefined}
                   className={cn(
-                    "w-full flex-1 !h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-all duration-200",
+                    "w-full flex-1 !h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-colors duration-200",
                     errors?.categoryId && "border-destructive/80 ring-1 ring-destructive/40 hover:border-destructive",
                   )}
                   style={{
@@ -95,7 +95,7 @@ export const DetailsCard = React.memo(function DetailsCard({
                 >
                   <SelectValue placeholder="Selecionar" />
                 </SelectTrigger>
-                <SelectContent className="z-[120] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)] backdrop-blur-2xl">
+                <SelectContent className="z-[120] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)]">
                   {orderedCategories.map((item: Category) => (
                     <SelectItem
                       key={item.id}
@@ -121,7 +121,7 @@ export const DetailsCard = React.memo(function DetailsCard({
                 <SelectTrigger
                   aria-invalid={Boolean(errors?.subcategoryId) || undefined}
                   className={cn(
-                    "w-full flex-1 !h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed",
+                    "w-full flex-1 !h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed",
                     errors?.subcategoryId && "border-destructive/80 ring-1 ring-destructive/40 hover:border-destructive",
                   )}
                   style={{
@@ -130,7 +130,7 @@ export const DetailsCard = React.memo(function DetailsCard({
                 >
                   <SelectValue placeholder="Selecionar" />
                 </SelectTrigger>
-                <SelectContent className="z-[120] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)] backdrop-blur-2xl">
+                <SelectContent className="z-[120] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)]">
                   {subcategories.map((item) => (
                     <SelectItem
                       key={item.id}

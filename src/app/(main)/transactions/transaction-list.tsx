@@ -6,7 +6,7 @@ import { deleteTransaction, toggleTransactionStatus } from "@/app/actions/transa
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { ArrowRight, ArrowRightLeft, Check, Filter, Loader2, Minus, Pencil, Trash } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { groupPairedTransfers } from "@/lib/transfer-utils";
 
 import { Badge } from "@/components/ui/badge";
@@ -58,79 +58,6 @@ export type TransactionWithRelations = {
   category?: { id: number; name: string; icon?: string | null } | null;
   subcategory?: { id: number; name: string } | null;
 };
-
-interface DynamicFitTextProps {
-  text: string;
-  maxFontSizePx: number;
-  minFontSizePx: number;
-  maxWidthPx?: number;
-  className?: string;
-  allowWrapAtMin?: boolean;
-}
-
-function DynamicFitText({
-  text,
-  maxFontSizePx,
-  minFontSizePx,
-  maxWidthPx,
-  className = "",
-  allowWrapAtMin = false,
-}: DynamicFitTextProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const textRef = useRef<HTMLSpanElement>(null);
-
-  const adjustFontSize = useCallback(() => {
-    const container = containerRef.current;
-    const textEl = textRef.current;
-    if (!container || !textEl) return;
-
-    const availableWidth = maxWidthPx ?? container.clientWidth;
-    if (availableWidth <= 0) return;
-
-    textEl.style.whiteSpace = "nowrap";
-    textEl.style.fontSize = `${maxFontSizePx}px`;
-
-    const naturalWidth = textEl.scrollWidth;
-    if (naturalWidth <= availableWidth) {
-      return;
-    }
-
-    const ratio = availableWidth / naturalWidth;
-    const calculatedSize = Math.max(minFontSizePx, Math.floor(maxFontSizePx * ratio * 10) / 10);
-    textEl.style.fontSize = `${calculatedSize}px`;
-
-    if (allowWrapAtMin && calculatedSize <= minFontSizePx && textEl.scrollWidth > availableWidth) {
-      textEl.style.whiteSpace = "normal";
-    }
-  }, [maxFontSizePx, minFontSizePx, maxWidthPx, allowWrapAtMin]);
-
-  useEffect(() => {
-    adjustFontSize();
-    const container = containerRef.current;
-    if (!container || typeof ResizeObserver === "undefined") return;
-
-    const observer = new ResizeObserver(() => {
-      adjustFontSize();
-    });
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [adjustFontSize, text]);
-
-  return (
-    <div
-      ref={containerRef}
-      className={maxWidthPx ? "shrink-0 flex justify-end" : "w-full min-w-0 overflow-hidden tx-fluid-container"}
-    >
-      <span
-        ref={textRef}
-        style={{ fontSize: `${maxFontSizePx}px` }}
-        className={`block leading-tight whitespace-nowrap break-words ${className}`}
-      >
-        {text}
-      </span>
-    </div>
-  );
-}
 
 interface UnifiedTransactionStatusButtonProps {
   tx: TransactionWithRelations;
@@ -206,7 +133,7 @@ function UnifiedTransactionStatusButton({ tx, isLoading, onToggle }: UnifiedTran
       className="group/status w-[54px] sm:w-[62px] flex flex-col items-center justify-center gap-1.5 shrink-0 focus:outline-none transition-transform active:scale-95 cursor-pointer"
     >
       <div
-        className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full border-2 flex items-center justify-center transition-all ${getTypeColorClasses()} group-hover/status:brightness-110`}
+        className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full border-2 flex items-center justify-center transition-colors ${getTypeColorClasses()} group-hover/status:brightness-110`}
       >
         {isLoading ? (
           <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
@@ -502,7 +429,7 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
         <button
           type="button"
           className={cn(
-            "relative inline-flex items-center justify-center rounded-full shrink-0 h-8 sm:h-9 px-4 text-xs sm:text-sm font-semibold transition-all duration-300 cursor-pointer overflow-hidden backdrop-blur-xl select-none",
+            "relative inline-flex items-center justify-center rounded-full shrink-0 h-8 sm:h-9 px-4 text-xs sm:text-sm font-semibold transition-colors duration-200 cursor-pointer overflow-hidden select-none",
             selectedCategory === "Todas"
               ? "text-white border border-primary/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.40),0_4px_20px_rgba(130,10,209,0.40)]"
               : "text-muted-foreground border border-white/[0.08] hover:border-white/25 hover:text-foreground hover:bg-white/[0.06] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)]",
@@ -510,11 +437,11 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
           style={
             selectedCategory === "Todas"
               ? {
-                  background: "linear-gradient(135deg, rgba(130, 10, 209, 0.75) 0%, rgba(90, 5, 150, 0.45) 100%)",
+                  background: "linear-gradient(135deg, rgba(130, 10, 209, 0.85) 0%, rgba(90, 5, 150, 0.70) 100%)",
                 }
               : {
                   background:
-                    "linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%), rgba(12, 12, 18, 0.65)",
+                    "linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%), rgba(12, 12, 18, 0.88)",
                   boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.08)",
                 }
           }
@@ -531,7 +458,7 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
               key={catName}
               type="button"
               className={cn(
-                "relative inline-flex items-center justify-center rounded-full shrink-0 h-8 sm:h-9 px-4 text-xs sm:text-sm font-semibold transition-all duration-300 cursor-pointer overflow-hidden backdrop-blur-xl select-none",
+                "relative inline-flex items-center justify-center rounded-full shrink-0 h-8 sm:h-9 px-4 text-xs sm:text-sm font-semibold transition-colors duration-200 cursor-pointer overflow-hidden select-none",
                 isSelected
                   ? "text-white border border-primary/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.40),0_4px_20px_rgba(130,10,209,0.40)]"
                   : "text-muted-foreground border border-white/[0.08] hover:border-white/25 hover:text-foreground hover:bg-white/[0.06] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)]",
@@ -539,11 +466,11 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
               style={
                 isSelected
                   ? {
-                      background: "linear-gradient(135deg, rgba(130, 10, 209, 0.75) 0%, rgba(90, 5, 150, 0.45) 100%)",
+                      background: "linear-gradient(135deg, rgba(130, 10, 209, 0.85) 0%, rgba(90, 5, 150, 0.70) 100%)",
                     }
                   : {
                       background:
-                        "linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%), rgba(12, 12, 18, 0.65)",
+                        "linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%), rgba(12, 12, 18, 0.88)",
                       boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.08)",
                     }
               }
@@ -559,7 +486,7 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
       </div>
 
       {/* 2. Controles (Toggles, Ordenação e Filtro) - Apple Liquid Glass Container */}
-      <div className="flex flex-col gap-3 p-3.5 sm:p-4 rounded-3xl border border-white/[0.08] bg-white/[0.02] backdrop-blur-2xl shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_12px_32px_rgba(0,0,0,0.5)] mb-6 relative overflow-hidden">
+      <div className="flex flex-col gap-3 p-3.5 sm:p-4 rounded-3xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_12px_32px_rgba(0,0,0,0.5)] mb-6 relative overflow-hidden">
         {/* Top edge shimmer */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
 
@@ -567,10 +494,10 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
           <Label
             htmlFor="show-only-pending"
             className={cn(
-              "relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-2xl text-[11px] sm:text-sm font-medium cursor-pointer select-none transition-all duration-300 min-w-0 overflow-hidden backdrop-blur-xl border",
+              "relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-2xl text-[11px] sm:text-sm font-medium cursor-pointer select-none transition-colors duration-200 min-w-0 overflow-hidden border",
               showOnlyPending
                 ? "border-primary/50 text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_0_16px_rgba(130,10,209,0.2)] bg-gradient-to-r from-primary/20 to-primary/5"
-                : "border-white/[0.08] text-muted-foreground hover:text-foreground hover:border-white/20 bg-white/[0.03] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+                : "border-white/[0.08] text-muted-foreground hover:text-foreground hover:border-white/20 bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
             )}
           >
             <Switch
@@ -585,10 +512,10 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
           <Label
             htmlFor="group-cc"
             className={cn(
-              "relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-2xl text-[11px] sm:text-sm font-medium cursor-pointer select-none transition-all duration-300 min-w-0 overflow-hidden backdrop-blur-xl border",
+              "relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-2xl text-[11px] sm:text-sm font-medium cursor-pointer select-none transition-colors duration-200 min-w-0 overflow-hidden border",
               groupCreditCards
                 ? "border-primary/50 text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_0_16px_rgba(130,10,209,0.2)] bg-gradient-to-r from-primary/20 to-primary/5"
-                : "border-white/[0.08] text-muted-foreground hover:text-foreground hover:border-white/20 bg-white/[0.03] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+                : "border-white/[0.08] text-muted-foreground hover:text-foreground hover:border-white/20 bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
             )}
           >
             <Switch
@@ -612,7 +539,7 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
             <Select value={sortBy} onValueChange={setSortBy}>
               <SelectTrigger
                 id="sort-by"
-                className="flex-1 sm:w-[190px] sm:flex-none h-9 bg-white/[0.04] backdrop-blur-md rounded-xl border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs sm:text-sm px-3 whitespace-nowrap hover:bg-white/[0.08] hover:border-white/20 transition-all *:data-[slot=select-value]:truncate"
+                className="flex-1 sm:w-[190px] sm:flex-none h-9 bg-white/[0.04] rounded-xl border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs sm:text-sm px-3 whitespace-nowrap hover:bg-white/[0.08] hover:border-white/20 transition-colors *:data-[slot=select-value]:truncate"
               >
                 <SelectValue placeholder="Ordenar por" />
               </SelectTrigger>
@@ -628,7 +555,7 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
           <Button
             variant="outline"
             size="sm"
-            className="h-9 px-3 gap-1.5 rounded-xl whitespace-nowrap text-xs sm:text-sm shrink-0 bg-white/[0.04] backdrop-blur-md border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:bg-white/[0.08] hover:border-white/20 transition-all"
+            className="h-9 px-3 gap-1.5 rounded-xl whitespace-nowrap text-xs sm:text-sm shrink-0 bg-white/[0.04] border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:bg-white/[0.08] hover:border-white/20 transition-colors"
           >
             <Filter className="w-3.5 h-3.5" />
             Filtros
@@ -637,7 +564,7 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
       </div>
 
       {displayedTransactions.length === 0 ? (
-        <div className="text-center p-12 border rounded-2xl border-dashed border-white/10 text-muted-foreground bg-card/60 backdrop-blur-md">
+        <div className="text-center p-12 border rounded-2xl border-dashed border-white/10 text-muted-foreground bg-card/85">
           Nenhuma transação encontrada para este período.
         </div>
       ) : (
@@ -675,7 +602,7 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
                         }
                       }}
                       className={cn(
-                        "group relative flex items-center justify-between p-2.5 sm:p-4 rounded-2xl bg-card/85 backdrop-blur-md border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] transition-all duration-200 hover:bg-card/95 hover:border-white/15 gap-2.5 sm:gap-4 overflow-hidden",
+                        "group relative flex items-center justify-between p-2.5 sm:p-4 rounded-2xl bg-card/90 border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] transition-colors duration-200 hover:bg-card/95 hover:border-white/15 gap-2.5 sm:gap-4 overflow-hidden",
                         isTransferGroup && "border-blue-500/15 hover:border-blue-500/30",
                         !tx.isGroup && "cursor-pointer",
                       )}
@@ -718,20 +645,12 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
                             </>
                           ) : (
                             <>
-                              <DynamicFitText
-                                text={tx.description}
-                                maxFontSizePx={15}
-                                minFontSizePx={8.5}
-                                allowWrapAtMin={true}
-                                className="font-semibold text-foreground tx-fluid-description"
-                              />
-                              <DynamicFitText
-                                text={subtitleParts.join(" • ")}
-                                maxFontSizePx={11.5}
-                                minFontSizePx={8}
-                                allowWrapAtMin={true}
-                                className="text-muted-foreground"
-                              />
+                              <span className="text-sm sm:text-[15px] font-semibold leading-tight text-foreground line-clamp-2 break-words">
+                                {tx.description}
+                              </span>
+                              <span className="text-[11px] sm:text-xs leading-tight text-muted-foreground truncate block">
+                                {subtitleParts.join(" • ")}
+                              </span>
                             </>
                           )}
                         </div>
@@ -739,15 +658,13 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
 
                       {/* Direita (Valor dinâmico e Ações) */}
                       <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-                        <DynamicFitText
-                          text={formattedAmount}
-                          maxFontSizePx={15}
-                          minFontSizePx={10.5}
-                          maxWidthPx={96}
-                          className={`font-semibold text-right tracking-tight ${
+                        <span
+                          className={`text-sm sm:text-[15px] font-semibold text-right tracking-tight tabular-nums whitespace-nowrap shrink-0 ${
                             isTransferGroup ? "text-blue-400" : isIncome ? "text-emerald-500" : "text-rose-500"
                           }`}
-                        />
+                        >
+                          {formattedAmount}
+                        </span>
 
                         {/* Ações (Edit/Delete) */}
                         {!tx.isGroup && (

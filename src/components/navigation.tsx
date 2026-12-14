@@ -35,7 +35,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandLogo } from "./brand-logo";
 import { useSidebar } from "./sidebar-provider";
-import { TransactionFormDialog } from "./transaction-form-dialog";
+import { useTransactionModal } from "./transaction-modal-provider";
 
 export interface HeaderUserData {
   id?: string;
@@ -120,6 +120,7 @@ function getPageInfo(pathname: string): { title: string; subtitle: string } {
 export function Navigation({ user }: { user?: HeaderUserData }) {
   const pathname = usePathname();
   const { isCollapsed, toggle } = useSidebar();
+  const { openTransactionModal } = useTransactionModal();
   const initials = getInitials(user?.name, user?.email);
   const pageInfo = getPageInfo(pathname);
 
@@ -128,13 +129,13 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
       {/* Desktop Sidebar (Apple Liquid Glass translucency) */}
       <aside
         className={cn(
-          "hidden md:flex flex-col fixed left-0 top-0 h-screen bg-black/60 backdrop-blur-2xl border-r border-white/[0.08] z-40 transition-all duration-300",
+          "hidden md:flex flex-col fixed left-0 top-0 h-screen bg-black/80 backdrop-blur-lg border-r border-white/[0.08] z-40",
           isCollapsed ? "w-[80px]" : "w-64",
         )}
       >
         <div
           className={cn(
-            "h-20 flex items-center shrink-0 transition-all duration-300",
+            "h-20 flex items-center shrink-0",
             isCollapsed ? "justify-center px-0" : "px-5",
           )}
         >
@@ -143,21 +144,18 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
 
         {/* Nova Transação Desktop Button */}
         <div className="px-3 pb-2 pt-1">
-          <TransactionFormDialog
-            trigger={
-              <button
-                type="button"
-                className={cn(
-                  "w-full bg-primary hover:bg-primary/90 text-white rounded-xl py-2.5 font-semibold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-all hover:brightness-110 active:scale-95",
-                  isCollapsed ? "px-0" : "px-4",
-                )}
-                title={isCollapsed ? "Nova Transação" : undefined}
-              >
-                <Plus className="w-5 h-5 shrink-0" />
-                {!isCollapsed && <span className="text-sm font-medium whitespace-nowrap">Nova Transação</span>}
-              </button>
-            }
-          />
+          <button
+            type="button"
+            onClick={() => openTransactionModal("expense")}
+            className={cn(
+              "w-full bg-primary hover:bg-primary/90 text-white rounded-xl py-2.5 font-semibold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-[filter,transform] hover:brightness-110 active:scale-95",
+              isCollapsed ? "px-0" : "px-4",
+            )}
+            title={isCollapsed ? "Nova Transação" : undefined}
+          >
+            <Plus className="w-5 h-5 shrink-0" />
+            {!isCollapsed && <span className="text-sm font-medium whitespace-nowrap">Nova Transação</span>}
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto py-2 flex flex-col gap-1 px-3">
@@ -169,7 +167,7 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
                 href={item.href}
                 title={isCollapsed ? item.name : undefined}
                 className={cn(
-                  "flex items-center px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 overflow-hidden",
+                  "flex items-center px-3 py-2.5 rounded-xl text-sm font-medium transition-colors duration-200 overflow-hidden",
                   isCollapsed ? "justify-center" : "gap-3",
                   isActive
                     ? "bg-gradient-to-r from-[#820AD1]/30 via-[#820AD1]/15 to-transparent text-white border border-[#BA42FF]/30 shadow-[0_0_20px_-6px_rgba(150,40,250,0.45)]"
@@ -210,7 +208,7 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
             href="/settings"
             title={isCollapsed ? "Configurações" : undefined}
             className={cn(
-              "flex items-center px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 overflow-hidden",
+              "flex items-center px-3 py-2.5 rounded-xl text-sm font-medium transition-colors duration-200 overflow-hidden",
               isCollapsed ? "justify-center" : "gap-3",
               pathname.startsWith("/settings")
                 ? "bg-gradient-to-r from-[#820AD1]/30 via-[#820AD1]/15 to-transparent text-white border border-[#BA42FF]/30 shadow-[0_0_20px_-6px_rgba(150,40,250,0.45)]"
@@ -226,7 +224,7 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
           <button
             onClick={toggle}
             className={cn(
-              "flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 overflow-hidden text-muted-foreground hover:bg-white/5 hover:text-white cursor-pointer",
+              "flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-200 overflow-hidden text-muted-foreground hover:bg-white/5 hover:text-white cursor-pointer",
               isCollapsed ? "justify-center" : "gap-3",
             )}
             title={isCollapsed ? "Expandir Menu" : "Recolher Menu"}
@@ -239,7 +237,7 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
             onClick={() => signOut({ callbackUrl: "/login" })}
             title="Sair da conta"
             className={cn(
-              "flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer mt-1",
+              "flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-200 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer mt-1",
               isCollapsed ? "justify-center" : "gap-3",
             )}
           >
@@ -250,7 +248,7 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
       </aside>
 
       {/* Mobile Top Header com o estilo Apple Liquid Glass */}
-      <header className="md:hidden flex h-16 items-center justify-between bg-black/60 backdrop-blur-2xl px-4 sticky top-0 z-40 border-b border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)] transition-all">
+      <header className="md:hidden flex h-16 items-center justify-between bg-black/80 backdrop-blur-lg px-4 sticky top-0 z-40 border-b border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)]">
         {/* Lado Esquerdo: Logo TGF e Identificação da Tela */}
         <div className="flex items-center gap-3 min-w-0">
           <BrandLogo variant="mobile" iconSize={36} />
@@ -281,10 +279,10 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
                     alt={user.name || "Avatar"}
                     width={36}
                     height={36}
-                    className="w-9 h-9 rounded-full object-cover ring-1 ring-white/15 group-hover:ring-primary transition-all shadow-sm"
+                    className="w-9 h-9 rounded-full object-cover ring-1 ring-white/15 group-hover:ring-primary transition-shadow shadow-sm"
                   />
                 ) : (
-                  <div className="w-9 h-9 rounded-full bg-muted/60 border border-white/10 group-hover:border-primary/50 flex items-center justify-center text-primary font-bold text-xs tracking-wider transition-all shadow-sm">
+                  <div className="w-9 h-9 rounded-full bg-muted/60 border border-white/10 group-hover:border-primary/50 flex items-center justify-center text-primary font-bold text-xs tracking-wider transition-colors shadow-sm">
                     {initials}
                   </div>
                 )}

@@ -474,7 +474,7 @@ export function TransactionDetailsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          "w-[95vw] max-h-[90dvh] overflow-y-auto p-4 sm:p-6 bg-card/90 backdrop-blur-2xl border-white/[0.12] shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_20px_60px_rgba(0,0,0,0.65)] rounded-3xl",
+          "w-[95vw] max-h-[90dvh] overflow-y-auto p-4 sm:p-6 bg-card/95 border-white/[0.12] shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_20px_60px_rgba(0,0,0,0.65)] rounded-3xl",
           isParcelada ? "sm:max-w-3xl" : "sm:max-w-xl",
         )}
       >
@@ -561,7 +561,7 @@ export function TransactionDetailsDialog({
         {/* Grade de Informações Detalhadas */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
           {/* Lançamento */}
-          <div className="rounded-2xl border border-white/[0.08] bg-card/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0 text-muted-foreground mt-0.5">
               <Calendar className="w-4 h-4" />
             </div>
@@ -572,7 +572,7 @@ export function TransactionDetailsDialog({
           </div>
 
           {/* Vencimento */}
-          <div className="rounded-2xl border border-white/[0.08] bg-card/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0 text-muted-foreground mt-0.5">
               <CalendarClock className="w-4 h-4" />
             </div>
@@ -585,7 +585,7 @@ export function TransactionDetailsDialog({
           </div>
 
           {/* Competência / Fatura */}
-          <div className="rounded-2xl border border-white/[0.08] bg-card/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0 text-muted-foreground mt-0.5">
               <CalendarCheck2 className="w-4 h-4" />
             </div>
@@ -600,7 +600,7 @@ export function TransactionDetailsDialog({
           </div>
 
           {/* Categoria e Subcategoria */}
-          <div className="rounded-2xl border border-white/[0.08] bg-card/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0 text-muted-foreground mt-0.5">
               {merged.category?.icon ? (
                 <CategoryIcon name={merged.category.icon} className="w-4 h-4" />
@@ -624,7 +624,7 @@ export function TransactionDetailsDialog({
 
           {/* Conta / Cartão / Transferência */}
           {merged.type === "transfer" ? (
-            <div className="sm:col-span-2 rounded-2xl border border-white/[0.08] bg-card/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
+            <div className="sm:col-span-2 rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
               <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
                 <ArrowRightLeft className="w-4 h-4" />
               </div>
@@ -638,7 +638,7 @@ export function TransactionDetailsDialog({
               </div>
             </div>
           ) : merged.type === "credit_card_expense" || merged.creditCard ? (
-            <div className="rounded-2xl border border-white/[0.08] bg-card/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
+            <div className="rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
               <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-400 flex items-center justify-center shrink-0 mt-0.5">
                 <CreditCard className="w-4 h-4" />
               </div>
@@ -655,7 +655,7 @@ export function TransactionDetailsDialog({
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-white/[0.08] bg-card/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
+            <div className="rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
               <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0 text-muted-foreground mt-0.5">
                 <Landmark className="w-4 h-4" />
               </div>
@@ -674,7 +674,7 @@ export function TransactionDetailsDialog({
           )}
 
           {/* Data de Pagamento / ID / Empréstimo */}
-          <div className="rounded-2xl border border-white/[0.08] bg-card/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0 text-muted-foreground mt-0.5">
               {merged.loan ? <PiggyBank className="w-4 h-4" /> : <Hash className="w-4 h-4" />}
             </div>
@@ -712,7 +712,7 @@ export function TransactionDetailsDialog({
 
           {/* Observações (se houver) */}
           {merged.observations && (
-            <div className="sm:col-span-2 rounded-2xl border border-white/[0.08] bg-card/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
+            <div className="sm:col-span-2 rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex items-start gap-3">
               <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0 text-muted-foreground mt-0.5">
                 <FileText className="w-4 h-4" />
               </div>
@@ -727,7 +727,7 @@ export function TransactionDetailsDialog({
 
           {/* Natureza de Consumo (Inteligência Semanal) */}
           {canEditConsumptionNature && (
-            <div className="sm:col-span-2 rounded-2xl border border-white/[0.08] bg-card/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="sm:col-span-2 rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
                   <Activity className="w-4 h-4" />
@@ -818,7 +818,7 @@ export function TransactionDetailsDialog({
                 <caption id="installments-table-caption" className="sr-only">
                   Lista de parcelas anteriores pagas, parcela atual em destaque e parcelas futuras
                 </caption>
-                <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur-sm">
+                <TableHeader className="sticky top-0 z-10 bg-muted/95">
                   <TableRow>
                     <TableHead scope="col" className="w-[130px]">
                       Parcela

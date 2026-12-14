@@ -444,7 +444,7 @@ function DroppableIncomeContainer({
             : undefined
       }
       className={cn(
-        "rounded-2xl border bg-card/80 backdrop-blur-md flex flex-col overflow-hidden transition-all duration-200",
+        "rounded-2xl border bg-card/90 flex flex-col overflow-hidden transition-colors duration-200",
         isStackedMobile ? "relative w-full" : "absolute",
         isOver && isValidNewTarget
           ? "border-emerald-400 ring-2 ring-emerald-500/40 bg-emerald-950/20 shadow-lg z-20"
@@ -804,7 +804,7 @@ function UnbudgetedExpensesContainer({
             : undefined
       }
       className={cn(
-        "rounded-2xl border border-amber-500/35 bg-amber-950/15 backdrop-blur-md flex flex-col overflow-hidden transition-all duration-200",
+        "rounded-2xl border border-amber-500/35 bg-amber-950/25 flex flex-col overflow-hidden transition-colors duration-200",
         isStackedMobile ? "relative w-full" : "absolute",
       )}
     >
@@ -1006,7 +1006,7 @@ export function BudgetVisualPlanner({
   };
 
   return (
-    <div className="bg-card/70 backdrop-blur-xl rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-5">
+    <div className="bg-card/90 rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-5">
       {/* Cabeçalho do Planejador Visual */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-start gap-3">
@@ -1169,7 +1169,7 @@ export function BudgetVisualPlanner({
                 {activeDragItem ? (
                   <div
                     className={cn(
-                      "rounded-xl border p-3 shadow-2xl backdrop-blur-md min-w-[160px] max-w-[220px] pointer-events-none",
+                      "rounded-xl border p-3 shadow-2xl min-w-[160px] max-w-[220px] pointer-events-none",
                       getCategoryPalette(activeDragItem.categoryName).bg,
                       getCategoryPalette(activeDragItem.categoryName).border,
                     )}

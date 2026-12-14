@@ -105,13 +105,14 @@ export function MarketCategoryHistoryChart({ data }: MarketCategoryHistoryChartP
               content={<ChartTooltipContent formatter={(value) => formatCurrency(Number(value))} />}
             />
             {categories.map((cat, index) => (
-              <Area 
-                key={cat} 
-                type="monotone" 
-                dataKey={cat} 
-                stackId="1" 
-                stroke={COLORS[index % COLORS.length]} 
-                fill={`url(#fill${index})`} 
+              <Area
+                key={cat}
+                type="monotone"
+                dataKey={cat}
+                stackId="1"
+                stroke={COLORS[index % COLORS.length]}
+                fill={`url(#fill${index})`}
+                isAnimationActive={false}
               />
             ))}
             <ChartLegend content={<ChartLegendContent />} className="mt-4" />

@@ -791,7 +791,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
 
       {/* Database Missing Tables Banner */}
       {!tablesReady && (
-        <Card className="bg-red-500/[0.08] backdrop-blur-xl border border-red-500/35 rounded-3xl p-5 sm:p-6 space-y-4">
+        <Card className="bg-red-500/[0.08] border border-red-500/35 rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-red-500/20 text-red-400">
@@ -840,7 +840,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
 
       {/* Top Rollback Banner (for reverting previous automatic import + auto-created card/account) */}
       {hasRollbackBanner && (
-        <Card className="bg-rose-500/[0.07] backdrop-blur-xl border border-rose-500/30 rounded-3xl p-4 sm:p-5">
+        <Card className="bg-rose-500/[0.07] border border-rose-500/30 rounded-3xl p-4 sm:p-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-400">
@@ -898,7 +898,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
 
       {/* Inline Unmapped Card / Account Mapper Strip */}
       {unmappedLinks.length > 0 && (
-        <Card className="bg-amber-500/[0.07] backdrop-blur-xl border border-amber-500/30 rounded-3xl p-4 sm:p-5 space-y-3">
+        <Card className="bg-amber-500/[0.07] border border-amber-500/30 rounded-3xl p-4 sm:p-5 space-y-3">
           <div className="flex items-start gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
               <Link2 className="w-4 h-4" />
@@ -1050,7 +1050,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
         {/* ============================================================ */}
         <TabsContent value="connections" className="space-y-5">
           {connections.length === 0 ? (
-            <Card className="bg-card/60 backdrop-blur-xl border border-dashed border-white/15 rounded-3xl p-8 sm:p-12 text-center space-y-4">
+            <Card className="bg-card/60 border border-dashed border-white/15 rounded-3xl p-8 sm:p-12 text-center space-y-4">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 border border-primary/30 text-primary">
                 <Link2 className="h-7 w-7" />
               </div>
@@ -1091,7 +1091,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
               return (
                 <Card
                   key={conn.id}
-                  className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_32px_rgba(0,0,0,0.35)] space-y-5"
+                  className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_32px_rgba(0,0,0,0.35)] space-y-5"
                 >
                   <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                     <div className="flex items-start sm:items-center gap-4">
@@ -1342,7 +1342,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
         {/* TAB 3: ALREADY IMPORTED TRANSACTIONS                          */}
         {/* ============================================================ */}
         <TabsContent value="imported" className="space-y-4">
-          <Card className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-5 space-y-4">
+          <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-foreground">
@@ -1463,7 +1463,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
         {/* ============================================================ */}
         <TabsContent value="diagnostics" className="space-y-5">
           {/* Diagnostics & Env */}
-          <Card className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-5">
+          <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/15 border border-primary/30 text-primary">
@@ -1612,7 +1612,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
           </Card>
 
           {/* Live Pluggy Inspector */}
-          <Card className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-5 space-y-4">
+          <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div className="space-y-1">
                 <h2 className="text-base font-semibold text-foreground">Inspetor Pluggy em Tempo Real (Somente Leitura)</h2>
@@ -1701,7 +1701,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
           {inspectionData && (
             <div className="space-y-5">
               {/* Item Health */}
-              <Card className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-5 space-y-3">
+              <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-base font-semibold text-foreground">{inspectionData.item.connectorName}</h3>
@@ -1751,7 +1751,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
               </Card>
 
               {/* Accounts & Reserved Balances */}
-              <Card className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-5 space-y-4">
+              <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-4">
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <Landmark className="w-4 h-4 text-primary" />
                   Contas &amp; Caixinhas Retornadas pela API ({inspectionData.accounts.length})
@@ -1825,7 +1825,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
 
               {/* Credit Card Bills */}
               {(inspectionData.bills.items.length > 0 || inspectionData.bills.errors.length > 0) && (
-                <Card className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-5 space-y-3">
+                <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                     <CreditCard className="w-4 h-4 text-primary" />
                     Faturas Oficiais (fetchCreditCardBills)
@@ -1868,7 +1868,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
 
               {/* Loans & Investments */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <Card className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-5 space-y-3">
+                <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                     <Banknote className="w-4 h-4 text-primary" />
                     Empréstimos · {inspectionData.loans.items.length}
@@ -1900,7 +1900,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
                   )}
                 </Card>
 
-                <Card className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-5 space-y-3">
+                <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                     <TrendingUp className="w-4 h-4 text-emerald-400" />
                     Investimentos · {inspectionData.investments.items.length}
@@ -1937,7 +1937,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
               </div>
 
               {/* Live Transactions Classification Preview */}
-              <Card className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-5 space-y-4">
+              <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-foreground">
                     Prévia ao Vivo da API (últimos {inspectionData.daysBack} dias)
@@ -2048,7 +2048,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
 
       {/* Manual Item ID Dialog */}
       <Dialog open={manualDialogOpen} onOpenChange={setManualDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl border-white/[0.12] bg-card/95 backdrop-blur-2xl">
+        <DialogContent className="sm:max-w-md rounded-3xl border-white/[0.12] bg-card/95">
           <DialogHeader>
             <DialogTitle>Vincular Item ID do Pluggy</DialogTitle>
             <DialogDescription>
@@ -2094,7 +2094,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
 
       {/* Safe Rollback Modal */}
       <Dialog open={rollbackDialogOpen} onOpenChange={setRollbackDialogOpen}>
-        <DialogContent className="sm:max-w-lg rounded-3xl border-white/[0.12] bg-card/95 backdrop-blur-2xl">
+        <DialogContent className="sm:max-w-lg rounded-3xl border-white/[0.12] bg-card/95">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-rose-400">
               <RotateCcw className="w-5 h-5" />

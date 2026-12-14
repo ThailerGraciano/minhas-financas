@@ -92,7 +92,7 @@ export function MarketCategoryChart({ data }: MarketCategoryChartProps) {
               cursor={false}
               content={<ChartTooltipContent hideLabel formatter={(value) => formatCurrency(Number(value))} />}
             />
-            <Pie data={chartData} dataKey="value" nameKey="category" innerRadius={60} strokeWidth={5}>
+            <Pie data={chartData} dataKey="value" nameKey="category" innerRadius={60} strokeWidth={5} isAnimationActive={false}>
               {chartData.map((entry, index) => (
                 <Cell key={`cell-${index}`} fill={entry.fill} />
               ))}
@@ -101,7 +101,7 @@ export function MarketCategoryChart({ data }: MarketCategoryChartProps) {
         </ChartContainer>
 
         <div className="mt-6 pb-20 md:pb-0">
-          <div className="rounded-2xl border border-white/[0.08] bg-card/85 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] overflow-hidden">
+          <div className="rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] overflow-hidden">
             <table className="w-full text-sm table-fixed">
               <thead>
                 <tr className="border-b bg-muted/50 text-left text-muted-foreground">

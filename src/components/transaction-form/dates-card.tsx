@@ -24,8 +24,8 @@ export const DatesCard = React.memo(function DatesCard({
           <DatePicker
             value={launchDate}
             onChange={onLaunchDateChange}
-            className="h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-all duration-200"
-            popoverContentClassName="z-[120] rounded-2xl border border-border bg-popover/95 p-3 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)] backdrop-blur-2xl"
+            className="h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-colors duration-200"
+            popoverContentClassName="z-[120] rounded-2xl border border-border bg-popover/95 p-3 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)]"
           />
         </Field>
         <Field
@@ -42,8 +42,8 @@ export const DatesCard = React.memo(function DatesCard({
             value={effectiveDueDate}
             onChange={onDueDateChange}
             disabled={isCreditCard}
-            className="h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-            popoverContentClassName="z-[120] rounded-2xl border border-border bg-popover/95 p-3 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)] backdrop-blur-2xl"
+            className="h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+            popoverContentClassName="z-[120] rounded-2xl border border-border bg-popover/95 p-3 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)]"
           />
         </Field>
       </div>

@@ -26,7 +26,7 @@ export const AccountSelect = React.memo(function AccountSelect({
       <SelectTrigger
         aria-invalid={invalid || undefined}
         className={cn(
-          "w-full !h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-all duration-200",
+          "w-full !h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-colors duration-200",
           invalid && "border-destructive/80 ring-1 ring-destructive/40 hover:border-destructive",
         )}
         style={{
@@ -35,7 +35,7 @@ export const AccountSelect = React.memo(function AccountSelect({
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent className="z-[120] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)] backdrop-blur-2xl">
+      <SelectContent className="z-[120] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)]">
         {accounts.map((item: Account) => (
           <SelectItem
             key={item.id}

@@ -27,7 +27,7 @@ export const ClosedInvoiceDialog = React.memo(function ClosedInvoiceDialog({
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent
-        className="z-[200] rounded-2xl border border-border p-6 text-foreground shadow-2xl bg-[var(--card-elevated)]/95 backdrop-blur-2xl"
+        className="z-[200] rounded-2xl border border-border p-6 text-foreground shadow-2xl bg-[var(--card-elevated)]/95"
         style={{
           boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 60px rgba(0, 0, 0, 0.8)",
         }}

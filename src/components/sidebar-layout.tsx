@@ -14,7 +14,7 @@ export function SidebarLayout({ children, user }: { children: React.ReactNode; u
       <Navigation user={user} />
       <div
         className={cn(
-          "flex-1 flex flex-col min-w-0 transition-all duration-300 relative z-10",
+          "flex-1 flex flex-col min-w-0 relative z-10",
           isCollapsed ? "md:ml-[80px]" : "md:ml-64",
         )}
       >

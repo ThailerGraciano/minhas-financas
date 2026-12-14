@@ -75,14 +75,14 @@ export function PaymentMethodComparison({ data, selectedMonth, showBalance = tru
 
   if (!data || data.length === 0) {
     return (
-      <div className="bg-card/70 backdrop-blur-xl rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] p-6 text-center text-sm text-muted-foreground">
+      <div className="bg-card/90 rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] p-6 text-center text-sm text-muted-foreground">
         Nenhum dado de gastos por meio de pagamento disponível.
       </div>
     );
   }
 
   return (
-    <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-6 w-full min-w-0 relative overflow-hidden">
+    <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-6 w-full min-w-0 relative overflow-hidden">
       {/* Specular top highlight */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
 
@@ -221,8 +221,8 @@ export function PaymentMethodComparison({ data, selectedMonth, showBalance = tru
                 return null;
               }}
             />
-            <Bar dataKey="Conta" stackId="a" fill={COLOR_ACCOUNT} radius={[0, 0, 0, 0]} />
-            <Bar dataKey="Cartão" stackId="a" fill={COLOR_CARD} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="Conta" stackId="a" fill={COLOR_ACCOUNT} radius={[0, 0, 0, 0]} isAnimationActive={false} />
+            <Bar dataKey="Cartão" stackId="a" fill={COLOR_CARD} radius={[4, 4, 0, 0]} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>

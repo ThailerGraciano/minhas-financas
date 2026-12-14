@@ -70,7 +70,7 @@ export async function BalanceAllocator({ projectedBalance, competencyMonth }: Ba
               return (
                 <div
                   key={rule.id}
-                  className="bg-card/85 backdrop-blur-md border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-primary/40 hover:bg-card/95 transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] group"
+                  className="bg-card/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-primary/40 hover:bg-card/95 transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] group"
                 >
                   <div>
                     {/* Linha Superior: Título e Badge com fundo laranja translúcido */}

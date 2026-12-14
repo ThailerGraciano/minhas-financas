@@ -10,18 +10,18 @@ export const AmbientGlow = React.memo(function AmbientGlow({
 }: AmbientGlowProps) {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      {/* Dynamic upper diffuse glow */}
+      {/* Dynamic upper diffuse glow via pure radial-gradient (zero filter: blur) */}
       <div
-        className="absolute -top-[15%] left-1/2 -translate-x-1/2 w-[680px] h-[400px] rounded-full blur-[110px] opacity-75 transition-all duration-700 ease-out"
+        className="absolute -top-[20%] left-1/2 -translate-x-1/2 w-[920px] h-[560px] rounded-full opacity-75 pointer-events-none"
         style={{
-          background: `radial-gradient(circle, ${accent.glow} 0%, transparent 70%)`,
+          background: `radial-gradient(ellipse at center, ${accent.glow} 0%, transparent 70%)`,
         }}
       />
-      {/* Electric blue depth glow on the right */}
+      {/* Electric blue depth glow on the right via pure radial-gradient */}
       <div
-        className="absolute top-[28%] right-[8%] w-[480px] h-[360px] rounded-full blur-[120px] pointer-events-none opacity-40"
+        className="absolute top-[20%] right-[2%] w-[680px] h-[500px] rounded-full pointer-events-none opacity-45"
         style={{
-          background: "radial-gradient(circle, rgba(99, 155, 255, 0.16) 0%, transparent 70%)",
+          background: "radial-gradient(ellipse at center, rgba(99, 155, 255, 0.16) 0%, transparent 70%)",
         }}
       />
       {/* Deep midnight ambient vignette */}
@@ -29,4 +29,3 @@ export const AmbientGlow = React.memo(function AmbientGlow({
     </div>
   );
 });
-

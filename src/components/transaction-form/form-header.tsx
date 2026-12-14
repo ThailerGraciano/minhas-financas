@@ -20,7 +20,7 @@ export const FormHeader = React.memo(function FormHeader({
   onTabChange,
 }: FormHeaderProps) {
   return (
-    <DialogHeader className="shrink-0 px-4 sm:px-6 pt-3 sm:pt-4 pb-3.5 space-y-0 bg-card/80 backdrop-blur-xl border-b border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]">
+    <DialogHeader className="shrink-0 px-4 sm:px-6 pt-3 sm:pt-4 pb-3.5 space-y-0 bg-card/95 border-b border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]">
       <DialogTitle className="sr-only">Nova transação</DialogTitle>
 
       {/* Mobile sheet pull handle */}
@@ -32,7 +32,7 @@ export const FormHeader = React.memo(function FormHeader({
             Nova transação
           </span>
           <span
-            className="text-xs font-semibold px-2.5 py-0.5 rounded-full transition-colors duration-300 flex items-center gap-1.5"
+            className="text-xs font-semibold px-2.5 py-0.5 rounded-full transition-colors duration-200 flex items-center gap-1.5"
             style={{
               backgroundColor: accent.softBg,
               borderColor: accent.border,
@@ -54,7 +54,7 @@ export const FormHeader = React.memo(function FormHeader({
               <button
                 type="button"
                 title="Ver últimos cadastros"
-                className="h-8 px-2.5 rounded-full flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all cursor-pointer"
+                className="h-8 px-2.5 rounded-full flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors cursor-pointer"
               >
                 <History className="size-3.5 text-primary" />
                 <span>Recentes</span>
@@ -65,7 +65,7 @@ export const FormHeader = React.memo(function FormHeader({
           <DialogClose asChild>
             <button
               type="button"
-              className="size-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all cursor-pointer"
+              className="size-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors cursor-pointer"
               aria-label="Fechar"
             >
               <X className="size-4" />
@@ -75,7 +75,7 @@ export const FormHeader = React.memo(function FormHeader({
       </div>
 
       {/* Segmented control for Type (Apple Liquid Glass pill) */}
-      <div className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-black/50 p-1 border border-white/[0.08] backdrop-blur-xl shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)]">
+      <div className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-black/70 p-1 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)]">
         {(["expense", "income", "transfer"] as TransactionTab[]).map((item) => {
           const isSelected = tab === item;
           const tabConfig = TRANSACTION_ACCENTS[item];
@@ -84,7 +84,7 @@ export const FormHeader = React.memo(function FormHeader({
               key={item}
               type="button"
               onClick={() => onTabChange(item)}
-              className="relative flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium transition-all duration-300 cursor-pointer overflow-hidden"
+              className="relative flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium transition-colors duration-200 cursor-pointer overflow-hidden"
               style={
                 isSelected
                   ? {

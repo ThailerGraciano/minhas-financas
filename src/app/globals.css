@@ -423,12 +423,5 @@
 }
 
 .dashboard-widget-cell {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 320px auto 360px;
-}
-
-@supports not (content-visibility: auto) {
-  .dashboard-widget-cell {
-    contain: layout style paint;
-  }
+  contain: style;
 }

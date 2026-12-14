@@ -166,6 +166,7 @@ export function PlanningChart({ data }: PlanningChartProps) {
               fill="url(#colorBalancePlanningPast)"
               dot={false}
               activeDot={{ r: 5, fill: "var(--primary)", stroke: "var(--background)", strokeWidth: 2 }}
+              isAnimationActive={false}
             />
 
             {/* Linha CONTÍNUA — projeção futura (hoje em diante) */}
@@ -178,6 +179,7 @@ export function PlanningChart({ data }: PlanningChartProps) {
               fill="url(#colorBalancePlanningFuture)"
               dot={false}
               activeDot={{ r: 6, fill: "var(--primary)", stroke: "var(--background)", strokeWidth: 2 }}
+              isAnimationActive={false}
             />
           </AreaChart>
         </ChartContainer>

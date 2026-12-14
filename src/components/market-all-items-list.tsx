@@ -77,7 +77,7 @@ export function MarketAllItemsList({ items }: MarketAllItemsListProps) {
         ) : (
           <div className="overflow-auto max-h-[400px] border rounded-xl">
             <Table>
-              <TableHeader className="bg-muted/50 sticky top-0 backdrop-blur-sm shadow-sm z-10">
+              <TableHeader className="bg-muted/95 sticky top-0 shadow-sm z-10">
                 <TableRow>
                   <TableHead 
                     className="font-semibold text-foreground cursor-pointer hover:bg-muted/50 transition-colors"

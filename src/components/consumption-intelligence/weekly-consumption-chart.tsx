@@ -58,7 +58,7 @@ function WeeklyConsumptionTooltip({ active, payload, showBalance, mode }: Custom
   const confMeta = CONFIDENCE_META[w.confidence];
 
   return (
-    <div className="bg-popover/95 backdrop-blur-xl border border-white/15 rounded-2xl px-3.5 py-3 shadow-2xl text-xs min-w-[245px] max-w-[300px] space-y-2">
+    <div className="bg-popover/95 border border-white/15 rounded-2xl px-3.5 py-3 shadow-2xl text-xs min-w-[245px] max-w-[300px] space-y-2">
       <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
         <div>
           <span className="font-bold text-foreground">{w.label}</span>
@@ -345,6 +345,7 @@ export function WeeklyConsumptionChart({
               radius={[6, 6, 0, 0]}
               barSize={22}
               cursor="pointer"
+              isAnimationActive={false}
             />
 
             {/* Barra empilhada: Realizado + Projeção restante */}
@@ -355,6 +356,7 @@ export function WeeklyConsumptionChart({
               radius={[3, 3, 0, 0]}
               barSize={22}
               cursor="pointer"
+              isAnimationActive={false}
             >
               {chartData.map((entry) => (
                 <Cell key={entry.label} fill={STATUS_META[entry.raw.status].barColor} />
@@ -372,6 +374,7 @@ export function WeeklyConsumptionChart({
                 radius={[6, 6, 0, 0]}
                 barSize={22}
                 cursor="pointer"
+                isAnimationActive={false}
               />
             )}
 

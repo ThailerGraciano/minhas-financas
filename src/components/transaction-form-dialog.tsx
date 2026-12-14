@@ -51,14 +51,60 @@ export interface TransactionFormDialogProps {
   trigger?: React.ReactNode;
   onSuccess?: () => void;
   initialTab?: TransactionTab;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function TransactionFormDialog({
   trigger,
   onSuccess,
   initialTab = "expense",
+  open: controlledOpen,
+  onOpenChange: onControlledOpenChange,
 }: TransactionFormDialogProps = {}): React.JSX.Element {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const isOpen = isControlled ? controlledOpen : internalOpen;
+
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (!isControlled) {
+        setInternalOpen(nextOpen);
+      }
+      onControlledOpenChange?.(nextOpen);
+    },
+    [isControlled, onControlledOpenChange],
+  );
+
+  const handleRequestClose = useCallback(() => {
+    handleOpenChange(false);
+  }, [handleOpenChange]);
+
+  return (
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      {isOpen ? (
+        <TransactionFormDialogBody
+          initialTab={initialTab}
+          onSuccess={onSuccess}
+          onRequestClose={handleRequestClose}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+interface TransactionFormDialogBodyProps {
+  initialTab: TransactionTab;
+  onSuccess?: () => void;
+  onRequestClose: () => void;
+}
+
+function TransactionFormDialogBody({
+  initialTab,
+  onSuccess,
+  onRequestClose,
+}: TransactionFormDialogBodyProps): React.JSX.Element {
   const [data, setData] = useState<FormData | null>(null);
   const [tab, setTab] = useState<TransactionTab>(initialTab);
   const [amount, setAmount] = useState<number | undefined>();
@@ -88,8 +134,6 @@ export function TransactionFormDialog({
   const router = useRouter();
 
   useEffect(() => {
-    if (!open) return;
-
     let cancelled = false;
     getTransactionFormData()
       .then((freshData) => {
@@ -104,7 +148,7 @@ export function TransactionFormDialog({
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, []);
 
   const accent: AccentColorConfig = useMemo(() => getTransactionAccent(tab), [tab]);
 
@@ -459,7 +503,7 @@ export function TransactionFormDialog({
 
       toast.success("Transação salva com sucesso!");
       if (close) {
-        setOpen(false);
+        onRequestClose();
         reset(initialTab);
       } else {
         reset(tab);
@@ -504,6 +548,7 @@ export function TransactionFormDialog({
     installment,
     isTotalAmount,
     initialTab,
+    onRequestClose,
     onSuccess,
     reset,
     router,
@@ -511,35 +556,16 @@ export function TransactionFormDialog({
 
   return (
     <>
-      <Dialog
-        open={open}
-        onOpenChange={(value) => {
-          setOpen(value);
-          if (value) {
-            setTab(initialTab);
-          } else {
-            setErrors({});
-          }
+      <DialogContent
+        showCloseButton={false}
+        overlayClassName="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm transition-colors duration-200 overflow-hidden flex items-end sm:items-center justify-center p-0 sm:p-4"
+        overlayChildren={<AmbientGlow accent={accent} />}
+        className="fixed z-50 flex flex-col overflow-hidden gap-0 p-0 text-foreground border-0 outline-none top-auto bottom-0 left-0 right-0 translate-x-0 translate-y-0 w-full max-w-full rounded-t-3xl rounded-b-none max-h-[92vh] sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-xl sm:rounded-[28px] sm:max-h-[88vh] bg-[var(--card-elevated)]/95"
+        style={{
+          border: "1px solid rgba(255, 255, 255, 0.10)",
+          boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 48px -12px rgba(0, 0, 0, 0.85)",
         }}
       >
-        {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-
-        <DialogContent
-          showCloseButton={false}
-          overlayClassName="fixed inset-0 z-50 bg-background/80 backdrop-blur-md transition-colors duration-500 overflow-hidden flex items-end sm:items-center justify-center p-0 sm:p-4"
-          overlayChildren={<AmbientGlow accent={accent} />}
-          className="fixed z-50 flex flex-col overflow-hidden gap-0 p-0 text-foreground border-0 outline-none top-auto bottom-0 left-0 right-0 translate-x-0 translate-y-0 w-full max-w-full rounded-t-3xl rounded-b-none max-h-[92vh] sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-xl sm:rounded-[28px] sm:max-h-[88vh] bg-[var(--card-elevated)]/75 backdrop-blur-2xl"
-          style={{
-            border: "1px solid rgba(255, 255, 255, 0.10)",
-            boxShadow: `
-              inset 0 1px 0 rgba(255, 255, 255, 0.12),
-              inset 0 0 0 1px rgba(255, 255, 255, 0.03),
-              0 28px 64px -12px rgba(0, 0, 0, 0.78),
-              0 14px 28px -8px rgba(0, 0, 0, 0.5),
-              0 0 60px -10px ${accent.subtleGlow}
-            `,
-          }}
-        >
           <DialogTitle className="sr-only">Cadastrar Transação</DialogTitle>
           <DialogDescription className="sr-only">
             Formulário para adicionar nova despesa, receita ou transferência
@@ -644,7 +670,6 @@ export function TransactionFormDialog({
             onSave={save}
           />
         </DialogContent>
-      </Dialog>
 
       {/* Confirmation Dialog for Closed Invoice */}
       <ClosedInvoiceDialog

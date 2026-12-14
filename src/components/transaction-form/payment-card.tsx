@@ -118,7 +118,7 @@ export const PaymentCard = React.memo(function PaymentCard({
                   <SelectTrigger
                     aria-invalid={Boolean(errors?.cardId) || undefined}
                     className={cn(
-                      "w-full !h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-all duration-200",
+                      "w-full !h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-colors duration-200",
                       errors?.cardId && "border-destructive/80 ring-1 ring-destructive/40 hover:border-destructive",
                     )}
                     style={{
@@ -127,7 +127,7 @@ export const PaymentCard = React.memo(function PaymentCard({
                   >
                     <SelectValue placeholder="Selecionar cartão" />
                   </SelectTrigger>
-                  <SelectContent className="z-[120] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)] backdrop-blur-2xl">
+                  <SelectContent className="z-[120] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)]">
                     {creditCards.map((item: Card) => (
                       <SelectItem
                         key={item.id}
@@ -171,7 +171,7 @@ export const PaymentCard = React.memo(function PaymentCard({
                           key={value}
                           type="button"
                           onClick={() => onInvoiceMonthChange(value)}
-                          className="relative flex flex-col items-center justify-center rounded-2xl border p-2.5 text-sm font-semibold capitalize transition-all duration-300 cursor-pointer overflow-hidden backdrop-blur-xl"
+                          className="relative flex flex-col items-center justify-center rounded-2xl border p-2.5 text-sm font-semibold capitalize transition-colors duration-200 cursor-pointer overflow-hidden"
                           style={
                             isSelected
                               ? {

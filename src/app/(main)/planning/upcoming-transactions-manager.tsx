@@ -194,7 +194,7 @@ export function UpcomingTransactionsManager({
                   <div
                     key={tx.id}
                     onClick={() => setViewingTransaction(tx)}
-                    className="p-2.5 sm:p-3.5 rounded-2xl bg-card/85 backdrop-blur-md hover:bg-card/95 hover:border-white/15 border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] transition-all flex items-center justify-between gap-2.5 sm:gap-3 text-sm cursor-pointer"
+                    className="p-2.5 sm:p-3.5 rounded-2xl bg-card/90 hover:bg-card/95 hover:border-white/15 border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] transition-colors flex items-center justify-between gap-2.5 sm:gap-3 text-sm cursor-pointer"
                   >
                     {/* Esquerda: Data empilhada (Data em cima, dia da semana abreviado embaixo) + Ícone + Descrição */}
                     <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">

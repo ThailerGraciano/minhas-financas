@@ -72,7 +72,7 @@ export function MarketCategoryItemsChart({ data }: MarketCategoryItemsChartProps
                 />
               }
             />
-            <Bar dataKey="value" fill="var(--color-primary)" radius={[0, 4, 4, 0]} stroke="transparent" />
+            <Bar dataKey="value" fill="var(--color-primary)" radius={[0, 4, 4, 0]} stroke="transparent" isAnimationActive={false} />
           </BarChart>
         </ChartContainer>
       </CardContent>

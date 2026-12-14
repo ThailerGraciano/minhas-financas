@@ -30,9 +30,7 @@ export function SelectableCard({
   const dynamicStyle = selected && activeAccent
     ? {
         borderColor: activeAccent.border,
-        background: `linear-gradient(145deg, ${activeAccent.elevatedBg} 0%, rgba(14, 14, 20, 0.90) 100%)`,
-        backdropFilter: "blur(20px) saturate(180%)",
-        WebkitBackdropFilter: "blur(20px) saturate(180%)",
+        background: `linear-gradient(145deg, ${activeAccent.elevatedBg} 0%, rgba(14, 14, 20, 0.96) 100%)`,
         boxShadow: activeAccent.glow
           ? `inset 0 1px 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 18px rgba(255, 255, 255, 0.03), 0 8px 28px -4px ${activeAccent.glow}`
           : "inset 0 1px 1px 0 rgba(255, 255, 255, 0.20)",
@@ -40,8 +38,6 @@ export function SelectableCard({
       }
     : {
         background: "linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%), var(--card)",
-        backdropFilter: "blur(16px)",
-        WebkitBackdropFilter: "blur(16px)",
         boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.35)",
         ...style,
       };
@@ -49,7 +45,7 @@ export function SelectableCard({
   return (
     <div
       className={cn(
-        "relative flex border rounded-2xl cursor-pointer transition-all duration-300 overflow-hidden",
+        "relative flex border rounded-2xl cursor-pointer transition-colors duration-200 overflow-hidden",
         layout === "vertical" ? "flex-col p-3.5 sm:p-4" : "flex-row items-center p-3 gap-3",
         selected
           ? !activeAccent && "border-primary bg-primary/10 ring-1 ring-primary/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)]"
@@ -65,9 +61,9 @@ export function SelectableCard({
       {/* Radio indicator (top right for vertical, right edge for horizontal) */}
       <div
         className={cn(
-          "absolute rounded-full border transition-all duration-300 flex items-center justify-center",
+          "absolute rounded-full border transition-colors duration-200 flex items-center justify-center",
           layout === "vertical" ? "top-3 right-3 w-4 h-4" : "right-3 top-1/2 -translate-y-1/2 w-4 h-4",
-          selected ? (!activeAccent && "border-primary bg-primary") : "border-white/20 bg-black/40 backdrop-blur-md"
+          selected ? (!activeAccent && "border-primary bg-primary") : "border-white/20 bg-black/60"
         )}
         style={
           selected && activeAccent

@@ -36,7 +36,7 @@ export function AssistantDrawer() {
       <button
         type="button"
         onClick={() => setIsDrawerOpen(true)}
-        className="fixed bottom-20 left-4 md:left-auto md:bottom-6 md:right-6 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-card/90 backdrop-blur-md border border-primary/40 shadow-lg hover:border-primary hover:scale-105 transition-all text-sm font-medium cursor-pointer"
+        className="fixed bottom-20 left-4 md:left-auto md:bottom-6 md:right-6 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-card/95 border border-primary/40 shadow-lg hover:border-primary hover:scale-105 transition-[border-color,transform] text-sm font-medium cursor-pointer"
         aria-label="Abrir Assistente Financeiro"
       >
         <Bot className="w-4 h-4 text-primary" />

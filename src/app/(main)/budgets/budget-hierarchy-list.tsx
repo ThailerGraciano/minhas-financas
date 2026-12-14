@@ -134,7 +134,7 @@ export function BudgetHierarchyList({
 
   if (categories.length === 0) {
     return (
-      <div className="bg-card/60 backdrop-blur-md rounded-3xl p-8 border border-dashed border-white/10 text-center flex flex-col items-center justify-center space-y-4 shadow-sm">
+      <div className="bg-card/85 rounded-3xl p-8 border border-dashed border-white/10 text-center flex flex-col items-center justify-center space-y-4 shadow-sm">
         <div className="w-12 h-12 rounded-2xl bg-white/5 text-muted-foreground flex items-center justify-center">
           <ShieldAlert className="w-6 h-6" />
         </div>
@@ -147,7 +147,7 @@ export function BudgetHierarchyList({
         <button
           type="button"
           onClick={onAddNew}
-          className="bg-primary hover:bg-primary/90 text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-md cursor-pointer transition-all flex items-center gap-2"
+          className="bg-primary hover:bg-primary/90 text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-md cursor-pointer transition-colors flex items-center gap-2"
         >
           <Plus className="w-4 h-4" />
           Definir Primeiro Limite
@@ -177,7 +177,7 @@ export function BudgetHierarchyList({
             <div
               key={cat.id}
               className={cn(
-                "bg-card/85 backdrop-blur-md rounded-2xl sm:rounded-3xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] overflow-hidden transition-all duration-200 hover:bg-card/95",
+                "bg-card/90 rounded-2xl sm:rounded-3xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] overflow-hidden transition-colors duration-200 hover:bg-card/95",
                 isExceeded
                   ? "border-rose-500/35 hover:border-rose-500/50"
                   : "border-white/[0.08] hover:border-white/15",

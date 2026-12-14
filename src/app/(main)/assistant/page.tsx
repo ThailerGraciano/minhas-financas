@@ -14,7 +14,7 @@ export default function AssistantPage() {
   } = useAssistant();
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8rem)] md:h-[calc(100vh-5rem)] border border-border/60 rounded-2xl overflow-hidden bg-background/60 backdrop-blur-sm">
+    <div className="flex flex-col h-[calc(100vh-8rem)] md:h-[calc(100vh-5rem)] border border-border/60 rounded-2xl overflow-hidden bg-background/90">
       {/* Topbar */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border/60 bg-card/40">
         <div className="flex items-center gap-2.5">

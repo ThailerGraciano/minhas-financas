@@ -355,7 +355,7 @@ export function BudgetLimitDialog({
 }: BudgetLimitDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px] bg-card/90 backdrop-blur-2xl border-white/[0.12] p-5 sm:p-6 shadow-2xl rounded-3xl">
+      <DialogContent className="sm:max-w-[480px] bg-card/95 border-white/[0.12] p-5 sm:p-6 shadow-2xl rounded-3xl">
         <DialogHeader className="mb-2">
           <DialogTitle className="text-xl font-bold text-foreground">
             {editTarget?.id ? "Editar Limite Orçamentário" : "Novo Limite Orçamentário"}

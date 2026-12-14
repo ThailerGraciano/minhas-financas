@@ -73,11 +73,11 @@ export function AccountsClientPage({
       </div>
 
       {/* 2. Card de Saldo Consolidado */}
-      <Card className="bg-card/70 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_32px_rgba(0,0,0,0.4)] relative overflow-hidden">
+      <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_32px_rgba(0,0,0,0.4)] relative overflow-hidden">
         {/* Top specular reflection shimmer */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent" />
         {/* Background Glow */}
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-[radial-gradient(circle,rgba(130,10,209,0.14)_0%,transparent_70%)] rounded-full pointer-events-none" />
 
         {/* Topo do card */}
         <div className="flex items-center justify-between relative z-10">
@@ -138,10 +138,10 @@ export function AccountsClientPage({
               key={option.id}
               type="button"
               onClick={() => setSelectedFilter(option.id)}
-              className={`relative rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer backdrop-blur-xl select-none overflow-hidden ${
+              className={`relative rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-colors shrink-0 cursor-pointer select-none overflow-hidden ${
                 isActive
                   ? "bg-primary text-white border border-primary/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.40),0_4px_20px_rgba(130,10,209,0.40)]"
-                  : "bg-card/75 border border-white/[0.08] text-muted-foreground hover:text-foreground hover:bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                  : "bg-card/90 border border-white/[0.08] text-muted-foreground hover:text-foreground hover:bg-card/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
               }`}
             >
               <span className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />

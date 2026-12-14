@@ -35,7 +35,7 @@ export function BudgetIncomeSelector({
 
   if (availableIncomes.length === 0) {
     return (
-      <div className="bg-card/70 backdrop-blur-xl rounded-2xl sm:rounded-3xl p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="bg-card/90 rounded-2xl sm:rounded-3xl p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
             <Banknote className="w-5 h-5" />
@@ -55,7 +55,7 @@ export function BudgetIncomeSelector({
   }
 
   return (
-    <div className="bg-card/70 backdrop-blur-xl rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-4">
+    <div className="bg-card/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">

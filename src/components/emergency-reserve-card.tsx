@@ -23,7 +23,7 @@ export function EmergencyReserveCard({ reserveData, showBalance = true }: Emerge
 
   if (!reserveData) {
     return (
-      <div className="bg-card/70 backdrop-blur-xl rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] p-5 sm:p-6 flex flex-col justify-center items-center text-center min-h-[300px]">
+      <div className="bg-card/90 rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] p-5 sm:p-6 flex flex-col justify-center items-center text-center min-h-[300px]">
         <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-3">
           <ShieldCheck className="w-6 h-6" />
         </div>
@@ -50,11 +50,11 @@ export function EmergencyReserveCard({ reserveData, showBalance = true }: Emerge
   const isPositiveGrowth = growthAmount >= 0;
 
   return (
-    <div className="bg-card/70 backdrop-blur-xl rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden h-full">
+    <div className="bg-card/90 rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden h-full">
       {/* Specular top highlight */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
       {/* Background glow sutil */}
-      <div className="absolute -top-12 -right-12 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -top-12 -right-12 w-48 h-48 bg-[radial-gradient(circle,rgba(59,130,246,0.12)_0%,transparent_70%)] rounded-full pointer-events-none" />
 
       {/* Header */}
       <div className="flex items-center justify-between relative z-10 mb-4">
@@ -233,6 +233,7 @@ export function EmergencyReserveCard({ reserveData, showBalance = true }: Emerge
                   dot={false}
                   activeDot={{ r: 3.5, fill: "#3b82f6", stroke: "var(--background)", strokeWidth: 1.5 }}
                   connectNulls
+                  isAnimationActive={false}
                 />
                 <Area
                   type="monotone"
@@ -244,6 +245,7 @@ export function EmergencyReserveCard({ reserveData, showBalance = true }: Emerge
                   dot={{ r: 2.5, fill: "#10b981", strokeWidth: 0 }}
                   activeDot={{ r: 4, fill: "#10b981", stroke: "var(--background)", strokeWidth: 1.5 }}
                   connectNulls
+                  isAnimationActive={false}
                 />
               </AreaChart>
             </ResponsiveContainer>

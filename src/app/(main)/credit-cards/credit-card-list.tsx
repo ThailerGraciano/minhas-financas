@@ -62,7 +62,7 @@ export function CreditCardList({
 
   if (cards.length === 0) {
     return (
-      <div className="text-center p-8 text-muted-foreground border rounded-2xl border-dashed border-white/10 bg-card/60 backdrop-blur-md">
+      <div className="text-center p-8 text-muted-foreground border rounded-2xl border-dashed border-white/10 bg-card/85">
         Nenhum cartão cadastrado ainda.
       </div>
     );
@@ -80,7 +80,7 @@ export function CreditCardList({
         return (
           <div
             key={card.id}
-            className="bg-card/85 backdrop-blur-md rounded-3xl sm:rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_20px_rgba(0,0,0,0.35)] transition-all hover:bg-card/95 hover:border-white/20 flex flex-col p-5 md:px-4 py-6 sm:px-4 py-6 sm:p-6 min-w-0 overflow-hidden"
+            className="bg-card/90 rounded-3xl sm:rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_20px_rgba(0,0,0,0.35)] transition-colors hover:bg-card/95 hover:border-white/20 flex flex-col p-5 md:px-4 py-6 sm:px-4 py-6 sm:p-6 min-w-0 overflow-hidden"
           >
             <div className="flex flex-row items-center justify-between pb-4">
               <h3 className="text-lg font-bold truncate mr-2">{card.name}</h3>

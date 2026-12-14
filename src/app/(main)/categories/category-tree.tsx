@@ -140,7 +140,7 @@ function CategoryAccordionItem({ category }: { category: Category }) {
   return (
     <AccordionItem
       value={category.id.toString()}
-      className="border border-white/[0.08] rounded-2xl bg-card/85 backdrop-blur-md text-card-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_2px_8px_rgba(0,0,0,0.3)] px-4 mb-2.5 transition-all hover:bg-card/95 hover:border-white/15 overflow-hidden"
+      className="border border-white/[0.08] rounded-2xl bg-card/90 text-card-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_2px_8px_rgba(0,0,0,0.3)] px-4 mb-2.5 transition-colors hover:bg-card/95 hover:border-white/15 overflow-hidden"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
         <div className="flex flex-1 items-center gap-3 min-w-[160px]">

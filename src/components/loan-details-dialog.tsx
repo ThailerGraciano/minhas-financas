@@ -215,7 +215,7 @@ export function LoanDetailsDialog({
 
         <div className="overflow-y-auto flex-1 mt-4 rounded-md border">
           <Table>
-            <TableHeader className="sticky top-0 bg-muted/50 backdrop-blur z-10">
+            <TableHeader className="sticky top-0 bg-muted/95 z-10">
               <TableRow>
                 <TableHead>Parcela</TableHead>
                 <TableHead>Valor</TableHead>

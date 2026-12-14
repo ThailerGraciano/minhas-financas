@@ -74,7 +74,7 @@ export const RecurrenceCard = React.memo(function RecurrenceCard({
       </div>
 
       {kind === "installment" && (
-        <div className="rounded-xl p-3.5 flex flex-col gap-3 transition-all duration-200 bg-[var(--card)]/90 border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <div className="rounded-xl p-3.5 flex flex-col gap-3 transition-colors duration-200 bg-[var(--card)]/90 border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Parcela inicial" fieldName="installment" error={errors?.installment}>
               <Input

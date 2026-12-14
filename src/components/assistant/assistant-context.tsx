@@ -378,24 +378,33 @@ export function AssistantProvider({ userId, children }: AssistantProviderProps) 
     [activeConversationId, isLoading, storageKey],
   );
 
-  return (
-    <AssistantContext.Provider
-      value={{
-        conversations,
-        activeConversation,
-        activeConversationId,
-        isLoading,
-        isDrawerOpen,
-        setIsDrawerOpen,
-        createNewConversation,
-        selectConversation,
-        deleteConversation,
-        sendMessage,
-      }}
-    >
-      {children}
-    </AssistantContext.Provider>
+  const value = useMemo<AssistantContextValue>(
+    () => ({
+      conversations,
+      activeConversation,
+      activeConversationId,
+      isLoading,
+      isDrawerOpen,
+      setIsDrawerOpen,
+      createNewConversation,
+      selectConversation,
+      deleteConversation,
+      sendMessage,
+    }),
+    [
+      conversations,
+      activeConversation,
+      activeConversationId,
+      isLoading,
+      isDrawerOpen,
+      createNewConversation,
+      selectConversation,
+      deleteConversation,
+      sendMessage,
+    ],
   );
+
+  return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;
 }
 
 export function useAssistant(): AssistantContextValue {

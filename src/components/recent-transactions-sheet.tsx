@@ -224,7 +224,7 @@ export function RecentTransactionsSheet({
 
         <SheetContent
           side="right"
-          className="w-full sm:max-w-xl md:max-w-2xl p-0 flex flex-col bg-black/95 backdrop-blur-2xl border-l border-white/[0.10] shadow-2xl"
+          className="w-full sm:max-w-xl md:max-w-2xl p-0 flex flex-col bg-black/95 border-l border-white/[0.10] shadow-2xl"
         >
           {/* Header */}
           <SheetHeader className="px-4 sm:px-6 pt-5 pb-4 border-b border-white/[0.08] bg-white/[0.02] shrink-0 space-y-3">

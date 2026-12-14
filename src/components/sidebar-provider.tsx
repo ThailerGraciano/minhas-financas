@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 interface SidebarContextType {
   isCollapsed: boolean;
@@ -20,16 +20,18 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const toggle = () => {
+  const toggle = useCallback(() => {
     setIsCollapsed(prev => {
       const next = !prev;
       localStorage.setItem('sidebarCollapsed', String(next));
       return next;
     });
-  };
+  }, []);
+
+  const value = useMemo(() => ({ isCollapsed, toggle }), [isCollapsed, toggle]);
 
   return (
-    <SidebarContext.Provider value={{ isCollapsed, toggle }}>
+    <SidebarContext.Provider value={value}>
       {children}
     </SidebarContext.Provider>
   );

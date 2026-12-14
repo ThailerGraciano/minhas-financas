@@ -141,8 +141,10 @@ export function DayByDayForecast({ projection }: { projection: DayProjection[] }
           <div className="relative overflow-hidden rounded-2xl bg-card/90 border border-white/10 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div
               className={cn(
-                "absolute -right-8 -bottom-8 w-28 h-28 rounded-full blur-2xl opacity-15 pointer-events-none",
-                activeDay.projected_balance >= 0 ? "bg-primary" : "bg-rose-500",
+                "absolute -right-8 -bottom-8 w-28 h-28 rounded-full pointer-events-none",
+                activeDay.projected_balance >= 0
+                  ? "bg-[radial-gradient(circle,rgba(130,10,209,0.18)_0%,transparent_70%)]"
+                  : "bg-[radial-gradient(circle,rgba(244,63,94,0.18)_0%,transparent_70%)]",
               )}
             />
 
@@ -241,7 +243,7 @@ export function DayByDayForecast({ projection }: { projection: DayProjection[] }
                     <div
                       key={tx.id}
                       onClick={() => setViewingTransaction(tx)}
-                      className="p-3 rounded-xl bg-card/85 backdrop-blur-md border border-white/[0.07] hover:border-white/20 hover:bg-card/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all flex items-center justify-between gap-3 text-xs cursor-pointer"
+                      className="p-3 rounded-xl bg-card/90 border border-white/[0.07] hover:border-white/20 hover:bg-card/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors flex items-center justify-between gap-3 text-xs cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div

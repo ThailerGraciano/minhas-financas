@@ -45,7 +45,7 @@ function OpenInvoiceTooltip({ active, payload, formatCurrency }: CustomTooltipPr
   if (!row) return null;
 
   return (
-    <div className="bg-popover/95 backdrop-blur-xl border border-white/10 rounded-xl px-3.5 py-2.5 shadow-2xl text-xs min-w-[210px]">
+    <div className="bg-popover/95 border border-white/10 rounded-xl px-3.5 py-2.5 shadow-2xl text-xs min-w-[210px]">
       <div className="flex items-center justify-between gap-3 mb-2 pb-1.5 border-b border-white/10">
         <span className="font-semibold text-foreground">{row.name}</span>
         <span className="text-[11px] text-muted-foreground">{row.percentOfInvoice.toFixed(1)}% da fatura</span>
@@ -414,7 +414,7 @@ export function OpenInvoiceXrayChart({ data, showBalance = true }: OpenInvoiceXr
                   cursor={{ fill: "rgba(255,255,255,0.05)" }}
                   content={<OpenInvoiceTooltip formatCurrency={formatCurrency} />}
                 />
-                <Bar dataKey="fatura" name="Fatura aberta" radius={[0, 6, 6, 0]} barSize={14}>
+                <Bar dataKey="fatura" name="Fatura aberta" radius={[0, 6, 6, 0]} barSize={14} isAnimationActive={false}>
                   {chartRows.map((entry) => (
                     <Cell
                       key={entry.name}
@@ -428,6 +428,7 @@ export function OpenInvoiceXrayChart({ data, showBalance = true }: OpenInvoiceXr
                   fill="rgba(255,255,255,0.28)"
                   radius={[0, 6, 6, 0]}
                   barSize={10}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>

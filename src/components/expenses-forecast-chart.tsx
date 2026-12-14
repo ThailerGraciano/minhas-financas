@@ -234,6 +234,7 @@ export function ExpensesForecastChart({
                     onMouseEnter={() => setHoveredKey(key)}
                     onMouseLeave={() => setHoveredKey(null)}
                     style={{ transition: "opacity 0.2s ease-in-out", cursor: "pointer" }}
+                    isAnimationActive={false}
                   />
                 );
               })
@@ -250,6 +251,7 @@ export function ExpensesForecastChart({
                     fill={`url(#fill-forecast-${index})`}
                     dot={{ r: 3, fill: color }}
                     activeDot={{ r: 6, fill: color, stroke: "var(--background)", strokeWidth: 2 }}
+                    isAnimationActive={false}
                   />
                 );
               })}

@@ -10,6 +10,7 @@ import { IncomeTreemap } from "@/components/charts/IncomeTreemap";
 import { ClientDataLoader } from "@/components/client-data-loader";
 import { ConsumptionIntelligenceCard } from "@/components/consumption-intelligence";
 import { CreditCardInvoicesList } from "@/components/credit-card-invoices-list";
+import { DeferredRender } from "@/components/deferred-render";
 import { EmergencyReserveCard } from "@/components/emergency-reserve-card";
 import { ExpenseTypeComparison } from "@/components/expense-type-comparison";
 import { ExpensesForecastChart } from "@/components/expenses-forecast-chart";
@@ -65,7 +66,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
 
 type DashboardFullData = Awaited<ReturnType<typeof getDashboardFullData>>;
@@ -104,7 +105,7 @@ interface SortableDashboardWidgetProps {
   children: ReactNode;
 }
 
-function SortableDashboardWidget({
+const SortableDashboardWidget = memo(function SortableDashboardWidget({
   config,
   index,
   totalVisible,
@@ -148,7 +149,7 @@ function SortableDashboardWidget({
         setDroppableRef(node);
       }}
       className={cn(
-        "dashboard-widget-cell group/widget relative col-span-1 flex flex-col min-w-0 transition-all duration-200",
+        "dashboard-widget-cell group/widget relative col-span-1 flex flex-col min-w-0 transition-[opacity,transform] duration-150",
         COL_SPAN_CLASSES[config.colSpan],
         isEditMode && "p-2.5 sm:p-3 rounded-[2rem] border-2 border-dashed border-primary/35 bg-primary/[0.02]",
         isDragging && "opacity-30 scale-[0.98]",
@@ -267,7 +268,7 @@ function SortableDashboardWidget({
             }}
             title={`Arraste para mover "${meta.title}" ou use as setas do teclado`}
             className={cn(
-              "drag-handle flex items-center gap-1.5 px-3 py-1 rounded-full bg-background/90 backdrop-blur-md border border-white/15 shadow-md text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              "drag-handle flex items-center gap-1.5 px-3 py-1 rounded-full bg-background/95 border border-white/15 shadow-md text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
               isDragging && "dragging",
             )}
           >
@@ -288,7 +289,318 @@ function SortableDashboardWidget({
       <div className="flex-1 h-full min-w-0 flex flex-col">{children}</div>
     </div>
   );
+});
+
+interface DashboardWidgetContentProps {
+  widgetId: DashboardWidgetId;
+  dashboard: DashboardFullData;
+  selectedMonth: string;
+  showBalance: boolean;
+  onToggleShowBalance: () => void;
 }
+
+const DashboardWidgetContent = memo(function DashboardWidgetContent({
+  widgetId,
+  dashboard,
+  selectedMonth,
+  showBalance,
+  onToggleShowBalance,
+}: DashboardWidgetContentProps): ReactNode {
+  const carouselAccounts = useMemo(() => {
+    const operationalAccounts = dashboard.data.accounts.filter((a) => {
+      const lower = a.name.toLowerCase();
+      return (
+        a.type !== "stash" &&
+        !lower.includes("reserva") &&
+        !lower.includes("carro") &&
+        !lower.includes("casa") &&
+        !lower.includes("viagem") &&
+        !lower.includes("meta")
+      );
+    });
+    return operationalAccounts.length > 0 ? operationalAccounts : dashboard.data.accounts;
+  }, [dashboard.data.accounts]);
+
+  const hasCarouselAccounts = carouselAccounts.length > 0;
+  const hasStashAccounts = Boolean(dashboard.data.stashAccounts && dashboard.data.stashAccounts.length > 0);
+
+  switch (widgetId) {
+    case "consumption-intelligence":
+      return (
+        <ConsumptionIntelligenceCard
+          initialData={dashboard.consumptionIntelligence}
+          selectedMonth={selectedMonth}
+          showBalance={showBalance}
+        />
+      );
+
+    case "health-summary":
+      return (
+        <MonthlyFinancialHealth
+          totalIncome={dashboard.data.totalIncome}
+          totalExpense={dashboard.data.totalExpense}
+          expenseBreakdown={dashboard.data.expenseBreakdown}
+          showBalance={showBalance}
+        />
+      );
+
+    case "balance-summary":
+      return (
+        <AccountBalancesSummary
+          totalBalance={dashboard.balancesData.totalBalance}
+          balancesByType={dashboard.balancesData.balancesByType}
+          showBalance={showBalance}
+          onToggleShowBalance={onToggleShowBalance}
+        />
+      );
+
+    case "emergency-reserve":
+      return <EmergencyReserveCard reserveData={dashboard.data.reserveData} showBalance={showBalance} />;
+
+    case "monthly-totals":
+      return (
+        <MonthlyBalanceGrid
+          totalIncome={dashboard.data.totalIncome}
+          totalExpense={dashboard.data.totalExpense}
+          showBalance={showBalance}
+        />
+      );
+
+    case "accounts-carousel":
+      if (!hasCarouselAccounts) {
+        return (
+          <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] text-center text-xs text-muted-foreground relative overflow-hidden">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+            Nenhuma conta operacional cadastrada no momento.
+          </div>
+        );
+      }
+      return (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xl font-bold text-foreground">Minhas Contas & Caixas</h2>
+            <Link href="/accounts" className="text-xs text-primary font-medium hover:underline">
+              Ver todas
+            </Link>
+          </div>
+          <AccountsCarousel accounts={carouselAccounts} showBalance={showBalance} />
+        </div>
+      );
+
+    case "balance-evolution":
+      return (
+        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
+          {/* Specular top highlight */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+          <div className="flex flex-row items-center gap-2 mb-4">
+            <TrendingUp className="h-5 w-5 text-primary shrink-0" />
+            <div>
+              <h2 className="text-xl font-bold">Evolução de Saldo</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Histórico dos últimos 6 meses e projeção para os próximos 6
+              </p>
+            </div>
+          </div>
+          <div>
+            <BalanceEvolutionChart data={dashboard.evolutionData} showBalance={showBalance} />
+            <div className="flex items-center gap-6 mt-3 px-2">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="inline-block w-6 h-1 rounded" style={{ background: COLOR_PAST }} />
+                Saldo real
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <svg width="24" height="4" aria-hidden="true">
+                  <line
+                    x1="0"
+                    y1="2"
+                    x2="24"
+                    y2="2"
+                    stroke={COLOR_FUTURE}
+                    strokeWidth="2"
+                    strokeDasharray="6 4"
+                  />
+                </svg>
+                Projeção
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+
+    case "expense-composition":
+      return (
+        <ExpenseTypeComparison
+          data={dashboard.forecastData}
+          selectedMonth={selectedMonth}
+          showBalance={showBalance}
+        />
+      );
+
+    case "payment-method-comparison":
+      return (
+        <PaymentMethodComparison
+          data={dashboard.forecastData}
+          selectedMonth={selectedMonth}
+          showBalance={showBalance}
+        />
+      );
+
+    case "expenses-forecast":
+      return (
+        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
+          {/* Specular top highlight */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+          <div className="flex flex-row items-center gap-2 mb-4">
+            <TrendingUp className="h-5 w-5 text-primary shrink-0" />
+            <div>
+              <h2 className="text-xl font-bold">Previsão de Gastos</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Projeção de despesas variáveis, fixas e parceladas para os próximos 6 meses
+              </p>
+            </div>
+          </div>
+          <div>
+            <ExpensesForecastChart data={dashboard.forecastData} showBalance={showBalance} />
+          </div>
+        </div>
+      );
+
+    case "expense-treemap":
+      return (
+        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
+          {/* Specular top highlight */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+          <div className="flex flex-row items-center gap-2 mb-4">
+            <Grid3X3 className="h-5 w-5 text-primary shrink-0" />
+            <div>
+              <h2 className="text-xl font-bold">Mapeamento de Despesas</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Distribuição proporcional de gastos por categoria neste mês
+              </p>
+            </div>
+          </div>
+          <ExpenseTreemap data={dashboard.treemapData} showBalance={showBalance} />
+        </div>
+      );
+
+    case "income-treemap":
+      return (
+        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
+          {/* Specular top highlight */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+          <div className="flex flex-row items-center gap-2 mb-4">
+            <Grid3X3 className="h-5 w-5 text-emerald-500 shrink-0" />
+            <div>
+              <h2 className="text-xl font-bold">Mapeamento de Receitas</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Distribuição proporcional de receitas por categoria neste mês
+              </p>
+            </div>
+          </div>
+          <IncomeTreemap data={dashboard.incomeTreemapData} showBalance={showBalance} />
+        </div>
+      );
+
+    case "open-invoice-xray":
+      return (
+        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
+          {/* Specular top highlight */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+          <div className="flex flex-row items-center gap-2 mb-5">
+            <CreditCardIcon className="h-5 w-5 text-primary shrink-0" />
+            <div>
+              <h2 className="text-xl font-bold">Raio-X da Fatura em Aberto</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Controle os gastos da fatura atual (próxima competência) por categoria e orçamento
+              </p>
+            </div>
+          </div>
+          <OpenInvoiceXrayChart data={dashboard.openInvoicesAnalysis} showBalance={showBalance} />
+        </div>
+      );
+
+    case "open-invoices":
+      return (
+        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
+          {/* Specular top highlight */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+          <div className="flex flex-row items-center gap-2 mb-6">
+            <CreditCardIcon className="h-5 w-5 text-primary shrink-0" />
+            <div>
+              <h2 className="text-xl font-bold">Faturas Abertas</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Acompanhe os gastos e limites dos seus cartões de crédito neste mês
+              </p>
+            </div>
+          </div>
+          <CreditCardInvoicesList invoices={dashboard.data.cardInvoices} showBalance={showBalance} />
+        </div>
+      );
+
+    case "installments-projection":
+      return (
+        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
+          {/* Specular top highlight */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+          <div className="flex flex-row items-center gap-2 mb-4">
+            <Layers className="h-5 w-5 text-primary shrink-0" />
+            <div>
+              <h2 className="text-xl font-bold">Projeção de Parcelamentos</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Acúmulo de faturas com compras parceladas e momentos de alívio
+              </p>
+            </div>
+          </div>
+          <div>
+            <InstallmentsStackedChart
+              data={dashboard.installmentsData.data}
+              keys={dashboard.installmentsData.keys}
+              showBalance={showBalance}
+            />
+          </div>
+        </div>
+      );
+
+    case "goals-stash":
+      if (!hasStashAccounts) {
+        return (
+          <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex items-center gap-3 text-xs text-muted-foreground relative overflow-hidden">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+            <Target className="w-5 h-5 text-primary shrink-0" />
+            <span>
+              Nenhuma caixinha ou meta cadastrada neste período. Este bloco fica oculto automaticamente fora do modo
+              Organizar.
+            </span>
+          </div>
+        );
+      }
+      return <GoalsStashBlock stashAccounts={dashboard.data.stashAccounts} showBalance={showBalance} />;
+
+    case "category-forecast":
+      return (
+        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
+          {/* Specular top highlight */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+          <div className="flex flex-row items-center gap-2 mb-4">
+            <Grid3X3 className="h-5 w-5 text-primary shrink-0" />
+            <div>
+              <h2 className="text-xl font-bold">Previsão por Categoria</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Projeção de despesas categorizadas para os próximos 6 meses (clique na legenda para filtrar)
+              </p>
+            </div>
+          </div>
+          <div>
+            <CategoryForecastChart
+              data={dashboard.categoryForecastData.data}
+              keys={dashboard.categoryForecastData.keys}
+              showBalance={showBalance}
+            />
+          </div>
+        </div>
+      );
+  }
+});
 
 export function DashboardClientPage({
   closingDay,
@@ -299,6 +611,7 @@ export function DashboardClientPage({
 }) {
   const [dateMode, setDateMode] = useState<"due_date" | "launch_date">("due_date");
   const [showBalance, setShowBalance] = useState(true);
+  const handleToggleShowBalance = useCallback(() => setShowBalance((prev) => !prev), []);
   const [isEditMode, setIsEditMode] = useState(false);
   const layout = useSyncExternalStore(
     subscribeDashboardLayout,
@@ -449,14 +762,14 @@ export function DashboardClientPage({
           <div
             role="group"
             aria-label="Modo de data"
-            className="order-3 lg:order-2 w-full lg:w-auto grid grid-cols-2 lg:inline-flex items-center h-10 rounded-full bg-white/[0.04] backdrop-blur-xl p-1 border border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.35)]"
+            className="order-3 lg:order-2 w-full lg:w-auto grid grid-cols-2 lg:inline-flex items-center h-10 rounded-full bg-card/90 p-1 border border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.35)]"
           >
             <button
               type="button"
               aria-pressed={dateMode === "due_date"}
               onClick={() => setDateMode("due_date")}
               className={cn(
-                "h-8 min-w-0 px-2 lg:px-2.5 xl:px-3 rounded-full font-medium transition-all text-[11px] min-[360px]:text-xs whitespace-nowrap cursor-pointer inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
+                "h-8 min-w-0 px-2 lg:px-2.5 xl:px-3 rounded-full font-medium transition-colors text-[11px] min-[360px]:text-xs whitespace-nowrap cursor-pointer inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
                 dateMode === "due_date"
                   ? "bg-white/[0.14] text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] border border-white/[0.12]"
                   : "text-muted-foreground hover:text-foreground border border-transparent",
@@ -469,7 +782,7 @@ export function DashboardClientPage({
               aria-pressed={dateMode === "launch_date"}
               onClick={() => setDateMode("launch_date")}
               className={cn(
-                "h-8 min-w-0 px-2 lg:px-2.5 xl:px-3 rounded-full font-medium transition-all text-[11px] min-[360px]:text-xs whitespace-nowrap cursor-pointer inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
+                "h-8 min-w-0 px-2 lg:px-2.5 xl:px-3 rounded-full font-medium transition-colors text-[11px] min-[360px]:text-xs whitespace-nowrap cursor-pointer inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
                 dateMode === "launch_date"
                   ? "bg-white/[0.14] text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] border border-white/[0.12]"
                   : "text-muted-foreground hover:text-foreground border border-transparent",
@@ -491,10 +804,10 @@ export function DashboardClientPage({
             aria-label={isEditMode ? "Concluir organização do dashboard" : "Organizar componentes do dashboard"}
             onClick={() => setIsEditMode((prev) => !prev)}
             className={cn(
-              "order-2 lg:order-4 h-10 inline-flex items-center justify-center gap-1.5 px-3 xl:px-4 rounded-full text-xs font-semibold transition-all cursor-pointer border whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
+              "order-2 lg:order-4 h-10 inline-flex items-center justify-center gap-1.5 px-3 xl:px-4 rounded-full text-xs font-semibold transition-colors cursor-pointer border whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
               isEditMode
                 ? "bg-primary text-primary-foreground border-primary shadow-md"
-                : "bg-white/[0.04] backdrop-blur-xl text-foreground hover:bg-white/[0.08] border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.35)]",
+                : "bg-card/90 text-foreground hover:bg-white/[0.08] border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.35)]",
             )}
             title="Arrastar, redimensionar e organizar os gráficos e componentes do Dashboard"
           >
@@ -546,285 +859,6 @@ export function DashboardClientPage({
 
         const hiddenCount = layout.widgets.filter((w) => !w.visible).length;
 
-        const renderWidgetContent = (widgetId: DashboardWidgetId): ReactNode => {
-          switch (widgetId) {
-            case "consumption-intelligence":
-              return (
-                <ConsumptionIntelligenceCard
-                  initialData={dashboard.consumptionIntelligence}
-                  selectedMonth={selectedMonth}
-                  showBalance={showBalance}
-                />
-              );
-
-            case "health-summary":
-              return (
-                <MonthlyFinancialHealth
-                  totalIncome={dashboard.data.totalIncome}
-                  totalExpense={dashboard.data.totalExpense}
-                  expenseBreakdown={dashboard.data.expenseBreakdown}
-                  showBalance={showBalance}
-                />
-              );
-
-            case "balance-summary":
-              return (
-                <AccountBalancesSummary
-                  totalBalance={dashboard.balancesData.totalBalance}
-                  balancesByType={dashboard.balancesData.balancesByType}
-                  showBalance={showBalance}
-                  onToggleShowBalance={() => setShowBalance(!showBalance)}
-                />
-              );
-
-            case "emergency-reserve":
-              return <EmergencyReserveCard reserveData={dashboard.data.reserveData} showBalance={showBalance} />;
-
-            case "monthly-totals":
-              return (
-                <MonthlyBalanceGrid
-                  totalIncome={dashboard.data.totalIncome}
-                  totalExpense={dashboard.data.totalExpense}
-                  showBalance={showBalance}
-                />
-              );
-
-            case "accounts-carousel":
-              if (!hasCarouselAccounts) {
-                return (
-                  <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] text-center text-xs text-muted-foreground relative overflow-hidden">
-                    <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                    Nenhuma conta operacional cadastrada no momento.
-                  </div>
-                );
-              }
-              return (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between px-1">
-                    <h2 className="text-xl font-bold text-foreground">Minhas Contas & Caixas</h2>
-                    <Link href="/accounts" className="text-xs text-primary font-medium hover:underline">
-                      Ver todas
-                    </Link>
-                  </div>
-                  <AccountsCarousel accounts={carouselAccounts} showBalance={showBalance} />
-                </div>
-              );
-
-            case "balance-evolution":
-              return (
-                <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-                  {/* Specular top highlight */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                  <div className="flex flex-row items-center gap-2 mb-4">
-                    <TrendingUp className="h-5 w-5 text-primary shrink-0" />
-                    <div>
-                      <h2 className="text-xl font-bold">Evolução de Saldo</h2>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Histórico dos últimos 6 meses e projeção para os próximos 6
-                      </p>
-                    </div>
-                  </div>
-                  <div>
-                    <BalanceEvolutionChart data={dashboard.evolutionData} showBalance={showBalance} />
-                    <div className="flex items-center gap-6 mt-3 px-2">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <span className="inline-block w-6 h-1 rounded" style={{ background: COLOR_PAST }} />
-                        Saldo real
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <svg width="24" height="4" aria-hidden="true">
-                          <line
-                            x1="0"
-                            y1="2"
-                            x2="24"
-                            y2="2"
-                            stroke={COLOR_FUTURE}
-                            strokeWidth="2"
-                            strokeDasharray="6 4"
-                          />
-                        </svg>
-                        Projeção
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-
-            case "expense-composition":
-              return (
-                <ExpenseTypeComparison
-                  data={dashboard.forecastData}
-                  selectedMonth={selectedMonth}
-                  showBalance={showBalance}
-                />
-              );
-
-            case "payment-method-comparison":
-              return (
-                <PaymentMethodComparison
-                  data={dashboard.forecastData}
-                  selectedMonth={selectedMonth}
-                  showBalance={showBalance}
-                />
-              );
-
-            case "expenses-forecast":
-              return (
-                <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-                  {/* Specular top highlight */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                  <div className="flex flex-row items-center gap-2 mb-4">
-                    <TrendingUp className="h-5 w-5 text-primary shrink-0" />
-                    <div>
-                      <h2 className="text-xl font-bold">Previsão de Gastos</h2>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Projeção de despesas variáveis, fixas e parceladas para os próximos 6 meses
-                      </p>
-                    </div>
-                  </div>
-                  <div>
-                    <ExpensesForecastChart data={dashboard.forecastData} showBalance={showBalance} />
-                  </div>
-                </div>
-              );
-
-            case "expense-treemap":
-              return (
-                <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-                  {/* Specular top highlight */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                  <div className="flex flex-row items-center gap-2 mb-4">
-                    <Grid3X3 className="h-5 w-5 text-primary shrink-0" />
-                    <div>
-                      <h2 className="text-xl font-bold">Mapeamento de Despesas</h2>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Distribuição proporcional de gastos por categoria neste mês
-                      </p>
-                    </div>
-                  </div>
-                  <ExpenseTreemap data={dashboard.treemapData} showBalance={showBalance} />
-                </div>
-              );
-
-            case "income-treemap":
-              return (
-                <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-                  {/* Specular top highlight */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                  <div className="flex flex-row items-center gap-2 mb-4">
-                    <Grid3X3 className="h-5 w-5 text-emerald-500 shrink-0" />
-                    <div>
-                      <h2 className="text-xl font-bold">Mapeamento de Receitas</h2>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Distribuição proporcional de receitas por categoria neste mês
-                      </p>
-                    </div>
-                  </div>
-                  <IncomeTreemap data={dashboard.incomeTreemapData} showBalance={showBalance} />
-                </div>
-              );
-
-            case "open-invoice-xray":
-              return (
-                <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-                  {/* Specular top highlight */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                  <div className="flex flex-row items-center gap-2 mb-5">
-                    <CreditCardIcon className="h-5 w-5 text-primary shrink-0" />
-                    <div>
-                      <h2 className="text-xl font-bold">Raio-X da Fatura em Aberto</h2>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Controle os gastos da fatura atual (próxima competência) por categoria e orçamento
-                      </p>
-                    </div>
-                  </div>
-                  <OpenInvoiceXrayChart data={dashboard.openInvoicesAnalysis} showBalance={showBalance} />
-                </div>
-              );
-
-            case "open-invoices":
-              return (
-                <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-                  {/* Specular top highlight */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                  <div className="flex flex-row items-center gap-2 mb-6">
-                    <CreditCardIcon className="h-5 w-5 text-primary shrink-0" />
-                    <div>
-                      <h2 className="text-xl font-bold">Faturas Abertas</h2>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Acompanhe os gastos e limites dos seus cartões de crédito neste mês
-                      </p>
-                    </div>
-                  </div>
-                  <CreditCardInvoicesList invoices={dashboard.data.cardInvoices} showBalance={showBalance} />
-                </div>
-              );
-
-            case "installments-projection":
-              return (
-                <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-                  {/* Specular top highlight */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                  <div className="flex flex-row items-center gap-2 mb-4">
-                    <Layers className="h-5 w-5 text-primary shrink-0" />
-                    <div>
-                      <h2 className="text-xl font-bold">Projeção de Parcelamentos</h2>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Acúmulo de faturas com compras parceladas e momentos de alívio
-                      </p>
-                    </div>
-                  </div>
-                  <div>
-                    <InstallmentsStackedChart
-                      data={dashboard.installmentsData.data}
-                      keys={dashboard.installmentsData.keys}
-                      showBalance={showBalance}
-                    />
-                  </div>
-                </div>
-              );
-
-            case "goals-stash":
-              if (!hasStashAccounts) {
-                return (
-                  <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex items-center gap-3 text-xs text-muted-foreground relative overflow-hidden">
-                    <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                    <Target className="w-5 h-5 text-primary shrink-0" />
-                    <span>
-                      Nenhuma caixinha ou meta cadastrada neste período. Este bloco fica oculto automaticamente fora do
-                      modo Organizar.
-                    </span>
-                  </div>
-                );
-              }
-              return <GoalsStashBlock stashAccounts={dashboard.data.stashAccounts} showBalance={showBalance} />;
-
-            case "category-forecast":
-              return (
-                <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-                  {/* Specular top highlight */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                  <div className="flex flex-row items-center gap-2 mb-4">
-                    <Grid3X3 className="h-5 w-5 text-primary shrink-0" />
-                    <div>
-                      <h2 className="text-xl font-bold">Previsão por Categoria</h2>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Projeção de despesas categorizadas para os próximos 6 meses (clique na legenda para filtrar)
-                      </p>
-                    </div>
-                  </div>
-                  <div>
-                    <CategoryForecastChart
-                      data={dashboard.categoryForecastData.data}
-                      keys={dashboard.categoryForecastData.keys}
-                      showBalance={showBalance}
-                    />
-                  </div>
-                </div>
-              );
-          }
-        };
-
         return (
           <div className="space-y-4 sm:space-y-6">
             {/* Painel de Personalização do Layout (Modo Organizar) */}
@@ -864,7 +898,7 @@ export function DashboardClientPage({
                     <button
                       type="button"
                       onClick={() => setIsEditMode(false)}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:brightness-110 transition-all cursor-pointer shadow-sm"
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:brightness-110 transition-[filter] cursor-pointer shadow-sm"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>Concluir</span>
@@ -891,7 +925,7 @@ export function DashboardClientPage({
                           type="button"
                           onClick={() => handleToggleWidgetVisible(w.id)}
                           className={cn(
-                            "flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium border transition-all cursor-pointer",
+                            "flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium border transition-colors cursor-pointer",
                             w.visible
                               ? "bg-primary/10 text-foreground border-primary/30 hover:bg-primary/20"
                               : "bg-secondary/50 text-muted-foreground border-white/5 opacity-60 hover:opacity-100",
@@ -933,14 +967,22 @@ export function DashboardClientPage({
                     onChangeColSpan={handleChangeColSpan}
                     onToggleVisible={handleToggleWidgetVisible}
                   >
-                    {renderWidgetContent(widgetConfig.id)}
+                    <DeferredRender immediate={idx < 5 || isEditMode} minHeight={360}>
+                      <DashboardWidgetContent
+                        widgetId={widgetConfig.id}
+                        dashboard={dashboard}
+                        selectedMonth={selectedMonth}
+                        showBalance={showBalance}
+                        onToggleShowBalance={handleToggleShowBalance}
+                      />
+                    </DeferredRender>
                   </SortableDashboardWidget>
                 ))}
               </div>
 
               <DragOverlay dropAnimation={null}>
                 {activeDragMeta && activeDragConfig ? (
-                  <div className="rounded-3xl border-2 border-primary bg-card/95 backdrop-blur-md p-4 shadow-2xl min-w-[240px] max-w-[340px] pointer-events-none">
+                  <div className="rounded-3xl border-2 border-primary bg-card/95 p-4 shadow-2xl min-w-[240px] max-w-[340px] pointer-events-none">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <GripHorizontal className="w-4 h-4 text-primary shrink-0" />

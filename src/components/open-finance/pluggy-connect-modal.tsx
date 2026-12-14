@@ -81,8 +81,8 @@ function PluggyConnectSession({
   return (
     <>
       {isFetchingToken && !connectToken && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
-          <div className="w-full max-w-sm rounded-3xl border border-white/[0.12] bg-card/90 backdrop-blur-2xl p-6 text-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_20px_60px_rgba(0,0,0,0.65)] space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-3xl border border-white/[0.12] bg-card/95 p-6 text-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_20px_60px_rgba(0,0,0,0.65)] space-y-4">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 border border-primary/30 text-primary">
               <Loader2 className="h-6 w-6 animate-spin" />
             </div>

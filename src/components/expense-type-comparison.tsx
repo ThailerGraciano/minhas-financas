@@ -75,14 +75,14 @@ export function ExpenseTypeComparison({ data, selectedMonth, showBalance = true 
 
   if (!data || data.length === 0) {
     return (
-      <div className="bg-card/70 backdrop-blur-xl rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] p-6 text-center text-sm text-muted-foreground">
+      <div className="bg-card/90 rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] p-6 text-center text-sm text-muted-foreground">
         Nenhum dado de composição de despesas disponível.
       </div>
     );
   }
 
   return (
-    <div className="bg-card/70 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-6 w-full min-w-0 relative overflow-hidden">
+    <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-6 w-full min-w-0 relative overflow-hidden">
       {/* Specular top highlight */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
       {/* Header com Tabs de período */}
@@ -252,9 +252,9 @@ export function ExpenseTypeComparison({ data, selectedMonth, showBalance = true 
                 return null;
               }}
             />
-            <Bar dataKey="Fixas" stackId="a" fill="#eab308" radius={[0, 0, 0, 0]} />
-            <Bar dataKey="Variáveis" stackId="a" fill="#22c55e" radius={[0, 0, 0, 0]} />
-            <Bar dataKey="Parcelas" stackId="a" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="Fixas" stackId="a" fill="#eab308" radius={[0, 0, 0, 0]} isAnimationActive={false} />
+            <Bar dataKey="Variáveis" stackId="a" fill="#22c55e" radius={[0, 0, 0, 0]} isAnimationActive={false} />
+            <Bar dataKey="Parcelas" stackId="a" fill="#3b82f6" radius={[4, 4, 0, 0]} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>

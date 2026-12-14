@@ -105,7 +105,7 @@ export function ClientDataLoader<T>({
             role="group"
             aria-label="Período de competência"
             className={cn(
-              "order-1 h-10 rounded-full bg-white/[0.04] backdrop-blur-xl px-1.5 sm:px-2.5 flex items-center gap-1 border border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.22),0_4px_16px_rgba(0,0,0,0.4)]",
+              "order-1 h-10 rounded-full bg-card/90 px-1.5 sm:px-2.5 flex items-center gap-1 border border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.22),0_4px_16px_rgba(0,0,0,0.4)]",
               hasActions ? "flex-1 min-w-0 lg:flex-none" : "w-full md:w-auto",
             )}
           >

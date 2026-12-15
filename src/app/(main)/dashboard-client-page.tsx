@@ -295,6 +295,7 @@ interface DashboardWidgetContentProps {
   widgetId: DashboardWidgetId;
   dashboard: DashboardFullData;
   selectedMonth: string;
+  dateMode: "due_date" | "launch_date";
   showBalance: boolean;
   onToggleShowBalance: () => void;
 }
@@ -303,6 +304,7 @@ const DashboardWidgetContent = memo(function DashboardWidgetContent({
   widgetId,
   dashboard,
   selectedMonth,
+  dateMode,
   showBalance,
   onToggleShowBalance,
 }: DashboardWidgetContentProps): ReactNode {
@@ -362,6 +364,8 @@ const DashboardWidgetContent = memo(function DashboardWidgetContent({
         <MonthlyBalanceGrid
           totalIncome={dashboard.data.totalIncome}
           totalExpense={dashboard.data.totalExpense}
+          selectedMonth={selectedMonth}
+          dateMode={dateMode}
           showBalance={showBalance}
         />
       );
@@ -972,6 +976,7 @@ export function DashboardClientPage({
                         widgetId={widgetConfig.id}
                         dashboard={dashboard}
                         selectedMonth={selectedMonth}
+                        dateMode={dateMode}
                         showBalance={showBalance}
                         onToggleShowBalance={handleToggleShowBalance}
                       />

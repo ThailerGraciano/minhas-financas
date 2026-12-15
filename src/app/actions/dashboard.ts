@@ -386,6 +386,95 @@ export async function getDashboardData(month?: string, dateMode: "due_date" | "l
   };
 }
 
+export type MonthlyTotalsKind = "income" | "expense";
+
+export type MonthlyTotalsDetailItem = {
+  id: number;
+  type: "income" | "expense" | "credit_card_expense";
+  description: string;
+  amount: number;
+  dueDate: string;
+  launchDate: string;
+  status: string;
+  categoryName: string | null;
+  accountName: string | null;
+  creditCardName: string | null;
+  installmentCurrent: number | null;
+  installmentTotal: number | null;
+  isFixed: boolean;
+};
+
+/**
+ * Retorna as transações que compõem os totais de Receitas/Despesas do card "monthly-totals".
+ * Usa exatamente a mesma condição de competência de `getDashboardData` para que a soma bata com o card.
+ */
+export async function getMonthlyTotalsDetails(
+  month: string,
+  kind: MonthlyTotalsKind,
+  dateMode: "due_date" | "launch_date" = "due_date",
+): Promise<MonthlyTotalsDetailItem[]> {
+  const session = await auth();
+  if (!session?.user?.id) throw new Error("Unauthorized");
+  const userId = session.user.id;
+
+  const [appSettings] = await db.select().from(settings).where(eq(settings.userId, userId)).limit(1);
+  const closingDay = appSettings?.closingDay || 25;
+
+  const allCards = await db.select().from(creditCards).where(eq(creditCards.userId, userId));
+  const condition = buildGlobalCompetencyCondition(month, closingDay, userId, allCards, dateMode);
+
+  const typeCondition =
+    kind === "income"
+      ? eq(transactions.type, "income")
+      : inArray(transactions.type, ["expense", "credit_card_expense"]);
+
+  const rows = await db
+    .select({
+      id: transactions.id,
+      type: transactions.type,
+      description: transactions.description,
+      amount: transactions.amount,
+      dueDate: transactions.dueDate,
+      launchDate: transactions.launchDate,
+      status: transactions.status,
+      installmentCurrent: transactions.installmentCurrent,
+      installmentTotal: transactions.installmentTotal,
+      isFixed: transactions.isFixed,
+      fixedTransactionId: transactions.fixedTransactionId,
+      categoryName: categories.name,
+      accountName: accounts.name,
+      creditCardName: creditCards.name,
+    })
+    .from(transactions)
+    .leftJoin(categories, eq(transactions.categoryId, categories.id))
+    .leftJoin(accounts, eq(transactions.accountId, accounts.id))
+    .leftJoin(creditCards, eq(transactions.creditCardId, creditCards.id))
+    .where(and(condition, ne(transactions.status, "ignored"), typeCondition));
+
+  const items: MonthlyTotalsDetailItem[] = [];
+  for (const r of rows) {
+    if (r.type !== "income" && r.type !== "expense" && r.type !== "credit_card_expense") continue;
+    items.push({
+      id: r.id,
+      type: r.type,
+      description: r.description,
+      amount: Number(r.amount),
+      dueDate: r.dueDate,
+      launchDate: r.launchDate,
+      status: r.status,
+      categoryName: r.categoryName,
+      accountName: r.accountName,
+      creditCardName: r.creditCardName,
+      installmentCurrent: r.installmentCurrent,
+      installmentTotal: r.installmentTotal,
+      isFixed: Boolean(r.fixedTransactionId || r.isFixed),
+    });
+  }
+
+  items.sort((a, b) => b.amount - a.amount);
+  return items;
+}
+
 export async function getBalancesByType() {
   const session = await auth();
   if (!session?.user?.id) throw new Error("Unauthorized");

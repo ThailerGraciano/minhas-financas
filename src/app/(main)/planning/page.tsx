@@ -50,11 +50,11 @@ export default async function PlanningPage(props: {
   };
 
   return (
-    <div className="container mx-auto px-1 sm:px-4 py-3 md:p-6 space-y-6 max-w-6xl pb-24 md:pb-12">
+    <div className="space-y-6">
       {/* Título da Página no Desktop (No mobile fica no cabeçalho fixo superior) */}
-      <div className="hidden md:block">
-        <h1 className="text-3xl font-bold tracking-tight">Planejamento</h1>
-        <p className="text-muted-foreground text-sm mt-1">Gestão e projeções financeiras do período.</p>
+      <div className="hidden md:block space-y-1">
+        <h1 className="text-page-title text-foreground">Planejamento</h1>
+        <p className="text-subtitle">Gestão e projeções financeiras do período.</p>
       </div>
 
       {/* 2. Navegação Temporal: Seletor em Pílula + Considerar Saldo da Conta */}

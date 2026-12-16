@@ -1,11 +1,23 @@
 "use client";
 
 import { saveAllocationSettings } from "@/app/actions/allocations";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatPercentage } from "@/lib/format-currency";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Settings2, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
@@ -91,21 +103,20 @@ export function AllocationConfigDialog({ initialData }: AllocationConfigDialogPr
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          className="w-full justify-center gap-2 h-11 rounded-xl border-white/10 hover:border-primary/50 text-foreground font-medium cursor-pointer shadow-sm transition-all hover:bg-muted/40"
-        >
-          <Settings2 className="h-4 w-4 text-primary" />
+        <Button variant="glass" className="w-full justify-center gap-2 h-11">
+          <Settings2 className="size-4 text-primary" />
           Configurar Distribuição
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-xl max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Regras de Distribuição de Saldo</DialogTitle>
+          <DialogDescription>
+            Defina o valor mínimo retido em conta e o percentual destinado a cada objetivo.
+          </DialogDescription>
         </DialogHeader>
 
-        <form id="allocation-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6 overflow-y-auto pr-2 py-2">
-          {/* Base Keep Amount */}
+        <form id="allocation-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6 overflow-y-auto pr-1 py-1">
           <div className="space-y-2">
             <Label htmlFor="baseKeepAmount">Valor Base a Manter na Conta</Label>
             <Controller
@@ -117,39 +128,41 @@ export function AllocationConfigDialog({ initialData }: AllocationConfigDialogPr
                   name={field.name}
                   value={field.value}
                   onValueChange={field.onChange}
+                  state={errors.baseKeepAmount ? "error" : "default"}
                 />
               )}
             />
-            {errors.baseKeepAmount && <p className="text-sm text-destructive">{errors.baseKeepAmount.message}</p>}
-            <p className="text-xs text-muted-foreground">
-              Este é o valor mínimo que não será distribuído para nenhuma regra.
-            </p>
+            {errors.baseKeepAmount && <p className="text-xs text-expense">{errors.baseKeepAmount.message}</p>}
+            <p className="text-helper">Este é o valor mínimo que não será distribuído para nenhuma regra.</p>
           </div>
 
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <Label>Regras (%)</Label>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => append({ name: "", percentage: 0 })}
-                className="gap-2"
+                className="gap-1.5"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="size-3.5" />
                 Adicionar Nova Regra
               </Button>
             </div>
 
             {fields.length === 0 ? (
-              <div className="text-sm text-muted-foreground text-center py-4 border rounded-md bg-muted/20">
-                Nenhuma regra cadastrada. Todo o saldo excedente ficará na conta principal.
-              </div>
+              <EmptyState
+                surface="base"
+                size="sm"
+                title="Nenhuma regra cadastrada"
+                description="Todo o saldo excedente ficará na conta principal."
+              />
             ) : (
               <div className="space-y-3">
                 {fields.map((field, index) => (
-                  <div key={field.id} className="flex items-start gap-3">
-                    <div className="flex-1 space-y-1">
+                  <div key={field.id} className="flex items-start gap-2.5 sm:gap-3">
+                    <div className="flex-1 space-y-1 min-w-0">
                       <Controller
                         control={control}
                         name={`rules.${index}.name`}
@@ -157,16 +170,16 @@ export function AllocationConfigDialog({ initialData }: AllocationConfigDialogPr
                           <Input
                             {...inputField}
                             placeholder="Nome do objetivo (ex: Reserva)"
-                            className={errors.rules?.[index]?.name ? "border-destructive" : ""}
+                            state={errors.rules?.[index]?.name ? "error" : "default"}
                           />
                         )}
                       />
                       {errors.rules?.[index]?.name && (
-                        <p className="text-xs text-destructive">{errors.rules[index].name.message}</p>
+                        <p className="text-xs text-expense">{errors.rules[index].name.message}</p>
                       )}
                     </div>
 
-                    <div className="w-28 space-y-1">
+                    <div className="w-28 shrink-0 space-y-1">
                       <div className="relative">
                         <Controller
                           control={control}
@@ -177,25 +190,29 @@ export function AllocationConfigDialog({ initialData }: AllocationConfigDialogPr
                               min="0"
                               max="100"
                               step="0.01"
-                              value={inputField.value === 0 && !inputField.value ? "" : inputField.value}
+                              value={Number.isFinite(inputField.value) ? inputField.value : ""}
                               onChange={(e) => inputField.onChange(e.target.value ? Number(e.target.value) : 0)}
-                              className={errors.rules?.[index]?.percentage ? "border-destructive pr-8" : "pr-8"}
+                              state={errors.rules?.[index]?.percentage ? "error" : "default"}
+                              className="tabular-financial pr-7"
                             />
                           )}
                         />
-                        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</div>
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary text-sm">
+                          %
+                        </span>
                       </div>
                     </div>
 
-                    <Button
+                    <IconButton
                       type="button"
                       variant="ghost"
-                      size="icon"
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive shrink-0"
+                      aria-label="Remover regra"
+                      tooltip="Remover regra"
+                      className="text-expense hover:bg-expense-soft hover:text-expense mt-0.5"
                       onClick={() => remove(index)}
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                      <Trash2 className="size-4" />
+                    </IconButton>
                   </div>
                 ))}
               </div>
@@ -203,13 +220,14 @@ export function AllocationConfigDialog({ initialData }: AllocationConfigDialogPr
           </div>
         </form>
 
-        <DialogFooter className="flex-col sm:flex-row items-center sm:justify-between gap-4 pt-4 border-t mt-auto">
-          {fields.length > 0 && (
-            <div
-              className={`text-sm font-medium ${isTotalValid ? "text-green-500 dark:text-green-400" : "text-destructive"}`}
-            >
-              Total: {totalPercentage.toFixed(2)}%{!isTotalValid && " (Faltam/Sobram para 100%)"}
-            </div>
+        <DialogFooter className="sm:items-center sm:justify-between">
+          {fields.length > 0 ? (
+            <Badge variant={isTotalValid ? "success" : "expense"} className="tabular-financial">
+              Total: {formatPercentage(totalPercentage, 2)}
+              {!isTotalValid ? " (deve somar 100%)" : ""}
+            </Badge>
+          ) : (
+            <span />
           )}
 
           <Button

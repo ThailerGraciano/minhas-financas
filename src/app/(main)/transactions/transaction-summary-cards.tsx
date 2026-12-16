@@ -1,20 +1,19 @@
 "use client";
 
-import { useMemo } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { formatCurrency } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import { ArrowDown, ArrowUp, Scale } from "lucide-react";
-import { TransactionWithRelations } from "./transaction-list";
+import { useMemo } from "react";
+import { type TransactionWithRelations } from "./transaction-list";
 
 interface TransactionSummaryCardsProps {
   transactions: TransactionWithRelations[];
   accountId?: number;
 }
 
-const formatCurrency = (value: number) => {
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-};
-
 export function TransactionSummaryCards({ transactions, accountId }: TransactionSummaryCardsProps) {
-  const { totalIncome, incomeCount, totalExpense, expenseCount, netBalance } = useMemo(() => {
+  const { totalIncome, incomeCount, totalExpense, expenseCount, netBalance, totalPending } = useMemo(() => {
     let incomeSum = 0;
     let inCount = 0;
     let expenseSum = 0;
@@ -25,7 +24,6 @@ export function TransactionSummaryCards({ transactions, accountId }: Transaction
       const amount = Number(tx.amount) || 0;
 
       if (accountId) {
-        // Quando uma conta específica está selecionada
         const isIncoming = tx.type === "income" || (tx.type === "transfer" && tx.parentTransactionId !== null);
         const isOutgoing =
           tx.type === "expense" ||
@@ -43,7 +41,6 @@ export function TransactionSummaryCards({ transactions, accountId }: Transaction
           }
         }
       } else {
-        // Visão global (Todas as contas): transferências internas não inflam receitas/despesas
         if (tx.type === "income") {
           incomeSum += amount;
           inCount++;
@@ -68,69 +65,69 @@ export function TransactionSummaryCards({ transactions, accountId }: Transaction
   }, [transactions, accountId]);
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 md:gap-4 mb-6">
-      {/* 1. Receitas - Apple Liquid Glass */}
-      <div className="relative rounded-2xl border border-white/[0.08] bg-card/90 p-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.4)] flex flex-col justify-between overflow-hidden transition-colors duration-200 hover:border-white/20 hover:bg-card/95">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-emerald-500/40 to-transparent" />
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            Receitas
-          </span>
-          <div className="size-7 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-            <ArrowUp className="w-3.5 h-3.5 text-emerald-400" />
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
+      <Card variant="glass" size="sm" className="py-4 justify-between">
+        <CardContent className="px-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-field-label">Receitas</span>
+            <div className="size-8 rounded-xl bg-income-soft border border-income-border flex items-center justify-center text-income shrink-0">
+              <ArrowUp className="size-4" />
+            </div>
           </div>
-        </div>
-        <div>
-          <div className="text-xl md:text-2xl font-bold tracking-tight text-emerald-400 tabular-nums">
-            {formatCurrency(totalIncome)}
+          <div className="space-y-1">
+            <p className="text-metric tabular-financial text-income">{formatCurrency(totalIncome)}</p>
+            <p className="text-xs text-text-secondary tabular-financial">
+              {incomeCount} {incomeCount === 1 ? "recebimento" : "recebimentos"}
+            </p>
           </div>
-          <div className="text-xs text-muted-foreground mt-1">
-            {incomeCount} {incomeCount === 1 ? "recebimento" : "recebimentos"}
-          </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
-      {/* 2. Despesas - Apple Liquid Glass */}
-      <div className="relative rounded-2xl border border-white/[0.08] bg-card/90 p-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.4)] flex flex-col justify-between overflow-hidden transition-colors duration-200 hover:border-white/20 hover:bg-card/95">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-rose-500/40 to-transparent" />
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            Despesas
-          </span>
-          <div className="size-7 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center">
-            <ArrowDown className="w-3.5 h-3.5 text-rose-400" />
+      <Card variant="glass" size="sm" className="py-4 justify-between">
+        <CardContent className="px-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-field-label">Despesas</span>
+            <div className="size-8 rounded-xl bg-expense-soft border border-expense-border flex items-center justify-center text-expense shrink-0">
+              <ArrowDown className="size-4" />
+            </div>
           </div>
-        </div>
-        <div>
-          <div className="text-xl md:text-2xl font-bold tracking-tight text-rose-400 tabular-nums">
-            {formatCurrency(totalExpense)}
+          <div className="space-y-1">
+            <p className="text-metric tabular-financial text-expense">{formatCurrency(totalExpense)}</p>
+            <p className="text-xs text-text-secondary tabular-financial">
+              {expenseCount} {expenseCount === 1 ? "despesa" : "despesas"}
+            </p>
           </div>
-          <div className="text-xs text-muted-foreground mt-1">
-            {expenseCount} {expenseCount === 1 ? "despesa" : "despesas"}
-          </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
-      {/* 3. Saldo Líquido - Apple Liquid Glass */}
-      <div className="relative rounded-2xl border border-white/[0.08] bg-card/90 p-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.4)] flex flex-col justify-between overflow-hidden transition-colors duration-200 hover:border-white/20 hover:bg-card/95">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            Saldo Líquido
-          </span>
-          <div className="size-7 rounded-xl bg-white/[0.05] border border-white/[0.08] flex items-center justify-center">
-            <Scale className="w-3.5 h-3.5 text-muted-foreground" />
+      <Card variant="glass" size="sm" className="py-4 justify-between">
+        <CardContent className="px-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-field-label">Saldo Líquido</span>
+            <div className="size-8 rounded-xl bg-info-soft border border-info-border flex items-center justify-center text-info shrink-0">
+              <Scale className="size-4" />
+            </div>
           </div>
-        </div>
-        <div>
-          <div className="text-xl md:text-2xl font-bold tracking-tight text-foreground tabular-nums">
-            {formatCurrency(netBalance)}
+          <div className="space-y-1">
+            <p
+              className={cn(
+                "text-metric tabular-financial",
+                netBalance > 0 ? "text-income" : netBalance < 0 ? "text-expense" : "text-foreground",
+              )}
+            >
+              {formatCurrency(netBalance)}
+            </p>
+            <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-text-secondary">
+              <span>{netBalance >= 0 ? "Superávit no período" : "Déficit no período"}</span>
+              {totalPending > 0 ? (
+                <span className="text-warning font-medium tabular-financial">
+                  {formatCurrency(totalPending)} pendente
+                </span>
+              ) : null}
+            </div>
           </div>
-          <div className="text-xs text-muted-foreground mt-1">
-            {netBalance >= 0 ? "Superávit no período" : "Déficit no período"}
-          </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

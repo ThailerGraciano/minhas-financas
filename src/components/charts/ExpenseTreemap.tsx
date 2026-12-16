@@ -1,13 +1,27 @@
 "use client";
 
-import { TreemapDataSets, TreemapNode } from "@/app/actions/dashboard";
+import type { TreemapDataSets, TreemapNode } from "@/app/actions/dashboard";
 import { CategoryIcon } from "@/components/category-icon";
+import { ChartEmptyState } from "@/components/charts/chart-theme";
+import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { MASKED_CURRENCY, formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { hierarchy, HierarchyRectangularNode, treemap } from "d3-hierarchy";
 import { ChevronRight, ZoomIn } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { useMeasure } from "react-use";
+
+export type { TreemapDataSets, TreemapNode };
+
+export type TreemapMode = "expense" | "income";
+
+export interface CategoryTreemapProps {
+  data: TreemapDataSets;
+  showBalance?: boolean;
+  mode?: TreemapMode;
+}
 
 interface ExpenseTreemapProps {
   data: TreemapDataSets;
@@ -21,71 +35,115 @@ interface PaletteItem {
   badge: string;
 }
 
-// Consistent harmonic palettes for categories
-const COLOR_PALETTES: PaletteItem[] = [
+const EXPENSE_PALETTES: readonly PaletteItem[] = [
   {
-    bg: "bg-gradient-to-br from-blue-500/15 via-blue-500/5 to-transparent",
-    border: "border-blue-500/25 hover:border-blue-500/50",
-    text: "text-blue-400",
-    badge: "bg-blue-500/15 text-blue-300 border-blue-500/30",
+    bg: "bg-primary/12",
+    border: "border-primary/30 hover:border-primary/60",
+    text: "text-primary",
+    badge: "bg-primary/18 text-primary border-primary/35",
   },
   {
-    bg: "bg-gradient-to-br from-emerald-500/15 via-emerald-500/5 to-transparent",
-    border: "border-emerald-500/25 hover:border-emerald-500/50",
-    text: "text-emerald-400",
-    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    bg: "bg-info/12",
+    border: "border-info/30 hover:border-info/60",
+    text: "text-info",
+    badge: "bg-info/18 text-info border-info/35",
   },
   {
-    bg: "bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent",
-    border: "border-amber-500/25 hover:border-amber-500/50",
-    text: "text-amber-400",
-    badge: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    bg: "bg-expense/12",
+    border: "border-expense/30 hover:border-expense/60",
+    text: "text-expense",
+    badge: "bg-expense/18 text-expense border-expense/35",
   },
   {
-    bg: "bg-gradient-to-br from-purple-500/15 via-purple-500/5 to-transparent",
-    border: "border-purple-500/25 hover:border-purple-500/50",
-    text: "text-purple-400",
-    badge: "bg-purple-500/15 text-purple-300 border-purple-500/30",
+    bg: "bg-warning/12",
+    border: "border-warning/30 hover:border-warning/60",
+    text: "text-warning",
+    badge: "bg-warning/18 text-warning border-warning/35",
   },
   {
-    bg: "bg-gradient-to-br from-rose-500/15 via-rose-500/5 to-transparent",
-    border: "border-rose-500/25 hover:border-rose-500/50",
-    text: "text-rose-400",
-    badge: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+    bg: "bg-aurora-mint/12",
+    border: "border-aurora-mint/30 hover:border-aurora-mint/60",
+    text: "text-aurora-mint",
+    badge: "bg-aurora-mint/18 text-aurora-mint border-aurora-mint/35",
   },
   {
-    bg: "bg-gradient-to-br from-orange-500/15 via-orange-500/5 to-transparent",
-    border: "border-orange-500/25 hover:border-orange-500/50",
-    text: "text-orange-400",
-    badge: "bg-orange-500/15 text-orange-300 border-orange-500/30",
+    bg: "bg-chart-7/12",
+    border: "border-chart-7/30 hover:border-chart-7/60",
+    text: "text-chart-7",
+    badge: "bg-chart-7/18 text-chart-7 border-chart-7/35",
   },
   {
-    bg: "bg-gradient-to-br from-cyan-500/15 via-cyan-500/5 to-transparent",
-    border: "border-cyan-500/25 hover:border-cyan-500/50",
-    text: "text-cyan-400",
-    badge: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
+    bg: "bg-chart-8/12",
+    border: "border-chart-8/30 hover:border-chart-8/60",
+    text: "text-chart-8",
+    badge: "bg-chart-8/18 text-chart-8 border-chart-8/35",
   },
   {
-    bg: "bg-gradient-to-br from-indigo-500/15 via-indigo-500/5 to-transparent",
-    border: "border-indigo-500/25 hover:border-indigo-500/50",
-    text: "text-indigo-400",
-    badge: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+    bg: "bg-chart-9/12",
+    border: "border-chart-9/30 hover:border-chart-9/60",
+    text: "text-chart-9",
+    badge: "bg-chart-9/18 text-chart-9 border-chart-9/35",
   },
 ];
 
-const stringToColorPalette = (str: string): PaletteItem => {
+const INCOME_PALETTES: readonly PaletteItem[] = [
+  {
+    bg: "bg-income/12",
+    border: "border-income/30 hover:border-income/60",
+    text: "text-income",
+    badge: "bg-income/18 text-income border-income/35",
+  },
+  {
+    bg: "bg-aurora-mint/12",
+    border: "border-aurora-mint/30 hover:border-aurora-mint/60",
+    text: "text-aurora-mint",
+    badge: "bg-aurora-mint/18 text-aurora-mint border-aurora-mint/35",
+  },
+  {
+    bg: "bg-info/12",
+    border: "border-info/30 hover:border-info/60",
+    text: "text-info",
+    badge: "bg-info/18 text-info border-info/35",
+  },
+  {
+    bg: "bg-primary/12",
+    border: "border-primary/30 hover:border-primary/60",
+    text: "text-primary",
+    badge: "bg-primary/18 text-primary border-primary/35",
+  },
+  {
+    bg: "bg-chart-8/12",
+    border: "border-chart-8/30 hover:border-chart-8/60",
+    text: "text-chart-8",
+    badge: "bg-chart-8/18 text-chart-8 border-chart-8/35",
+  },
+  {
+    bg: "bg-warning/12",
+    border: "border-warning/30 hover:border-warning/60",
+    text: "text-warning",
+    badge: "bg-warning/18 text-warning border-warning/35",
+  },
+  {
+    bg: "bg-chart-7/12",
+    border: "border-chart-7/30 hover:border-chart-7/60",
+    text: "text-chart-7",
+    badge: "bg-chart-7/18 text-chart-7 border-chart-7/35",
+  },
+];
+
+const stringToColorPalette = (str: string, palettes: readonly PaletteItem[]): PaletteItem => {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
     hash = str.charCodeAt(i) + ((hash << 5) - hash);
   }
-  return COLOR_PALETTES[Math.abs(hash) % COLOR_PALETTES.length];
+  return palettes[Math.abs(hash) % palettes.length];
 };
 
 const isTreemapDatasetKey = (key: string): key is keyof TreemapDataSets => {
   return key === "all" || key === "variable" || key === "installment" || key === "fixed";
 };
 
-export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps) {
+export function CategoryTreemap({ data, showBalance = true, mode = "expense" }: CategoryTreemapProps) {
   const [ref, { width, height }] = useMeasure<HTMLDivElement>();
 
   const [filterType, setFilterType] = useState<keyof TreemapDataSets>("all");
@@ -112,7 +170,6 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
       .sum((d) => d.value || 0)
       .sort((a, b) => (b.value || 0) - (a.value || 0));
 
-    // d3 treemap: generates rectangular blocks strictly proportional to node.value
     const tree = treemap<TreemapNode>().size([width, safeHeight]).padding(2).paddingInner(2);
 
     return tree(h);
@@ -131,46 +188,42 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
     setCurrentRoot(newPath[index].data);
   };
 
-  const formatCurrency = (val: number) => {
-    if (!showBalance) return "••••••";
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
-  };
+  const displayAmount = (val: number) => (showBalance ? formatCurrency(val) : MASKED_CURRENCY);
 
   const totalValue = root?.value || 0;
+  const isIncome = mode === "income";
+  const palettes = isIncome ? INCOME_PALETTES : EXPENSE_PALETTES;
 
   return (
-    <div className="flex flex-col w-full space-y-4">
-      {/* Header controls: Breadcrumbs + Total + Filter */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        {/* Breadcrumb path */}
-        <div className="flex items-center space-x-1.5 text-xs sm:text-sm text-muted-foreground overflow-x-auto pb-1 shrink-0">
+    <div className="flex w-full flex-col space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex shrink-0 items-center space-x-1.5 overflow-x-auto pb-1 text-xs sm:text-sm text-text-secondary">
           {path.map((step, index) => (
             <React.Fragment key={`${step.name}-${index}`}>
               <button
                 type="button"
                 onClick={() => handleBreadcrumbClick(index)}
                 className={cn(
-                  "hover:text-foreground transition-colors whitespace-nowrap px-1.5 py-0.5 rounded-md",
+                  "cursor-pointer whitespace-nowrap rounded-lg px-2 py-0.5 transition-colors",
                   index === path.length - 1
-                    ? "font-semibold text-foreground bg-white/5"
-                    : "text-muted-foreground hover:bg-white/5",
+                    ? "bg-surface-interactive font-semibold text-foreground"
+                    : "text-text-secondary hover:bg-surface-interactive/60 hover:text-foreground",
                 )}
               >
                 {step.name}
               </button>
-              {index < path.length - 1 && <ChevronRight className="w-3.5 h-3.5 shrink-0 text-muted-foreground/60" />}
+              {index < path.length - 1 && <ChevronRight className="size-3.5 shrink-0 text-text-muted" />}
             </React.Fragment>
           ))}
 
           {totalValue > 0 && (
-            <span className="text-xs text-muted-foreground font-medium pl-2 hidden sm:inline">
-              ({formatCurrency(totalValue)})
-            </span>
+            <Badge variant="outline" className="tabular-financial hidden sm:inline-flex">
+              {displayAmount(totalValue)}
+            </Badge>
           )}
         </div>
 
-        {/* Filter selector */}
-        <div className="w-[150px] sm:w-[170px]">
+        <div className="w-[165px] sm:w-[185px]">
           <Select
             value={filterType}
             onValueChange={(val) => {
@@ -179,11 +232,11 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
               }
             }}
           >
-            <SelectTrigger className="h-9 text-xs">
+            <SelectTrigger size="sm" className="w-full text-xs">
               <SelectValue placeholder="Filtro" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todas as Despesas</SelectItem>
+              <SelectItem value="all">{isIncome ? "Todas as Receitas" : "Todas as Despesas"}</SelectItem>
               <SelectItem value="variable">Apenas Variáveis</SelectItem>
               <SelectItem value="installment">Apenas Parceladas</SelectItem>
               <SelectItem value="fixed">Apenas Fixas</SelectItem>
@@ -192,10 +245,9 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
         </div>
       </div>
 
-      {/* Treemap Container: Strictly proportional area layout via d3 */}
       <div
         ref={ref}
-        className="relative w-full h-[400px] sm:h-[480px] rounded-2xl overflow-hidden bg-background/50 border border-white/5 p-1"
+        className="surface-base relative h-[400px] w-full overflow-hidden rounded-2xl p-1 sm:h-[480px]"
       >
         {root &&
           root.children &&
@@ -204,12 +256,11 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
             const nodeWidth = Math.max(0, node.x1 - node.x0);
             const nodeHeight = Math.max(0, node.y1 - node.y0);
 
-            // Skip degenerate nodes
             if (nodeWidth < 4 || nodeHeight < 4) return null;
 
             const hasChildren = Boolean(node.data.children && node.data.children.length > 0);
             const colorName = path.length === 1 ? node.data.name : path[1]?.name || node.data.name;
-            const style = stringToColorPalette(colorName);
+            const style = stringToColorPalette(colorName, palettes);
 
             const percent = totalValue > 0 && node.value ? Math.round((node.value / totalValue) * 100) : 0;
             const percentText = percent > 0 ? `${percent}%` : null;
@@ -222,11 +273,11 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
               <div
                 key={node.data.id || `${node.data.name}-${i}`}
                 onClick={() => handleNodeClick(node)}
-                title={`${node.data.name}: ${formatCurrency(node.value || 0)}${percentText ? ` (${percentText})` : ""}${hasChildren ? " — Clique para detalhar" : ""}`}
+                title={`${node.data.name}: ${displayAmount(node.value || 0)}${percentText ? ` (${percentText})` : ""}${hasChildren ? " — Clique para detalhar" : ""}`}
                 className={cn(
-                  "absolute rounded-xl transition-[transform,box-shadow] duration-200 border overflow-hidden flex flex-col justify-between select-none shadow-sm",
+                  "absolute flex select-none flex-col justify-between overflow-hidden rounded-xl border transition-[transform,border-color,box-shadow] duration-200",
                   isBig ? "p-2 sm:p-2.5" : isMedium ? "p-1.5 sm:p-2" : "p-1",
-                  hasChildren ? "cursor-pointer hover:scale-[1.01] hover:z-10 hover:shadow-md" : "cursor-default",
+                  hasChildren ? "cursor-pointer hover:z-10 hover:scale-[1.01]" : "cursor-default",
                   style.bg,
                   style.border,
                 )}
@@ -237,17 +288,16 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
                   height: nodeHeight,
                 }}
               >
-                {/* Large tile content */}
                 {isBig ? (
                   <>
-                    <div className="flex items-start gap-1.5 w-full min-w-0">
+                    <div className="flex w-full min-w-0 items-start gap-1.5">
                       {nodeWidth >= 115 && (
-                        <CategoryIcon name={node.data.name} className="w-4 h-4 shrink-0 mt-0.5 opacity-80" />
+                        <CategoryIcon name={node.data.name} className={cn("mt-0.5 size-4 shrink-0 opacity-90", style.text)} />
                       )}
-                      <div className="flex flex-col min-w-0 flex-1">
+                      <div className="flex min-w-0 flex-1 flex-col">
                         <span
                           className={cn(
-                            "font-bold text-xs sm:text-sm leading-snug break-words",
+                            "break-words text-xs sm:text-sm font-bold leading-snug",
                             nodeHeight >= 70 ? "line-clamp-2" : "truncate",
                             style.text,
                           )}
@@ -255,7 +305,7 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
                           {node.data.name}
                         </span>
                         {nodeHeight >= 110 && hasChildren && node.data.children && node.data.children.length > 0 && (
-                          <span className="text-[10px] text-muted-foreground/70 font-medium mt-0.5 truncate">
+                          <span className="mt-0.5 truncate text-xs font-medium text-text-secondary">
                             {node.data.children.length}{" "}
                             {node.data.children.length === 1 ? "subcategoria" : "subcategorias"}
                           </span>
@@ -263,16 +313,16 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
                       </div>
                     </div>
 
-                    <div className="flex items-end justify-between gap-1.5 mt-auto pt-1 w-full">
-                      <span className="font-black text-xs sm:text-sm md:text-base tracking-tight text-foreground truncate min-w-0">
-                        {formatCurrency(node.value || 0)}
+                    <div className="mt-auto flex w-full items-end justify-between gap-1.5 pt-1">
+                      <span className="tabular-financial min-w-0 truncate text-xs sm:text-sm md:text-base font-bold tracking-tight text-foreground">
+                        {displayAmount(node.value || 0)}
                       </span>
-                      <div className="flex items-center gap-1 shrink-0 ml-auto">
-                        {hasChildren && <ZoomIn className="w-3.5 h-3.5 text-muted-foreground/70 shrink-0" />}
+                      <div className="ml-auto flex shrink-0 items-center gap-1">
+                        {hasChildren && <ZoomIn className="size-3.5 shrink-0 text-text-secondary" />}
                         {percentText && (
                           <span
                             className={cn(
-                              "font-bold text-[10px] sm:text-xs px-1.5 py-0.5 rounded-md border shrink-0",
+                              "tabular-financial shrink-0 rounded-md border px-1.5 py-0.5 text-xs font-bold leading-none",
                               style.badge,
                             )}
                           >
@@ -283,12 +333,11 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
                     </div>
                   </>
                 ) : isMedium ? (
-                  /* Medium tile content */
-                  <div className="flex flex-col justify-between h-full w-full">
+                  <div className="flex h-full w-full flex-col justify-between">
                     <div className="w-full min-w-0">
                       <span
                         className={cn(
-                          "font-bold text-[11px] sm:text-xs leading-tight break-words block",
+                          "block break-words text-xs font-bold leading-tight",
                           nodeHeight >= 50 ? "line-clamp-2" : "truncate",
                           style.text,
                         )}
@@ -296,16 +345,16 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
                         {node.data.name}
                       </span>
                     </div>
-                    <div className="flex items-end justify-between gap-1 mt-auto w-full pt-0.5">
-                      <span className="font-bold text-[10px] sm:text-[11px] text-foreground tracking-tight truncate min-w-0">
-                        {formatCurrency(node.value || 0)}
+                    <div className="mt-auto flex w-full items-end justify-between gap-1 pt-0.5">
+                      <span className="tabular-financial min-w-0 truncate text-xs font-bold tracking-tight text-foreground">
+                        {displayAmount(node.value || 0)}
                       </span>
-                      <div className="flex items-center gap-1 shrink-0 ml-auto">
-                        {hasChildren && <ZoomIn className="w-3 h-3 text-muted-foreground/60 shrink-0" />}
+                      <div className="ml-auto flex shrink-0 items-center gap-1">
+                        {hasChildren && <ZoomIn className="size-3 shrink-0 text-text-secondary" />}
                         {percentText && (
                           <span
                             className={cn(
-                              "font-bold text-[9px] sm:text-[10px] px-1 py-0.5 rounded border shrink-0 leading-none",
+                              "tabular-financial shrink-0 rounded border px-1 py-0.5 text-[10px] font-bold leading-none",
                               style.badge,
                             )}
                           >
@@ -316,31 +365,27 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
                     </div>
                   </div>
                 ) : isSmall ? (
-                  /* Small tile content */
-                  <div className="flex flex-col justify-between h-full w-full">
-                    <span
-                      className={cn("font-medium text-[9px] sm:text-[10px] leading-tight truncate w-full", style.text)}
-                    >
+                  <div className="flex h-full w-full flex-col justify-between">
+                    <span className={cn("w-full truncate text-[10px] font-medium leading-tight", style.text)}>
                       {node.data.name}
                     </span>
-                    <div className="flex items-end justify-between gap-0.5 mt-auto w-full">
+                    <div className="mt-auto flex w-full items-end justify-between gap-0.5">
                       {nodeWidth >= 55 && nodeHeight >= 36 ? (
-                        <span className="text-[8px] sm:text-[9px] font-bold text-foreground truncate min-w-0">
-                          {formatCurrency(node.value || 0)}
+                        <span className="tabular-financial min-w-0 truncate text-[9px] font-bold text-foreground">
+                          {displayAmount(node.value || 0)}
                         </span>
                       ) : null}
                       {percentText && (
-                        <span className="text-[8px] sm:text-[9px] font-bold text-muted-foreground ml-auto shrink-0 leading-none">
+                        <span className="tabular-financial ml-auto shrink-0 text-[9px] font-bold leading-none text-text-secondary">
                           {percentText}
                         </span>
                       )}
                     </div>
                   </div>
                 ) : (
-                  /* Micro tile */
-                  <div className="flex items-end justify-end h-full w-full p-0.5">
+                  <div className="flex h-full w-full items-end justify-end p-0.5">
                     {percentText && (
-                      <span className="text-[7px] sm:text-[8px] font-bold text-muted-foreground/80 leading-none">
+                      <span className="tabular-financial text-[8px] font-bold leading-none text-text-muted">
                         {percentText}
                       </span>
                     )}
@@ -350,19 +395,31 @@ export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps
             );
           })}
 
-        {/* Empty state or loading */}
         {root && (!root.children || root.children.length === 0 || totalValue === 0) && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground text-sm border border-dashed border-white/10 rounded-xl gap-2 p-4 text-center">
-            <p>Nenhuma despesa para exibir neste período.</p>
+          <div className="absolute inset-0 flex items-center justify-center p-4">
+            <ChartEmptyState
+              surface="transparent"
+              title={isIncome ? "Nenhuma receita neste período" : "Nenhuma despesa neste período"}
+              description={
+                isIncome
+                  ? "Não há receitas registradas para este filtro na competência."
+                  : "Não há despesas registradas para este filtro na competência."
+              }
+              className="border-none"
+            />
           </div>
         )}
 
         {!root && (
-          <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-xs">
-            <span className="animate-pulse">Carregando mapa de despesas...</span>
+          <div className="absolute inset-0 flex items-center justify-center p-4">
+            <Skeleton variant="card" className="size-full" />
           </div>
         )}
       </div>
     </div>
   );
+}
+
+export function ExpenseTreemap({ data, showBalance = true }: ExpenseTreemapProps) {
+  return <CategoryTreemap data={data} showBalance={showBalance} mode="expense" />;
 }

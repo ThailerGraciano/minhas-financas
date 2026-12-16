@@ -3,7 +3,6 @@ import { type TransactionTab } from "@/components/transaction-theme";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { orderByMostUsedCategory } from "@/lib/category-utils";
-import { cn } from "@/lib/utils";
 import { ReceiptText } from "lucide-react";
 import React from "react";
 import { AccountSelect } from "./account-select";
@@ -55,10 +54,12 @@ export const DetailsCard = React.memo(function DetailsCard({
     <GlassCard className="space-y-4">
       <Field label="Descrição" required fieldName="description" error={errors?.description}>
         <div className="relative">
-          <ReceiptText className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <ReceiptText className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-text-muted pointer-events-none" />
           <Input
             value={description}
             onChange={(e) => onDescriptionChange(e.target.value)}
+            inputSize="lg"
+            state={errors?.description ? "error" : "default"}
             aria-invalid={Boolean(errors?.description) || undefined}
             placeholder={
               tab === "expense"
@@ -67,13 +68,7 @@ export const DetailsCard = React.memo(function DetailsCard({
                   ? "Ex: Salário, Rendimentos..."
                   : "Ex: PIX entre contas..."
             }
-            className={cn(
-              "h-11 pl-10 rounded-xl bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground placeholder:text-muted-foreground transition-colors duration-200",
-              errors?.description && "border-destructive/80 ring-1 ring-destructive/40 hover:border-destructive",
-            )}
-            style={{
-              boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.04)",
-            }}
+            className="pl-10"
           />
         </div>
       </Field>
@@ -85,23 +80,13 @@ export const DetailsCard = React.memo(function DetailsCard({
               <Select value={categoryId} onValueChange={onCategoryChange}>
                 <SelectTrigger
                   aria-invalid={Boolean(errors?.categoryId) || undefined}
-                  className={cn(
-                    "w-full flex-1 !h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-colors duration-200",
-                    errors?.categoryId && "border-destructive/80 ring-1 ring-destructive/40 hover:border-destructive",
-                  )}
-                  style={{
-                    boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.04)",
-                  }}
+                  className="w-full flex-1 h-11"
                 >
                   <SelectValue placeholder="Selecionar" />
                 </SelectTrigger>
-                <SelectContent className="z-[120] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)]">
+                <SelectContent className="z-[120]">
                   {orderedCategories.map((item: Category) => (
-                    <SelectItem
-                      key={item.id}
-                      value={String(item.id)}
-                      className="hover:bg-white/[0.08] focus:bg-white/[0.10] text-popover-foreground rounded-lg cursor-pointer"
-                    >
+                    <SelectItem key={item.id} value={String(item.id)}>
                       {item.name}
                     </SelectItem>
                   ))}
@@ -109,7 +94,7 @@ export const DetailsCard = React.memo(function DetailsCard({
               </Select>
               <QuickCategoryDialog
                 type={tab === "income" ? "income" : "expense"}
-                triggerClassName="!h-11 !w-11 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.10] text-muted-foreground hover:text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] cursor-pointer"
+                triggerClassName="size-11"
                 onSuccess={onQuickCategoryCreated}
               />
             </div>
@@ -120,23 +105,13 @@ export const DetailsCard = React.memo(function DetailsCard({
               <Select value={subcategoryId} onValueChange={onSubcategoryChange} disabled={!categoryId}>
                 <SelectTrigger
                   aria-invalid={Boolean(errors?.subcategoryId) || undefined}
-                  className={cn(
-                    "w-full flex-1 !h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed",
-                    errors?.subcategoryId && "border-destructive/80 ring-1 ring-destructive/40 hover:border-destructive",
-                  )}
-                  style={{
-                    boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.04)",
-                  }}
+                  className="w-full flex-1 h-11"
                 >
                   <SelectValue placeholder="Selecionar" />
                 </SelectTrigger>
-                <SelectContent className="z-[120] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)]">
+                <SelectContent className="z-[120]">
                   {subcategories.map((item) => (
-                    <SelectItem
-                      key={item.id}
-                      value={String(item.id)}
-                      className="hover:bg-white/[0.08] focus:bg-white/[0.10] text-popover-foreground rounded-lg cursor-pointer"
-                    >
+                    <SelectItem key={item.id} value={String(item.id)}>
                       {item.name}
                     </SelectItem>
                   ))}
@@ -148,7 +123,7 @@ export const DetailsCard = React.memo(function DetailsCard({
                   isSubcategoryMode={true}
                   parentCategoryId={categoryId}
                   parentCategoryName={selectedCategory?.name}
-                  triggerClassName="!h-11 !w-11 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.10] text-[#A7B3C5] hover:text-[#F2F5FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] cursor-pointer"
+                  triggerClassName="size-11"
                   onSuccess={onQuickCategoryCreated}
                 />
               ) : null}
@@ -157,7 +132,13 @@ export const DetailsCard = React.memo(function DetailsCard({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Conta de origem (Sai)" required fieldName="originId" error={errors?.originId}>
+          <Field
+            label="Conta de origem (Sai)"
+            required
+            fieldName="originId"
+            error={errors?.originId}
+            className="min-w-0"
+          >
             <AccountSelect
               value={originId}
               onChange={onOriginChange}
@@ -165,7 +146,13 @@ export const DetailsCard = React.memo(function DetailsCard({
               invalid={Boolean(errors?.originId)}
             />
           </Field>
-          <Field label="Conta de destino (Entra)" required fieldName="destinationId" error={errors?.destinationId}>
+          <Field
+            label="Conta de destino (Entra)"
+            required
+            fieldName="destinationId"
+            error={errors?.destinationId}
+            className="min-w-0"
+          >
             <AccountSelect
               value={destinationId}
               onChange={onDestinationChange}

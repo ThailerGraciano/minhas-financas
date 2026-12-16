@@ -17,9 +17,5 @@ export default async function ImportOpenFinancePage() {
 
   const overview = await getOpenFinanceOverview();
 
-  return (
-    <div className="container mx-auto px-0 py-4 md:p-8">
-      <OpenFinanceHub initialData={overview} />
-    </div>
-  );
+  return <OpenFinanceHub initialData={overview} />;
 }

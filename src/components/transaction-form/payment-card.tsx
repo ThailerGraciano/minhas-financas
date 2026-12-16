@@ -5,14 +5,12 @@ import { type AccentColorConfig, type TransactionTab } from "@/components/transa
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SelectableCard } from "@/components/ui/selectable-card";
+import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CreditCard, Landmark } from "lucide-react";
 import React from "react";
-
-const money = (value: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value || 0);
 
 export interface PaymentCardProps {
   tab: TransactionTab;
@@ -60,10 +58,10 @@ export const PaymentCard = React.memo(function PaymentCard({
       {tab === "expense" && (
         <>
           <div>
-            <Label className="text-xs font-medium text-muted-foreground">
+            <Label className="text-xs font-medium text-text-secondary">
               Forma de liquidação
             </Label>
-            <div className="mt-2 grid grid-cols-2 gap-3">
+            <div role="radiogroup" aria-label="Forma de liquidação" className="mt-2 grid grid-cols-2 gap-3">
               <SelectableCard
                 icon={<Landmark />}
                 title="Conta"
@@ -99,16 +97,16 @@ export const PaymentCard = React.memo(function PaymentCard({
                 fieldName="cardId"
                 error={errors?.cardId}
                 label={
-                  <span className="flex items-center justify-between w-full">
+                  <span className="flex items-center justify-between w-full gap-2">
                     <span>
                       Cartão de crédito
-                      <span className="text-destructive ml-0.5" aria-hidden="true">
+                      <span className="text-expense ml-0.5" aria-hidden="true">
                         *
                       </span>
                     </span>
                     {card && (
-                      <span className="font-medium text-success">
-                        Limite: {money(Number(card.creditLimit))}
+                      <span className="font-medium text-income tabular-financial">
+                        Limite: {formatCurrency(Number(card.creditLimit))}
                       </span>
                     )}
                   </span>
@@ -117,26 +115,16 @@ export const PaymentCard = React.memo(function PaymentCard({
                 <Select value={cardId} onValueChange={onCardChange}>
                   <SelectTrigger
                     aria-invalid={Boolean(errors?.cardId) || undefined}
-                    className={cn(
-                      "w-full !h-11 rounded-xl px-3.5 bg-input/90 hover:bg-input border-border hover:border-white/20 text-foreground transition-colors duration-200",
-                      errors?.cardId && "border-destructive/80 ring-1 ring-destructive/40 hover:border-destructive",
-                    )}
-                    style={{
-                      boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.04)",
-                    }}
+                    className="w-full min-w-0 h-11 overflow-hidden [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:flex-1 [&_[data-slot=select-value]]:overflow-hidden"
                   >
                     <SelectValue placeholder="Selecionar cartão" />
                   </SelectTrigger>
-                  <SelectContent className="z-[120] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.6)]">
+                  <SelectContent className="z-[120]">
                     {creditCards.map((item: Card) => (
-                      <SelectItem
-                        key={item.id}
-                        value={String(item.id)}
-                        className="hover:bg-white/[0.08] focus:bg-white/[0.10] text-popover-foreground rounded-lg cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between w-full gap-2">
-                          <span>{item.name}</span>
-                          <span className="text-xs text-muted-foreground">
+                      <SelectItem key={item.id} value={String(item.id)}>
+                        <div className="flex items-center justify-between w-full min-w-0 gap-2">
+                          <span className="truncate min-w-0 flex-1">{item.name}</span>
+                          <span className="text-xs text-text-secondary tabular-financial shrink-0">
                             Fecha dia {item.closingDay} • Vence dia {item.dueDay}
                           </span>
                         </div>
@@ -151,18 +139,22 @@ export const PaymentCard = React.memo(function PaymentCard({
                   <div
                     className={cn(
                       "flex justify-between text-xs mb-2 font-medium",
-                      errors?.invoiceMonth ? "text-destructive" : "text-muted-foreground",
+                      errors?.invoiceMonth ? "text-expense" : "text-text-secondary",
                     )}
                   >
                     <span>
                       Fatura de lançamento
-                      <span className="text-destructive ml-0.5" aria-hidden="true">
+                      <span className="text-expense ml-0.5" aria-hidden="true">
                         *
                       </span>
                     </span>
-                    <span className="text-muted-foreground/80">Fecha dia {card.closingDay}</span>
+                    <span className="text-text-muted tabular-financial">Fecha dia {card.closingDay}</span>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div
+                    role="radiogroup"
+                    aria-label="Fatura de lançamento"
+                    className="grid grid-cols-2 sm:grid-cols-4 gap-2.5"
+                  >
                     {invoiceOptions.map((month) => {
                       const value = format(month, "yyyy-MM");
                       const isSelected = invoiceMonth === value;
@@ -170,30 +162,33 @@ export const PaymentCard = React.memo(function PaymentCard({
                         <button
                           key={value}
                           type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          data-selected={isSelected || undefined}
                           onClick={() => onInvoiceMonthChange(value)}
-                          className="relative flex flex-col items-center justify-center rounded-2xl border p-2.5 text-sm font-semibold capitalize transition-colors duration-200 cursor-pointer overflow-hidden"
+                          className={cn(
+                            "surface-glass-interactive relative flex flex-col items-center justify-center rounded-2xl p-2.5 text-sm font-semibold capitalize cursor-pointer overflow-hidden outline-none",
+                            isSelected
+                              ? "text-foreground"
+                              : errors?.invoiceMonth
+                                ? "border-expense/70 text-text-secondary hover:text-foreground"
+                                : "text-text-secondary hover:text-foreground",
+                          )}
                           style={
                             isSelected
                               ? {
                                   borderColor: accent.border,
-                                  background: `linear-gradient(145deg, ${accent.elevatedBg} 0%, rgba(14, 14, 20, 0.90) 100%)`,
-                                  color: "var(--foreground)",
-                                  boxShadow: `inset 0 1px 1px 0 rgba(255, 255, 255, 0.28), 0 6px 20px -2px ${accent.subtleGlow}`,
+                                  background: `linear-gradient(145deg, ${accent.elevatedBg} 0%, var(--glass-bg-elevated-fallback) 100%)`,
+                                  boxShadow: `inset 0 1px 0 0 rgba(241, 242, 247, 0.16), 0 6px 20px -4px ${accent.glow}`,
                                 }
-                              : {
-                                  borderColor: errors?.invoiceMonth
-                                    ? "rgba(255, 77, 109, 0.65)"
-                                    : "rgba(255, 255, 255, 0.08)",
-                                  background: "linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%), var(--card)",
-                                  color: "var(--muted-foreground)",
-                                  boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.08)",
-                                }
+                              : undefined
                           }
                         >
-                          <span className="font-semibold text-sm">
+                          <div className="glass-rim-top" aria-hidden="true" />
+                          <span className="font-semibold text-sm tabular-financial">
                             {format(month, "MMM/yy", { locale: ptBR })}
                           </span>
-                          <span className="mt-1 block text-xs font-normal normal-case text-muted-foreground">
+                          <span className="mt-1 block text-xs font-normal normal-case text-text-secondary tabular-financial">
                             Vence dia {card.dueDay}
                           </span>
                         </button>
@@ -201,7 +196,7 @@ export const PaymentCard = React.memo(function PaymentCard({
                     })}
                   </div>
                   {errors?.invoiceMonth ? (
-                    <p role="alert" className="mt-2 text-xs font-medium text-destructive">
+                    <p role="alert" className="mt-2 text-xs font-medium text-expense">
                       {errors.invoiceMonth}
                     </p>
                   ) : null}

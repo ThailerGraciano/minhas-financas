@@ -4,16 +4,18 @@ import type { BudgetPillar } from "@/app/actions/budgets";
 import { CategoryIcon } from "@/components/category-icon";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   roundCurrency,
   validateAllocationToIncome,
   type BudgetIncomeSource,
   type BudgetPlanItem,
 } from "@/lib/budget-planner-utils";
+import { formatCurrency, formatPercentage } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { AlertCircle, Banknote, Heart, Link2Off, Sparkles, Target, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -64,9 +66,6 @@ function BudgetItemDetailsForm({
   const [pillar, setPillar] = useState<BudgetPillar>(item.pillar);
   const [incomeSourceId, setIncomeSourceId] = useState<string>(item.incomeSourceId ?? "__none__");
 
-  const formatCurrency = (val: number) =>
-    new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
-
   const targetIncomeId = incomeSourceId === "__none__" ? null : incomeSourceId;
   const candidateAmount = amount && amount > 0 ? roundCurrency(amount) : 0;
 
@@ -115,43 +114,37 @@ function BudgetItemDetailsForm({
   };
 
   return (
-    <form onSubmit={handleApply} className="flex flex-col flex-1 justify-between gap-6 px-4 pb-6 overflow-y-auto">
-      <div className="space-y-5">
+    <form onSubmit={handleApply} className="flex flex-col flex-1 justify-between overflow-hidden">
+      <div className="space-y-5 px-4 sm:px-5 py-4 overflow-y-auto flex-1">
         {/* Identificação da Categoria / Subcategoria */}
-        <div className="bg-white/5 rounded-2xl p-4 border border-white/10 space-y-3">
+        <div className="surface-base rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0 border border-primary/20">
-              <CategoryIcon name={item.categoryIcon || item.categoryName} className="w-5 h-5" />
+            <div className="size-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0 border border-primary/30">
+              <CategoryIcon name={item.categoryIcon || item.categoryName} className="size-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="text-xs text-muted-foreground block truncate">
+              <span className="text-xs text-text-secondary block truncate">
                 {item.subcategoryName ? `Categoria: ${item.categoryName}` : "Categoria Principal"}
               </span>
-              <h4 className="text-base font-bold text-foreground truncate">{item.label}</h4>
+              <h4 className="text-section-title text-foreground truncate">{item.label}</h4>
             </div>
           </div>
 
           {/* Informações de Consumo do Mês */}
-          <div className="pt-2 border-t border-white/5 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Consumo no período:</span>
-              <span className="font-bold text-foreground tabular-nums">
+          <div className="pt-2.5 border-t border-border/60 space-y-2">
+            <div className="flex items-center justify-between text-xs gap-2">
+              <span className="text-text-secondary">Consumo no período:</span>
+              <span className="font-semibold text-foreground tabular-financial">
                 {formatCurrency(item.consumed)} / {formatCurrency(candidateAmount || item.amount)}{" "}
-                <span className="text-muted-foreground font-normal">({utilizationPercent.toFixed(0)}%)</span>
+                <span className="text-text-secondary font-normal">({formatPercentage(utilizationPercent, 0)})</span>
               </span>
             </div>
             <Progress
               value={Math.min(100, Math.max(0, utilizationPercent))}
-              className={cn(
-                "h-1.5 bg-white/10",
-                utilizationPercent >= 100
-                  ? "[&>div]:bg-rose-500"
-                  : utilizationPercent >= 75
-                    ? "[&>div]:bg-amber-500"
-                    : "[&>div]:bg-emerald-500",
-              )}
+              variant={utilizationPercent >= 100 ? "expense" : utilizationPercent >= 75 ? "warning" : "income"}
+              className="h-1.5"
             />
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+            <div className="flex items-center justify-between text-xs text-text-secondary tabular-financial">
               <span>Efetivado: {formatCurrency(item.effective)}</span>
               <span>Pendente / Fatura: {formatCurrency(item.pending)}</span>
             </div>
@@ -160,10 +153,10 @@ function BudgetItemDetailsForm({
 
         {/* Status atual de vínculo com receita */}
         <div className="space-y-2">
-          <Label className="text-xs text-muted-foreground">Receita Vinculada (Origem do Recurso)</Label>
-          <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-white/5 text-xs">
+          <Label className="text-field-label">Receita Vinculada (Origem do Recurso)</Label>
+          <div className="surface-base flex items-center justify-between gap-2 rounded-xl p-3 text-xs">
             <div className="flex items-center gap-2 min-w-0">
-              <Banknote className="w-4 h-4 text-emerald-400 shrink-0" />
+              <Banknote className="size-4 text-income shrink-0" />
               <span className="truncate font-medium text-foreground">
                 {currentLinkedIncome
                   ? `Atualmente em: ${currentLinkedIncome.name}`
@@ -174,18 +167,18 @@ function BudgetItemDetailsForm({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="xs"
                 onClick={handleUnlinkNow}
-                className="h-7 px-2 text-xs text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 shrink-0 cursor-pointer gap-1"
+                className="text-warning hover:text-warning hover:bg-warning-soft shrink-0 gap-1"
               >
-                <Link2Off className="w-3.5 h-3.5" />
+                <Link2Off className="size-3.5" />
                 Desvincular
               </Button>
             )}
           </div>
 
           <Select value={incomeSourceId} onValueChange={setIncomeSourceId}>
-            <SelectTrigger className="h-11 w-full rounded-xl bg-muted/40 border-input">
+            <SelectTrigger className="w-full">
               <SelectValue placeholder="Selecione uma receita de destino..." />
             </SelectTrigger>
             <SelectContent>
@@ -208,8 +201,8 @@ function BudgetItemDetailsForm({
           </Select>
 
           {!validation.valid && (
-            <div className="flex items-start gap-2 rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-300">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2 rounded-xl bg-expense-soft border border-expense-border p-3 text-xs text-expense">
+              <AlertCircle className="size-4 shrink-0 mt-0.5" />
               <span>{validation.reason}</span>
             </div>
           )}
@@ -217,104 +210,108 @@ function BudgetItemDetailsForm({
 
         {/* Edição do Valor Orçado */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label className="text-xs text-muted-foreground">Valor Orçado no Mês (R$)</Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="sheet-budget-amount" className="text-field-label">
+              Valor Orçado no Mês (R$)
+            </Label>
             {targetIncomeId && (
-              <span className="text-[11px] text-muted-foreground tabular-nums">
-                Capacidade na receita:{" "}
-                <strong className="text-emerald-400">{formatCurrency(validation.remainingCapacity)}</strong>
+              <span className="text-xs text-text-secondary tabular-financial">
+                Capacidade:{" "}
+                <strong className="text-income">{formatCurrency(validation.remainingCapacity)}</strong>
               </span>
             )}
           </div>
           <CurrencyInput
+            id="sheet-budget-amount"
             name="amount"
             value={amount}
             onValueChange={setAmount}
+            inputSize="lg"
             placeholder="R$ 0,00"
-            className="h-13 text-xl font-black text-center rounded-xl bg-muted/40 border-input text-foreground"
+            className="text-xl font-bold text-center"
             required
           />
         </div>
 
         {/* Seleção de Pilar */}
         <div className="space-y-2">
-          <Label className="text-xs text-muted-foreground">Pilar (Zero-Based Budgeting)</Label>
+          <Label className="text-field-label">Pilar (Zero-Based Budgeting)</Label>
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
+              aria-pressed={pillar === "needs"}
               onClick={() => setPillar("needs")}
               className={cn(
-                "flex flex-col items-center justify-center p-2.5 rounded-xl border text-center transition-all cursor-pointer gap-1",
+                "flex flex-col items-center justify-center p-2.5 rounded-xl border text-center transition-[color,background-color,border-color,box-shadow] duration-180 cursor-pointer gap-1.5 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35",
                 pillar === "needs"
-                  ? "border-primary bg-primary/10 text-primary shadow-sm ring-1 ring-primary/40"
-                  : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10",
+                  ? "border-primary bg-primary/15 text-primary ring-1 ring-primary/35"
+                  : "surface-base text-text-secondary hover:text-foreground hover:border-glass-border-elevated",
               )}
             >
-              <Heart className="w-4 h-4" />
-              <span className="text-[11px] font-semibold leading-tight">Necessidades</span>
+              <Heart className="size-4" />
+              <span className="text-xs font-semibold leading-tight">Necessidades</span>
             </button>
 
             <button
               type="button"
+              aria-pressed={pillar === "lifestyle"}
               onClick={() => setPillar("lifestyle")}
               className={cn(
-                "flex flex-col items-center justify-center p-2.5 rounded-xl border text-center transition-all cursor-pointer gap-1",
+                "flex flex-col items-center justify-center p-2.5 rounded-xl border text-center transition-[color,background-color,border-color,box-shadow] duration-180 cursor-pointer gap-1.5 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35",
                 pillar === "lifestyle"
-                  ? "border-amber-500 bg-amber-500/10 text-amber-400 shadow-sm ring-1 ring-amber-500/40"
-                  : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10",
+                  ? "border-warning bg-warning-soft text-warning ring-1 ring-warning-border"
+                  : "surface-base text-text-secondary hover:text-foreground hover:border-glass-border-elevated",
               )}
             >
-              <Sparkles className="w-4 h-4" />
-              <span className="text-[11px] font-semibold leading-tight">Estilo de Vida</span>
+              <Sparkles className="size-4" />
+              <span className="text-xs font-semibold leading-tight">Estilo de Vida</span>
             </button>
 
             <button
               type="button"
+              aria-pressed={pillar === "goals"}
               onClick={() => setPillar("goals")}
               className={cn(
-                "flex flex-col items-center justify-center p-2.5 rounded-xl border text-center transition-all cursor-pointer gap-1",
+                "flex flex-col items-center justify-center p-2.5 rounded-xl border text-center transition-[color,background-color,border-color,box-shadow] duration-180 cursor-pointer gap-1.5 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35",
                 pillar === "goals"
-                  ? "border-emerald-500 bg-emerald-500/10 text-emerald-400 shadow-sm ring-1 ring-emerald-500/40"
-                  : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10",
+                  ? "border-income bg-income-soft text-income ring-1 ring-income-border"
+                  : "surface-base text-text-secondary hover:text-foreground hover:border-glass-border-elevated",
               )}
             >
-              <Target className="w-4 h-4" />
-              <span className="text-[11px] font-semibold leading-tight">Metas & Aportes</span>
+              <Target className="size-4" />
+              <span className="text-xs font-semibold leading-tight">Metas & Aportes</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* Ações do Painel */}
-      <div className="flex items-center gap-2 pt-3 border-t border-white/10">
+      <SheetFooter className="flex-row items-center gap-2">
         {item.budgetId && onDeleteItem && (
-          <Button
+          <IconButton
             type="button"
             variant="destructive"
-            size="icon"
+            size="lg"
+            aria-label="Excluir este limite orçamentário"
+            tooltip="Excluir limite"
             onClick={() => onDeleteItem(item)}
-            className="h-11 w-11 rounded-xl shrink-0 cursor-pointer"
-            title="Excluir este limite orçamentário"
           >
-            <Trash2 className="w-4 h-4" />
-          </Button>
+            <Trash2 className="size-4" />
+          </IconButton>
         )}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onClose}
-          className="h-11 rounded-xl border-white/10 flex-1 cursor-pointer"
-        >
+        <Button type="button" variant="outline" size="lg" onClick={onClose} className="flex-1">
           Cancelar
         </Button>
         <Button
           type="submit"
+          variant="default"
+          size="lg"
           disabled={!validation.valid || !candidateAmount || candidateAmount <= 0}
-          className="h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold flex-1 cursor-pointer"
+          className="flex-1"
         >
           Aplicar no Mapa
         </Button>
-      </div>
+      </SheetFooter>
     </form>
   );
 }
@@ -330,13 +327,10 @@ export function BudgetItemDetailsSheet({
 }: BudgetItemDetailsSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="w-full sm:max-w-md bg-card/95 border-l border-white/[0.12] p-0 flex flex-col shadow-2xl"
-      >
-        <SheetHeader className="p-5 pb-2 border-b border-white/5">
-          <SheetTitle className="text-lg font-bold text-foreground">Detalhes e Alocação do Orçamento</SheetTitle>
-          <SheetDescription className="text-xs text-muted-foreground">
+      <SheetContent side="right" className="w-full sm:max-w-md p-0 gap-0 flex flex-col">
+        <SheetHeader className="pr-12">
+          <SheetTitle>Detalhes e Alocação do Orçamento</SheetTitle>
+          <SheetDescription>
             Ajuste o valor orçado, o pilar ou escolha a receita fixa que financiará esta categoria.
           </SheetDescription>
         </SheetHeader>

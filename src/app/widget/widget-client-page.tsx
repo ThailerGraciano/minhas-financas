@@ -7,6 +7,8 @@ import { CategoryIcon } from "@/components/category-icon";
 import { MonthlyFinancialHealth } from "@/components/monthly-financial-health";
 import { TransactionFormDialog } from "@/components/transaction-form-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +17,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
+import { Progress } from "@/components/ui/progress";
+import { MASKED_CURRENCY, formatCurrency, formatPercentage } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import {
   Activity,
@@ -35,7 +41,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 type WidgetFullData = Awaited<ReturnType<typeof getWidgetFullData>>;
@@ -43,9 +49,53 @@ type WidgetView = "budgets" | "health" | "evolution";
 
 const STORAGE_KEY_VIEW = "mf_android_widget_view";
 const STORAGE_KEY_PRIVACY = "mf_android_widget_show_balance";
+const WIDGET_PREFS_EVENT = "mf-widget-prefs-change";
 
 function isValidView(value: string | null): value is WidgetView {
   return value === "budgets" || value === "health" || value === "evolution";
+}
+
+function subscribeWidgetPrefs(listener: () => void): () => void {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === STORAGE_KEY_VIEW || event.key === STORAGE_KEY_PRIVACY) {
+      listener();
+    }
+  };
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener(WIDGET_PREFS_EVENT, listener);
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener(WIDGET_PREFS_EVENT, listener);
+  };
+}
+
+function getStoredPrivacySnapshot(): boolean {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY_PRIVACY);
+    return saved !== null ? saved === "true" : true;
+  } catch {
+    return true;
+  }
+}
+
+function getServerPrivacySnapshot(): boolean {
+  return true;
+}
+
+function getStoredViewSnapshot(): WidgetView {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY_VIEW);
+    return isValidView(saved) ? saved : "budgets";
+  } catch {
+    return "budgets";
+  }
+}
+
+function getServerViewSnapshot(): WidgetView {
+  return "budgets";
 }
 
 export function WidgetClientPage({ initialData }: { initialData: WidgetFullData }) {
@@ -55,22 +105,18 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
 
   const [widgetData, setWidgetData] = useState<WidgetFullData>(initialData);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [showBalance, setShowBalance] = useState<boolean>(() => {
-    if (typeof window !== "undefined") {
-      const savedPrivacy = window.localStorage.getItem(STORAGE_KEY_PRIVACY);
-      if (savedPrivacy !== null) return savedPrivacy === "true";
-    }
-    return true;
-  });
-  const [selectedView, setSelectedView] = useState<WidgetView>(() => {
-    const paramView = searchParams.get("view");
-    if (isValidView(paramView)) return paramView;
-    if (typeof window !== "undefined") {
-      const savedView = window.localStorage.getItem(STORAGE_KEY_VIEW);
-      if (isValidView(savedView)) return savedView;
-    }
-    return "budgets";
-  });
+
+  const showBalance = useSyncExternalStore(
+    subscribeWidgetPrefs,
+    getStoredPrivacySnapshot,
+    getServerPrivacySnapshot,
+  );
+  const storedView = useSyncExternalStore(
+    subscribeWidgetPrefs,
+    getStoredViewSnapshot,
+    getServerViewSnapshot,
+  );
+
   const [onlyBudgeted, setOnlyBudgeted] = useState(false);
   const [expandedCategoryIds, setExpandedCategoryIds] = useState<Record<number, boolean>>({});
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
@@ -78,7 +124,7 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
   const isEmbed = searchParams.get("embed") === "true" || searchParams.get("compact") === "true";
 
   const paramView = searchParams.get("view");
-  const activeView: WidgetView = isValidView(paramView) ? paramView : selectedView;
+  const activeView: WidgetView = isValidView(paramView) ? paramView : storedView;
 
   const expenseTriggerRef = useRef<HTMLButtonElement | null>(null);
   const incomeTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -104,8 +150,12 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
   }, [actionParam, pathname, router, searchParams]);
 
   const handleSelectView = (nextView: WidgetView) => {
-    setSelectedView(nextView);
-    window.localStorage.setItem(STORAGE_KEY_VIEW, nextView);
+    try {
+      window.localStorage.setItem(STORAGE_KEY_VIEW, nextView);
+      window.dispatchEvent(new Event(WIDGET_PREFS_EVENT));
+    } catch {
+      // Ignora falhas de localStorage
+    }
     const params = new URLSearchParams(searchParams.toString());
     params.set("view", nextView);
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
@@ -113,8 +163,12 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
 
   const handleToggleBalance = () => {
     const next = !showBalance;
-    setShowBalance(next);
-    window.localStorage.setItem(STORAGE_KEY_PRIVACY, String(next));
+    try {
+      window.localStorage.setItem(STORAGE_KEY_PRIVACY, String(next));
+      window.dispatchEvent(new Event(WIDGET_PREFS_EVENT));
+    } catch {
+      // Ignora falhas de localStorage
+    }
   };
 
   const refreshData = useCallback(async () => {
@@ -129,20 +183,21 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
     }
   }, [widgetData.month]);
 
-  const formatCurrency = (value: number) => {
-    if (!showBalance) return "••••••";
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-    }).format(value);
-  };
+  const displayCurrency = useCallback(
+    (value: number) => (showBalance ? formatCurrency(value) : MASKED_CURRENCY),
+    [showBalance],
+  );
 
   const copyWidgetLink = async (view: WidgetView) => {
-    const url = `${window.location.origin}/widget?view=${view}`;
-    await navigator.clipboard.writeText(url);
-    setCopiedUrl(view);
-    toast.success("Link do widget copiado!");
-    window.setTimeout(() => setCopiedUrl(null), 2000);
+    try {
+      const url = `${window.location.origin}/widget?view=${view}`;
+      await navigator.clipboard.writeText(url);
+      setCopiedUrl(view);
+      toast.success("Link do widget copiado!");
+      window.setTimeout(() => setCopiedUrl(null), 2000);
+    } catch {
+      toast.error("Não foi possível copiar o link.");
+    }
   };
 
   // Filtra e ordena categorias para a visão de Orçamentos por Categoria
@@ -153,7 +208,6 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
     });
 
     return [...list].sort((a, b) => {
-      // Prioriza categorias com limite definido ordenadas por maior percentual consumido
       if (a.limit > 0 && b.limit === 0) return -1;
       if (a.limit === 0 && b.limit > 0) return 1;
       if (a.limit > 0 && b.limit > 0) {
@@ -183,82 +237,88 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
   return (
     <div
       className={cn(
-        "min-h-screen bg-[#0B0B10] text-foreground flex flex-col gap-3 max-w-xl mx-auto select-none",
-        isEmbed ? "p-1.5 sm:p-2" : "p-2.5 sm:p-4"
+        "min-h-dvh bg-background text-foreground flex flex-col gap-3.5 max-w-xl mx-auto select-none",
+        isEmbed ? "p-2 sm:p-3" : "p-3 sm:p-5",
       )}
     >
+      <h1 className="sr-only">Widget Rápido Minhas Finanças</h1>
+
       {/* =========================================================
           1. HEADER COMPACTO + ACESSO RÁPIDO A TRANSAÇÃO (1 TOQUE)
          ========================================================= */}
-      <div className="bg-card rounded-3xl border border-white/5 p-3.5 sm:p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between gap-2">
+      <Card variant="glass" className="p-4 space-y-3.5">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                 Saldo Operacional
               </span>
-              <Badge
-                variant="outline"
-                className="text-[10px] px-1.5 py-0 h-4 border-primary/25 bg-primary/10 text-primary font-semibold"
-              >
+              <Badge variant="lavender" className="h-5 px-2 text-xs tabular-financial">
                 {widgetData.month}
               </Badge>
             </div>
-            <div className="text-xl sm:text-2xl font-black tracking-tight text-foreground tabular-nums truncate mt-0.5">
-              {formatCurrency(widgetData.balancesData.totalBalance)}
+            <div className="text-display-kpi tabular-financial text-foreground truncate mt-1">
+              {displayCurrency(widgetData.balancesData.totalBalance)}
             </div>
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            <button
+            <IconButton
               type="button"
+              variant="glass"
+              size="sm"
               onClick={handleToggleBalance}
               aria-label={showBalance ? "Ocultar valores" : "Mostrar valores"}
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              tooltip={showBalance ? "Ocultar valores" : "Mostrar valores"}
             >
-              {showBalance ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-            </button>
+              {showBalance ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+            </IconButton>
 
-            <button
+            <IconButton
               type="button"
+              variant="glass"
+              size="sm"
               onClick={refreshData}
               disabled={isRefreshing}
               aria-label="Atualizar widget"
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
+              tooltip="Atualizar"
             >
-              <RefreshCw className={cn("w-4 h-4", isRefreshing && "animate-spin text-primary")} />
-            </button>
+              <RefreshCw className={cn("size-4", isRefreshing && "animate-spin text-primary")} />
+            </IconButton>
 
             {/* Guia de Configuração no Android */}
             {!isEmbed && (
               <Dialog>
                 <DialogTrigger asChild>
-                  <button
+                  <IconButton
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     aria-label="Como adicionar widget no Android"
-                    className="p-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-colors cursor-pointer"
+                    className="border-primary/30 bg-primary/14 text-primary hover:bg-primary/22"
                   >
-                    <Smartphone className="w-4 h-4" />
-                  </button>
+                    <Smartphone className="size-4" />
+                  </IconButton>
                 </DialogTrigger>
-                <DialogContent className="bg-[#1A1A22] border-white/10 text-white max-w-md rounded-3xl">
+                <DialogContent className="max-w-md">
                   <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2 text-base font-bold">
-                      <Smartphone className="w-5 h-5 text-primary" />
+                    <DialogTitle className="flex items-center gap-2 text-base">
+                      <Smartphone className="size-5 text-primary" />
                       Usar como Widget no Android
                     </DialogTitle>
-                    <DialogDescription className="text-xs text-white/60">
+                    <DialogDescription>
                       Configure atalhos de 1 toque e gráficos interativos na tela inicial do seu celular.
                     </DialogDescription>
                   </DialogHeader>
 
-                  <div className="space-y-4 text-xs leading-relaxed">
-                    <div className="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-                      <p className="font-bold text-white">1. Widget com Gráfico na Tela Inicial</p>
-                      <p className="text-white/70">
+                  <div className="space-y-3.5 text-xs leading-relaxed">
+                    <div className="surface-base rounded-2xl p-3.5 space-y-2.5">
+                      <p className="font-semibold text-foreground">1. Widget com Gráfico na Tela Inicial</p>
+                      <p className="text-text-secondary">
                         Instale um app gratuito de Web Widget na Play Store (ex:{" "}
-                        <span className="text-white font-medium">Web Widget</span> ou{" "}
-                        <span className="text-white font-medium">Website Shortcut</span>) e cole um dos links abaixo:
+                        <span className="text-foreground font-medium">Web Widget</span> ou{" "}
+                        <span className="text-foreground font-medium">Website Shortcut</span>) e cole um dos links
+                        abaixo:
                       </p>
                       <div className="space-y-1.5 pt-1">
                         {(
@@ -270,42 +330,46 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
                         ).map((item) => (
                           <div
                             key={item.id}
-                            className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#121217] border border-white/5"
+                            className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-background/60 p-2.5"
                           >
-                            <div className="truncate">
-                              <span className="font-semibold text-white block">{item.label}</span>
-                              <span className="text-[10px] text-white/45 font-mono">/widget?view={item.id}</span>
+                            <div className="min-w-0">
+                              <span className="font-semibold text-foreground block truncate">{item.label}</span>
+                              <span className="text-xs text-text-muted font-mono block truncate">
+                                /widget?view={item.id}
+                              </span>
                             </div>
-                            <button
+                            <Button
                               type="button"
-                              onClick={() => copyWidgetLink(item.id)}
-                              className="shrink-0 px-2.5 py-1.5 rounded-lg bg-primary/15 hover:bg-primary/25 text-primary font-semibold flex items-center gap-1 cursor-pointer"
+                              variant="secondary"
+                              size="xs"
+                              onClick={() => void copyWidgetLink(item.id)}
+                              className="shrink-0 text-primary border-primary/25 bg-primary/12 hover:bg-primary/20"
                             >
                               {copiedUrl === item.id ? (
                                 <>
-                                  <Check className="w-3.5 h-3.5" />
+                                  <Check className="size-3.5 text-income" />
                                   Copiado
                                 </>
                               ) : (
                                 <>
-                                  <Copy className="w-3.5 h-3.5" />
+                                  <Copy className="size-3.5" />
                                   Copiar
                                 </>
                               )}
-                            </button>
+                            </Button>
                           </div>
                         ))}
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
-                      <p className="font-bold text-white">2. Botões Diretos de Nova Transação (PWA)</p>
-                      <p className="text-white/70">
-                        Com o site instalado no Android (<span className="text-white">Adicionar à tela inicial</span> no
-                        Chrome), <strong>segure o dedo sobre o ícone do app</strong> e arraste os atalhos{" "}
-                        <span className="text-rose-400 font-semibold">Nova Despesa</span> ou{" "}
-                        <span className="text-emerald-400 font-semibold">Nova Receita</span> direto para a sua tela
-                        inicial!
+                    <div className="surface-base rounded-2xl p-3.5 space-y-1.5">
+                      <p className="font-semibold text-foreground">2. Botões Diretos de Nova Transação (PWA)</p>
+                      <p className="text-text-secondary">
+                        Com o site instalado no Android (
+                        <span className="text-foreground font-medium">Adicionar à tela inicial</span> no Chrome),{" "}
+                        <strong>segure o dedo sobre o ícone do app</strong> e arraste os atalhos{" "}
+                        <span className="text-expense font-semibold">Nova Despesa</span> ou{" "}
+                        <span className="text-income font-semibold">Nova Receita</span> direto para a sua tela inicial!
                       </p>
                     </div>
                   </div>
@@ -314,19 +378,23 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
             )}
 
             {!isEmbed && (
-              <Link
-                href="/"
+              <IconButton
+                variant="glass"
+                size="sm"
+                asChild
                 aria-label="Abrir Dashboard Completo"
-                className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors"
+                tooltip="Dashboard completo"
               >
-                <ExternalLink className="w-4 h-4" />
-              </Link>
+                <Link href="/">
+                  <ExternalLink className="size-4" />
+                </Link>
+              </IconButton>
             )}
           </div>
         </div>
 
         {/* Botões de Acesso Rápido a Transação */}
-        <div className="grid grid-cols-3 gap-2 pt-1">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
           <TransactionFormDialog
             initialTab="expense"
             onSuccess={refreshData}
@@ -334,10 +402,10 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
               <button
                 ref={expenseTriggerRef}
                 type="button"
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-rose-500/12 hover:bg-rose-500/20 border border-rose-500/25 text-rose-400 font-bold text-xs active:scale-95 transition-all cursor-pointer"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-3 rounded-2xl bg-expense-soft hover:bg-expense/22 border border-expense-border text-expense font-semibold text-xs active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 cursor-pointer min-w-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/35"
               >
-                <ArrowUpRight className="w-4 h-4 shrink-0" />
-                <span>Despesa</span>
+                <ArrowUpRight className="size-4 shrink-0" />
+                <span className="truncate">Despesa</span>
               </button>
             }
           />
@@ -349,10 +417,10 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
               <button
                 ref={incomeTriggerRef}
                 type="button"
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-emerald-500/12 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-400 font-bold text-xs active:scale-95 transition-all cursor-pointer"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-3 rounded-2xl bg-income-soft hover:bg-income/22 border border-income-border text-income font-semibold text-xs active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 cursor-pointer min-w-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/35"
               >
-                <ArrowDownLeft className="w-4 h-4 shrink-0" />
-                <span>Receita</span>
+                <ArrowDownLeft className="size-4 shrink-0" />
+                <span className="truncate">Receita</span>
               </button>
             }
           />
@@ -364,59 +432,72 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
               <button
                 ref={transferTriggerRef}
                 type="button"
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-blue-500/12 hover:bg-blue-500/20 border border-blue-500/25 text-blue-400 font-bold text-xs active:scale-95 transition-all cursor-pointer"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-3 rounded-2xl bg-info-soft hover:bg-info/22 border border-info-border text-info font-semibold text-xs active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 cursor-pointer min-w-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/35"
               >
-                <ArrowLeftRight className="w-4 h-4 shrink-0" />
-                <span>Transferir</span>
+                <ArrowLeftRight className="size-4 shrink-0" />
+                <span className="truncate">Transferir</span>
               </button>
             }
           />
         </div>
-      </div>
+      </Card>
 
       {/* =========================================================
           2. SELETOR DO GRÁFICO / VISÃO DO WIDGET
          ========================================================= */}
-      <div className="grid grid-cols-3 gap-1.5 bg-card p-1.5 rounded-2xl border border-white/5">
+      <div
+        role="tablist"
+        aria-label="Visões do widget"
+        className="surface-base grid grid-cols-3 gap-1 p-1 rounded-2xl"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={activeView === "budgets"}
           onClick={() => handleSelectView("budgets")}
           className={cn(
-            "flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer",
+            "flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-medium border transition-[color,background-color,border-color,box-shadow] duration-180 cursor-pointer min-w-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
             activeView === "budgets"
-              ? "bg-primary text-white shadow-sm"
-              : "text-muted-foreground hover:text-foreground hover:bg-white/5",
+              ? "bg-surface-interactive text-foreground border-glass-border-interactive shadow-[var(--shadow-aurora-glow)]"
+              : "border-transparent text-text-secondary hover:text-foreground hover:bg-surface-interactive/50",
           )}
         >
-          <Target className="w-3.5 h-3.5 shrink-0" />
+          <Target className={cn("size-3.5 shrink-0", activeView === "budgets" && "text-primary")} />
           <span className="truncate">Orçamentos</span>
         </button>
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeView === "health"}
           onClick={() => handleSelectView("health")}
           className={cn(
-            "flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer",
+            "flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-medium border transition-[color,background-color,border-color,box-shadow] duration-180 cursor-pointer min-w-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
             activeView === "health"
-              ? "bg-primary text-white shadow-sm"
-              : "text-muted-foreground hover:text-foreground hover:bg-white/5",
+              ? "bg-surface-interactive text-foreground border-glass-border-interactive shadow-[var(--shadow-aurora-glow)]"
+              : "border-transparent text-text-secondary hover:text-foreground hover:bg-surface-interactive/50",
           )}
         >
-          <Activity className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Saúde do Mês</span>
+          <Activity className={cn("size-3.5 shrink-0", activeView === "health" && "text-primary")} />
+          <span className="truncate">
+            <span className="min-[360px]:hidden">Saúde</span>
+            <span className="hidden min-[360px]:inline">Saúde do Mês</span>
+          </span>
         </button>
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeView === "evolution"}
           onClick={() => handleSelectView("evolution")}
           className={cn(
-            "flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer",
+            "flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-medium border transition-[color,background-color,border-color,box-shadow] duration-180 cursor-pointer min-w-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
             activeView === "evolution"
-              ? "bg-primary text-white shadow-sm"
-              : "text-muted-foreground hover:text-foreground hover:bg-white/5",
+              ? "bg-surface-interactive text-foreground border-glass-border-interactive shadow-[var(--shadow-aurora-glow)]"
+              : "border-transparent text-text-secondary hover:text-foreground hover:bg-surface-interactive/50",
           )}
         >
-          <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+          <TrendingUp className={cn("size-3.5 shrink-0", activeView === "evolution" && "text-primary")} />
           <span className="truncate">Evolução</span>
         </button>
       </div>
@@ -425,74 +506,66 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
           3. CONTEÚDO DO GRÁFICO ESCOLHIDO
          ========================================================= */}
       {activeView === "budgets" && (
-        <div className="bg-card rounded-3xl border border-white/5 p-4 shadow-sm space-y-4">
+        <Card variant="glass" className="p-4 space-y-4">
           {/* Cabeçalho e Resumo Geral dos Orçamentos */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Target className="w-4 h-4" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex size-8 items-center justify-center rounded-xl border border-primary/25 bg-primary/12 text-primary shrink-0">
+                <Target className="size-4" />
               </div>
-              <div>
-                <h2 className="text-sm font-bold text-foreground">Orçamentos por Categoria</h2>
-                <p className="text-[11px] text-muted-foreground">Valores alcançados vs limites do mês</p>
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-foreground truncate">Orçamentos por Categoria</h2>
+                <p className="text-xs text-text-secondary truncate">Valores alcançados vs limites do mês</p>
               </div>
             </div>
 
-            <button
+            <Button
               type="button"
+              size="xs"
+              variant={onlyBudgeted ? "secondary" : "outline"}
+              selected={onlyBudgeted}
               onClick={() => setOnlyBudgeted(!onlyBudgeted)}
-              className={cn(
-                "text-[11px] font-semibold px-2.5 py-1 rounded-full border transition-colors cursor-pointer",
-                onlyBudgeted
-                  ? "bg-primary/15 text-primary border-primary/30"
-                  : "bg-white/5 text-muted-foreground border-white/10 hover:text-foreground",
-              )}
+              className="rounded-full shrink-0"
             >
               {onlyBudgeted ? "Só orçadas" : "Todas ativas"}
-            </button>
+            </Button>
           </div>
 
           {/* Barra Global do Orçamento */}
           {totalBudgetLimit > 0 && (
-            <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 space-y-2">
+            <div className="surface-base rounded-2xl p-3.5 space-y-2.5">
               <div className="flex items-baseline justify-between gap-2 text-xs">
-                <span className="text-muted-foreground font-medium">Total Alcançado</span>
-                <div className="tabular-nums font-bold">
+                <span className="text-text-secondary font-medium">Total Alcançado</span>
+                <div className="tabular-financial font-bold">
                   <span
                     className={cn(
                       overallBudgetPercent >= 100
-                        ? "text-rose-400"
+                        ? "text-expense"
                         : overallBudgetPercent >= 80
-                          ? "text-amber-400"
-                          : "text-emerald-400",
+                          ? "text-warning"
+                          : "text-income",
                     )}
                   >
-                    {formatCurrency(totalBudgetConsumed)}
+                    {displayCurrency(totalBudgetConsumed)}
                   </span>{" "}
-                  <span className="text-muted-foreground font-normal">/ {formatCurrency(totalBudgetLimit)}</span>
+                  <span className="text-text-secondary font-normal">/ {displayCurrency(totalBudgetLimit)}</span>
                 </div>
               </div>
 
-              <div className="h-2.5 w-full bg-white/5 rounded-full overflow-hidden p-0.5 border border-white/5">
-                <div
-                  className={cn(
-                    "h-full rounded-full transition-all duration-500",
-                    overallBudgetPercent >= 100
-                      ? "bg-rose-500"
-                      : overallBudgetPercent >= 80
-                        ? "bg-amber-500"
-                        : "bg-emerald-500",
-                  )}
-                  style={{ width: `${Math.min(100, Math.max(0, overallBudgetPercent))}%` }}
-                />
-              </div>
+              <Progress
+                value={Math.min(100, Math.max(0, overallBudgetPercent))}
+                variant={
+                  overallBudgetPercent >= 100 ? "expense" : overallBudgetPercent >= 80 ? "warning" : "income"
+                }
+                className="h-2"
+              />
 
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>{overallBudgetPercent.toFixed(1)}% do orçamento total</span>
+              <div className="flex items-center justify-between gap-2 text-xs text-text-secondary tabular-financial">
+                <span>{formatPercentage(overallBudgetPercent)} do orçamento total</span>
                 <span>
                   {totalBudgetLimit >= totalBudgetConsumed
-                    ? `Disponível: ${formatCurrency(totalBudgetLimit - totalBudgetConsumed)}`
-                    : `Excedido: ${formatCurrency(totalBudgetConsumed - totalBudgetLimit)}`}
+                    ? `Disponível: ${displayCurrency(totalBudgetLimit - totalBudgetConsumed)}`
+                    : `Excedido: ${displayCurrency(totalBudgetConsumed - totalBudgetLimit)}`}
                 </span>
               </div>
             </div>
@@ -500,33 +573,35 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
 
           {/* Lista de Categorias e Barras de Progresso */}
           {displayedCategories.length === 0 ? (
-            <div className="py-8 text-center space-y-2">
-              <p className="text-xs text-muted-foreground">
-                Nenhum orçamento ou gasto categorizado encontrado neste mês.
-              </p>
-              <Link
-                href="/budgets"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-              >
-                Configurar Orçamentos
-                <ExternalLink className="w-3.5 h-3.5" />
-              </Link>
-            </div>
+            <EmptyState
+              surface="transparent"
+              size="sm"
+              icon={<Target className="size-5 text-text-secondary" />}
+              title="Nenhum orçamento encontrado"
+              description="Nenhum orçamento ou gasto categorizado encontrado neste mês."
+              action={
+                <Button variant="glass" size="sm" asChild>
+                  <Link href="/budgets">
+                    Configurar Orçamentos
+                    <ExternalLink className="size-3.5" />
+                  </Link>
+                </Button>
+              }
+            />
           ) : (
             <div className="space-y-2.5">
               {displayedCategories.map((cat) => (
                 <CategoryBudgetWidgetCard
                   key={cat.id}
                   category={cat}
-                  showBalance={showBalance}
                   isExpanded={Boolean(expandedCategoryIds[cat.id])}
                   onToggleExpand={() => toggleExpandCategory(cat.id)}
-                  formatCurrency={formatCurrency}
+                  displayCurrency={displayCurrency}
                 />
               ))}
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {activeView === "health" && (
@@ -539,32 +614,32 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
       )}
 
       {activeView === "evolution" && (
-        <div className="bg-card rounded-3xl border border-white/5 p-4 shadow-sm space-y-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <TrendingUp className="w-4 h-4" />
+        <Card variant="glass" className="p-4 space-y-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-8 items-center justify-center rounded-xl border border-primary/25 bg-primary/12 text-primary shrink-0">
+              <TrendingUp className="size-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-foreground">Evolução de Saldo</h2>
-              <p className="text-[11px] text-muted-foreground">Histórico de 6 meses e projeção futura</p>
+              <h2 className="text-sm font-semibold text-foreground">Evolução de Saldo</h2>
+              <p className="text-xs text-text-secondary">Histórico de 6 meses e projeção futura</p>
             </div>
           </div>
 
           <BalanceEvolutionChart data={widgetData.evolutionData} showBalance={showBalance} />
 
           <div className="flex items-center gap-5 pt-1 px-1">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2 text-xs text-text-secondary">
               <span className="inline-block w-5 h-1 rounded" style={{ background: COLOR_PAST }} />
               Saldo real
             </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2 text-xs text-text-secondary">
               <svg width="20" height="4" aria-hidden="true">
                 <line x1="0" y1="2" x2="20" y2="2" stroke={COLOR_FUTURE} strokeWidth="2" strokeDasharray="5 3" />
               </svg>
               Projeção
             </div>
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );
@@ -572,62 +647,58 @@ export function WidgetClientPage({ initialData }: { initialData: WidgetFullData 
 
 function CategoryBudgetWidgetCard({
   category,
-  showBalance,
   isExpanded,
   onToggleExpand,
-  formatCurrency,
+  displayCurrency,
 }: {
   category: CategoryBudgetHierarchy;
-  showBalance: boolean;
   isExpanded: boolean;
   onToggleExpand: () => void;
-  formatCurrency: (val: number) => string;
+  displayCurrency: (val: number) => string;
 }) {
   const hasLimit = category.limit > 0;
   const percent = hasLimit ? (category.consumed / category.limit) * 100 : category.consumed > 0 ? 100 : 0;
   const remaining = category.limit - category.consumed;
   const hasSubcategories = category.subcategories.some((sub) => sub.limit > 0 || sub.consumed > 0);
 
-  const barColor =
-    !hasLimit
-      ? "bg-blue-500"
-      : percent >= 100
-        ? "bg-rose-500"
-        : percent >= 75
-          ? "bg-amber-500"
-          : "bg-emerald-500";
+  const progressVariant: "info" | "expense" | "warning" | "income" = !hasLimit
+    ? "info"
+    : percent >= 100
+      ? "expense"
+      : percent >= 75
+        ? "warning"
+        : "income";
 
-  const textColor =
-    !hasLimit
-      ? "text-blue-400"
-      : percent >= 100
-        ? "text-rose-400"
-        : percent >= 75
-          ? "text-amber-400"
-          : "text-emerald-400";
+  const textColor = !hasLimit
+    ? "text-info"
+    : percent >= 100
+      ? "text-expense"
+      : percent >= 75
+        ? "text-warning"
+        : "text-income";
 
   return (
-    <div className="p-3 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2 transition-colors hover:bg-white/[0.04]">
+    <div className="surface-base rounded-2xl p-3 space-y-2.5 transition-[border-color,background-color] duration-180 hover:border-glass-border-interactive">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-white/5 border border-white/5 flex items-center justify-center text-primary shrink-0">
-            <CategoryIcon name={category.icon} className="w-4 h-4" />
+          <div className="flex size-8 items-center justify-center rounded-xl border border-border bg-surface-elevated text-primary shrink-0">
+            <CategoryIcon name={category.icon} className="size-4" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-foreground truncate">{category.name}</span>
+              <span className="text-xs font-semibold text-foreground truncate">{category.name}</span>
               {hasLimit && (
-                <span className={cn("text-[11px] font-black tabular-nums", textColor)}>
-                  {percent.toFixed(0)}%
+                <span className={cn("text-xs font-bold tabular-financial shrink-0", textColor)}>
+                  {formatPercentage(percent, 0)}
                 </span>
               )}
             </div>
-            <div className="text-[11px] text-muted-foreground tabular-nums truncate">
-              <span className="font-semibold text-foreground">{formatCurrency(category.consumed)}</span>
+            <div className="text-xs text-text-secondary tabular-financial truncate">
+              <span className="font-semibold text-foreground">{displayCurrency(category.consumed)}</span>
               {hasLimit ? (
-                <span> de {formatCurrency(category.limit)}</span>
+                <span> de {displayCurrency(category.limit)}</span>
               ) : (
-                <span className="text-white/40"> (sem teto definido)</span>
+                <span className="text-text-muted"> (sem teto definido)</span>
               )}
             </div>
           </div>
@@ -636,74 +707,65 @@ function CategoryBudgetWidgetCard({
         <div className="flex items-center gap-1.5 shrink-0">
           {hasLimit && (
             <div className="text-right">
-              <span className="text-[10px] text-muted-foreground block">
+              <span className="text-xs text-text-muted block">
                 {remaining >= 0 ? "Resta" : "Excedeu"}
               </span>
               <span
                 className={cn(
-                  "text-xs font-bold tabular-nums",
-                  remaining >= 0 ? "text-emerald-400" : "text-rose-400",
+                  "text-xs font-bold tabular-financial",
+                  remaining >= 0 ? "text-income" : "text-expense",
                 )}
               >
-                {showBalance ? formatCurrency(Math.abs(remaining)) : "••••••"}
+                {displayCurrency(Math.abs(remaining))}
               </span>
             </div>
           )}
 
           {hasSubcategories && (
-            <button
+            <IconButton
               type="button"
+              variant="ghost"
+              size="xs"
               onClick={onToggleExpand}
-              aria-label="Expandir subcategorias"
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-foreground cursor-pointer"
+              aria-label={isExpanded ? "Recolher subcategorias" : "Expandir subcategorias"}
             >
-              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
+              {isExpanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+            </IconButton>
           )}
         </div>
       </div>
 
       {/* Barra de Progresso da Categoria */}
-      <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
-        <div
-          className={cn("h-full rounded-full transition-all duration-500", barColor)}
-          style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
-        />
-      </div>
+      <Progress value={Math.min(100, Math.max(0, percent))} variant={progressVariant} className="h-1.5" />
 
       {/* Subcategorias expansíveis */}
       {isExpanded && hasSubcategories && (
-        <div className="pt-2 mt-2 border-t border-white/5 space-y-2 pl-2">
+        <div className="pt-2.5 mt-1 border-t border-border/60 space-y-2 pl-2">
           {category.subcategories
             .filter((sub) => sub.limit > 0 || sub.consumed > 0)
             .map((sub) => {
               const subHasLimit = sub.limit > 0;
               const subPercent = subHasLimit ? (sub.consumed / sub.limit) * 100 : 100;
+              const subVariant: "expense" | "warning" | "income" =
+                subPercent >= 100 ? "expense" : subPercent >= 75 ? "warning" : "income";
+
               return (
                 <div key={sub.id} className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] gap-2">
-                    <span className="text-muted-foreground truncate">{sub.name}</span>
-                    <span className="tabular-nums font-medium text-foreground shrink-0">
-                      {formatCurrency(sub.consumed)}
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="text-text-secondary truncate">{sub.name}</span>
+                    <span className="tabular-financial font-medium text-foreground shrink-0">
+                      {displayCurrency(sub.consumed)}
                       {subHasLimit && (
-                        <span className="text-muted-foreground"> / {formatCurrency(sub.limit)}</span>
+                        <span className="text-text-secondary"> / {displayCurrency(sub.limit)}</span>
                       )}
                     </span>
                   </div>
                   {subHasLimit && (
-                    <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
-                      <div
-                        className={cn(
-                          "h-full rounded-full",
-                          subPercent >= 100
-                            ? "bg-rose-500"
-                            : subPercent >= 75
-                              ? "bg-amber-500"
-                              : "bg-emerald-500",
-                        )}
-                        style={{ width: `${Math.min(100, Math.max(0, subPercent))}%` }}
-                      />
-                    </div>
+                    <Progress
+                      value={Math.min(100, Math.max(0, subPercent))}
+                      variant={subVariant}
+                      className="h-1"
+                    />
                   )}
                 </div>
               );

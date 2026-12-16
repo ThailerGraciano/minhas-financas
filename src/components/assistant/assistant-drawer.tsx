@@ -2,6 +2,9 @@
 
 import { AssistantChat } from "@/components/assistant/assistant-chat";
 import { useAssistant } from "@/components/assistant/assistant-context";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
   SheetClose,
@@ -33,74 +36,81 @@ export function AssistantDrawer() {
   return (
     <>
       {/* Botão flutuante: canto inferior esquerdo no mobile (oposto ao FAB) e canto inferior direito no desktop */}
-      <button
+      <Button
         type="button"
+        variant="glass"
         onClick={() => setIsDrawerOpen(true)}
-        className="fixed bottom-20 left-4 md:left-auto md:bottom-6 md:right-6 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-card/95 border border-primary/40 shadow-lg hover:border-primary hover:scale-105 transition-[border-color,transform] text-sm font-medium cursor-pointer"
+        className="fixed bottom-20 left-4 md:left-auto md:bottom-6 md:right-6 z-40 h-11 rounded-full px-3.5 sm:px-4 border-glass-border-interactive shadow-[var(--shadow-aurora-glow),var(--shadow-elevation-2)]"
         aria-label="Abrir Assistente Financeiro"
       >
-        <Bot className="w-4 h-4 text-primary" />
-        <span className="hidden sm:inline">Assistente</span>
-      </button>
+        <Bot className="size-4 text-primary" />
+        <span className="hidden sm:inline font-medium text-foreground">Assistente</span>
+      </Button>
 
       <Sheet open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
         <SheetContent
           side="right"
           showCloseButton={false}
-          className="w-full sm:max-w-md p-0 gap-0 flex flex-col bg-background border-l border-border/60"
+          className="w-full sm:max-w-md p-0 gap-0 flex flex-col"
         >
-          <SheetHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-border/60 space-y-0">
-            <div className="flex items-center gap-2">
-              <Bot className="w-5 h-5 text-primary" />
-              <SheetTitle className="font-semibold text-sm">Assistente Gemini</SheetTitle>
+          <SheetHeader className="flex flex-row items-center justify-between px-4 py-3 space-y-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex size-8 items-center justify-center rounded-xl bg-primary/15 border border-primary/30 shrink-0">
+                <Bot className="size-4 text-primary" />
+              </div>
+              <SheetTitle className="text-sm font-semibold truncate">Assistente Gemini</SheetTitle>
             </div>
             <SheetDescription className="sr-only">
               Painel lateral do assistente financeiro pessoal conectado aos seus dados reais.
             </SheetDescription>
-            <div className="flex items-center gap-1">
-              <button
+            <div className="flex items-center gap-1 shrink-0">
+              <IconButton
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={createNewConversation}
-                title="Nova conversa"
-                className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                aria-label="Nova conversa"
+                tooltip="Nova conversa"
               >
-                <MessageSquarePlus className="w-4 h-4" />
-              </button>
-              <Link
-                href="/assistant"
-                onClick={() => setIsDrawerOpen(false)}
-                title="Abrir em tela cheia"
-                className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                <MessageSquarePlus className="size-4" />
+              </IconButton>
+              <IconButton
+                variant="ghost"
+                size="sm"
+                asChild
+                aria-label="Abrir em tela cheia"
+                tooltip="Abrir em tela cheia"
               >
-                <Maximize2 className="w-4 h-4" />
-              </Link>
+                <Link href="/assistant" onClick={() => setIsDrawerOpen(false)}>
+                  <Maximize2 className="size-4" />
+                </Link>
+              </IconButton>
               <SheetClose asChild>
-                <button
-                  type="button"
-                  title="Fechar"
-                  aria-label="Fechar"
-                  className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <IconButton type="button" variant="ghost" size="sm" aria-label="Fechar">
+                  <X className="size-4" />
+                </IconButton>
               </SheetClose>
             </div>
           </SheetHeader>
 
-          {/* Seletor rápido de histórico */}
+          {/* Seletor rápido de histórico com Select Midnight Aurora */}
           {conversations.length > 0 && (
-            <div className="px-3 py-2 border-b border-border/40 bg-muted/20">
-              <select
-                value={activeConversationId ?? ""}
-                onChange={(e) => selectConversation(e.target.value)}
-                className="w-full bg-background border border-border/60 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+            <div className="px-3.5 py-2.5 border-b border-glass-border bg-surface-base/40">
+              <Select
+                value={activeConversationId ?? undefined}
+                onValueChange={selectConversation}
               >
-                {conversations.map((conv) => (
-                  <option key={conv.id} value={conv.id}>
-                    {conv.title} ({conv.messages.length} msgs)
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger size="sm" className="w-full" aria-label="Selecionar conversa">
+                  <SelectValue placeholder="Selecionar conversa" />
+                </SelectTrigger>
+                <SelectContent>
+                  {conversations.map((conv) => (
+                    <SelectItem key={conv.id} value={conv.id}>
+                      {conv.title} ({conv.messages.length} msgs)
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
 

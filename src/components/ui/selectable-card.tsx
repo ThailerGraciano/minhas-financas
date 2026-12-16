@@ -25,45 +25,59 @@ export function SelectableCard({
   activeAccent,
   className,
   style,
+  onClick,
+  onKeyDown,
   ...props
 }: SelectableCardProps) {
-  const dynamicStyle = selected && activeAccent
-    ? {
-        borderColor: activeAccent.border,
-        background: `linear-gradient(145deg, ${activeAccent.elevatedBg} 0%, rgba(14, 14, 20, 0.96) 100%)`,
-        boxShadow: activeAccent.glow
-          ? `inset 0 1px 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 18px rgba(255, 255, 255, 0.03), 0 8px 28px -4px ${activeAccent.glow}`
-          : "inset 0 1px 1px 0 rgba(255, 255, 255, 0.20)",
-        ...style,
-      }
-    : {
-        background: "linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%), var(--card)",
-        boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.35)",
-        ...style,
-      };
+  const dynamicStyle =
+    selected && activeAccent
+      ? {
+          borderColor: activeAccent.border,
+          background: `linear-gradient(145deg, ${activeAccent.elevatedBg} 0%, var(--glass-bg-elevated-fallback) 100%)`,
+          boxShadow: activeAccent.glow
+            ? `inset 0 1px 0 0 rgba(241, 242, 247, 0.16), 0 8px 24px -6px ${activeAccent.glow}`
+            : "var(--glass-highlight-strong)",
+          ...style,
+        }
+      : style;
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(e);
+    if (!e.defaultPrevented && onClick && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      e.currentTarget.click();
+    }
+  };
 
   return (
     <div
+      role="radio"
+      aria-checked={selected}
+      tabIndex={0}
+      data-selected={selected || undefined}
+      onClick={onClick}
+      onKeyDown={handleKeyDown}
       className={cn(
-        "relative flex border rounded-2xl cursor-pointer transition-colors duration-200 overflow-hidden",
+        "surface-glass-interactive relative flex rounded-2xl overflow-hidden outline-none",
         layout === "vertical" ? "flex-col p-3.5 sm:p-4" : "flex-row items-center p-3 gap-3",
-        selected
-          ? !activeAccent && "border-primary bg-primary/10 ring-1 ring-primary/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)]"
-          : "border-white/[0.08] hover:border-white/25 hover:bg-white/[0.06] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)]",
-        className
+        selected &&
+          !activeAccent &&
+          "border-glass-border-selected bg-primary/12 shadow-[inset_0_1px_0_rgba(241,242,247,0.16),var(--shadow-aurora-glow)]",
+        className,
       )}
       style={dynamicStyle}
       {...props}
     >
-      {/* Top specular reflection shimmer (Apple Liquid Glass highlight) */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+      <div className="glass-rim-top" aria-hidden="true" />
 
-      {/* Radio indicator (top right for vertical, right edge for horizontal) */}
+      {/* Radio indicator */}
       <div
         className={cn(
-          "absolute rounded-full border transition-colors duration-200 flex items-center justify-center",
-          layout === "vertical" ? "top-3 right-3 w-4 h-4" : "right-3 top-1/2 -translate-y-1/2 w-4 h-4",
-          selected ? (!activeAccent && "border-primary bg-primary") : "border-white/20 bg-black/60"
+          "absolute rounded-full border transition-colors duration-180 flex items-center justify-center",
+          layout === "vertical" ? "top-3 right-3 size-4" : "right-3 top-1/2 -translate-y-1/2 size-4",
+          selected
+            ? !activeAccent && "border-primary bg-primary"
+            : "border-border bg-surface",
         )}
         style={
           selected && activeAccent
@@ -75,25 +89,25 @@ export function SelectableCard({
             : undefined
         }
       >
-        {selected && <div className="w-1.5 h-1.5 bg-black rounded-full" />}
+        {selected && <div className="size-1.5 bg-background rounded-full" />}
       </div>
 
       {icon && (
         <div
           className={cn(
-            "flex items-center justify-center rounded-xl transition-all duration-300 border",
-            layout === "vertical" ? "w-9 h-9 sm:w-10 sm:h-10 mb-2.5 sm:mb-3" : "w-9 h-9 sm:w-10 sm:h-10 shrink-0",
+            "flex items-center justify-center rounded-xl transition-colors duration-200 border",
+            layout === "vertical" ? "size-9 sm:size-10 mb-2.5 sm:mb-3" : "size-9 sm:size-10 shrink-0",
             selected
-              ? (!activeAccent && "text-primary bg-primary/15 border-primary/30")
-              : "text-white/70 bg-white/[0.05] border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]"
+              ? !activeAccent && "text-primary bg-primary/15 border-primary/30"
+              : "text-text-secondary bg-surface-elevated/80 border-glass-border",
           )}
           style={
             selected && activeAccent
               ? {
                   color: activeAccent.primary,
-                  backgroundColor: "rgba(255, 255, 255, 0.08)",
-                  borderColor: "rgba(255, 255, 255, 0.16)",
-                  boxShadow: `inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 0 12px ${activeAccent.subtleGlow || activeAccent.glow || "transparent"}`,
+                  backgroundColor: "rgba(241, 242, 247, 0.08)",
+                  borderColor: "rgba(241, 242, 247, 0.16)",
+                  boxShadow: `inset 0 1px 0 rgba(241, 242, 247, 0.18), 0 0 12px ${activeAccent.subtleGlow || activeAccent.glow || "transparent"}`,
                 }
               : undefined
           }
@@ -106,13 +120,13 @@ export function SelectableCard({
         <span
           className={cn(
             "font-semibold truncate leading-tight transition-colors text-sm",
-            selected ? "text-foreground" : "text-foreground/75"
+            selected ? "text-foreground" : "text-foreground/80",
           )}
         >
           {title}
         </span>
         {subtitle && (
-          <span className="text-xs text-muted-foreground truncate mt-1">
+          <span className="text-xs text-text-secondary truncate mt-1">
             {subtitle}
           </span>
         )}
@@ -120,4 +134,3 @@ export function SelectableCard({
     </div>
   );
 }
-

@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 type Account = {
   id: number;
@@ -99,9 +100,12 @@ export function AccountFormDialog({
     setIsPending(false);
 
     if (result.success) {
+      toast.success(accountToEdit ? "Conta atualizada com sucesso!" : "Conta criada com sucesso!");
       handleOpenChange(false);
     } else {
-      setError(result.error || `Erro ao ${accountToEdit ? "atualizar" : "criar"} conta`);
+      const msg = result.error || `Erro ao ${accountToEdit ? "atualizar" : "criar"} conta`;
+      setError(msg);
+      toast.error(msg);
     }
   };
 
@@ -110,10 +114,10 @@ export function AccountFormDialog({
       {!hideTrigger && (
         <DialogTrigger asChild>
           {trigger || (
-            <Button className="cursor-pointer">
-              <Plus className="w-4 h-4 mr-2 md:mr-2 pointer-events-none" />
-              <span className="hidden md:inline pointer-events-none">Nova Conta</span>
-              <span className="md:hidden pointer-events-none">Conta</span>
+            <Button>
+              <Plus className="size-4" />
+              <span className="hidden md:inline">Nova Conta</span>
+              <span className="md:hidden">Conta</span>
             </Button>
           )}
         </DialogTrigger>
@@ -130,19 +134,24 @@ export function AccountFormDialog({
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="name">Nome da Conta</Label>
+              <Label htmlFor="name" className="text-field-label">
+                Nome da Conta
+              </Label>
               <Input
                 id="name"
                 name="name"
                 required
                 placeholder="Ex: Nubank, Itaú..."
                 defaultValue={accountToEdit?.name}
+                state={error ? "error" : "default"}
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="type">Tipo</Label>
+              <Label htmlFor="type" className="text-field-label">
+                Tipo
+              </Label>
               <Select name="type" defaultValue={accountToEdit?.type || "checking"} required>
-                <SelectTrigger className="w-full">
+                <SelectTrigger id="type" className="w-full">
                   <SelectValue placeholder="Selecione o tipo..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -156,7 +165,9 @@ export function AccountFormDialog({
               </Select>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="currentBalance">{accountToEdit ? "Saldo Atual" : "Saldo Atual Inicial"}</Label>
+              <Label htmlFor="currentBalance" className="text-field-label">
+                {accountToEdit ? "Saldo Atual" : "Saldo Atual Inicial"}
+              </Label>
               <CurrencyInput
                 id="currentBalance"
                 name="currentBalance"
@@ -166,8 +177,10 @@ export function AccountFormDialog({
             </div>
             <div className="grid gap-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="targetAmount">Objetivo da Conta (opcional)</Label>
-                <span className="text-xs text-muted-foreground">Opcional</span>
+                <Label htmlFor="targetAmount" className="text-field-label">
+                  Objetivo da Conta
+                </Label>
+                <span className="text-helper">Opcional</span>
               </div>
               <CurrencyInput
                 id="targetAmount"
@@ -175,13 +188,16 @@ export function AccountFormDialog({
                 value={targetAmount}
                 onValueChange={setTargetAmount}
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-helper">
                 Defina um valor alvo para acompanhar o progresso na lista de contas.
               </p>
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <p className="text-sm text-expense">{error}</p>}
           </div>
           <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={isPending}>
+              Cancelar
+            </Button>
             <Button type="submit" isLoading={isPending} disabled={isPending}>
               {isPending ? "Salvando..." : "Salvar Conta"}
             </Button>

@@ -6,6 +6,7 @@ import type {
   HistoricalTrend,
   PerformanceStatus,
 } from "@/lib/consumption-intelligence";
+import { MASKED_CURRENCY, formatCompactCurrency, formatCurrency } from "@/lib/format-currency";
 
 export const NATURE_META: Record<
   ConsumptionNature,
@@ -21,50 +22,50 @@ export const NATURE_META: Record<
     label: "Consumo recorrente",
     shortLabel: "Consumo",
     description: "Participa da média histórica e projeção semanal.",
-    badgeClass: "border-emerald-500/35 bg-emerald-500/12 text-emerald-400",
-    dotColor: "#00D287",
+    badgeClass: "border-income-border bg-income-soft text-income",
+    dotColor: "var(--income)",
   },
   installment: {
     label: "Parcelado",
     shortLabel: "Parcelado",
     description: "Compra parcelada acompanhada separadamente do consumo variável.",
-    badgeClass: "border-indigo-500/35 bg-indigo-500/12 text-indigo-300",
-    dotColor: "#818CF8",
+    badgeClass: "border-info-border bg-info-soft text-info",
+    dotColor: "var(--info)",
   },
   fixed: {
     label: "Despesa fixa",
     shortLabel: "Fixa",
     description: "Compromisso previsível/recorrente excluído da análise semanal.",
-    badgeClass: "border-amber-500/35 bg-amber-500/12 text-amber-400",
-    dotColor: "#FBBF24",
+    badgeClass: "border-warning-border bg-warning-soft text-warning",
+    dotColor: "var(--warning)",
   },
   extraordinary: {
     label: "Compra extraordinária",
     shortLabel: "Extraordinária",
     description: "Compra pontual/excepcional (e suas parcelas) excluída do consumo.",
-    badgeClass: "border-sky-500/35 bg-sky-500/12 text-sky-400",
-    dotColor: "#38BDF8",
+    badgeClass: "border-aurora-mint/35 bg-aurora-mint/14 text-aurora-mint",
+    dotColor: "var(--aurora-mint)",
   },
   financial_movement: {
     label: "Movimentação financeira",
     shortLabel: "Movimentação",
     description: "Transferência, caixinha, reserva, empréstimo ou pagamento de fatura.",
-    badgeClass: "border-violet-500/35 bg-violet-500/12 text-violet-300",
-    dotColor: "#A855F7",
+    badgeClass: "border-primary/35 bg-primary/14 text-primary",
+    dotColor: "var(--aurora-lavender)",
   },
   individual_withdrawal: {
     label: "Retirada individual",
     shortLabel: "Retirada",
     description: "Mesada ou retirada pessoal sem impacto direto até o gasto efetivo.",
-    badgeClass: "border-fuchsia-500/35 bg-fuchsia-500/12 text-fuchsia-300",
-    dotColor: "#E879F9",
+    badgeClass: "border-chart-7/35 bg-chart-7/14 text-chart-7",
+    dotColor: "var(--chart-7)",
   },
   unclassified: {
     label: "Não classificado",
     shortLabel: "Pendente",
     description: "Aguardando confirmação; não participa dos cálculos até ser classificado.",
-    badgeClass: "border-rose-500/40 bg-rose-500/15 text-rose-300",
-    dotColor: "#FF4D6D",
+    badgeClass: "border-expense-border bg-expense-soft text-expense",
+    dotColor: "var(--expense)",
   },
 };
 
@@ -102,33 +103,33 @@ export const STATUS_META: Record<
 > = {
   within_expected: {
     label: "Dentro do esperado",
-    badgeClass: "border-emerald-500/35 bg-emerald-500/12 text-emerald-400",
-    barColor: "#00D287",
+    badgeClass: "border-income-border bg-income-soft text-income",
+    barColor: "var(--chart-income)",
   },
   attention: {
     label: "Atenção",
-    badgeClass: "border-amber-500/40 bg-amber-500/12 text-amber-400",
-    barColor: "#FBBF24",
+    badgeClass: "border-warning-border bg-warning-soft text-warning",
+    barColor: "var(--chart-warning)",
   },
   above_expected: {
     label: "Acima do esperado",
-    badgeClass: "border-orange-500/40 bg-orange-500/15 text-orange-400",
-    barColor: "#FB923C",
+    badgeClass: "border-expense-border bg-expense-soft text-expense",
+    barColor: "var(--chart-9)",
   },
   well_above_expected: {
     label: "Muito acima do esperado",
-    badgeClass: "border-rose-500/45 bg-rose-500/15 text-rose-400",
-    barColor: "#FF4D6D",
+    badgeClass: "border-expense/45 bg-expense/18 text-expense",
+    barColor: "var(--chart-expense)",
   },
   insufficient_data: {
     label: "Sem dados suficientes",
-    badgeClass: "border-white/15 bg-white/[0.06] text-muted-foreground",
-    barColor: "#820AD1",
+    badgeClass: "border-border bg-surface-elevated text-text-secondary",
+    barColor: "var(--chart-10)",
   },
   future: {
     label: "Semana futura",
-    badgeClass: "border-violet-500/30 bg-violet-500/10 text-violet-300",
-    barColor: "#64748B",
+    badgeClass: "border-info-border bg-info-soft text-info",
+    barColor: "var(--chart-transfer)",
   },
 };
 
@@ -137,23 +138,28 @@ export const CONFIDENCE_META: Record<
   {
     label: string;
     badgeClass: string;
+    textClass: string;
   }
 > = {
   high: {
     label: "Alta",
-    badgeClass: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+    badgeClass: "border-income-border bg-income-soft text-income",
+    textClass: "text-income",
   },
   medium: {
     label: "Média",
-    badgeClass: "border-sky-500/30 bg-sky-500/10 text-sky-400",
+    badgeClass: "border-info-border bg-info-soft text-info",
+    textClass: "text-info",
   },
   low: {
     label: "Baixa",
-    badgeClass: "border-amber-500/35 bg-amber-500/10 text-amber-400",
+    badgeClass: "border-warning-border bg-warning-soft text-warning",
+    textClass: "text-warning",
   },
   insufficient: {
     label: "Insuficiente",
-    badgeClass: "border-white/15 bg-white/[0.05] text-muted-foreground",
+    badgeClass: "border-border bg-surface-elevated text-text-secondary",
+    textClass: "text-text-secondary",
   },
 };
 
@@ -166,36 +172,28 @@ export const TREND_META: Record<
 > = {
   increasing: {
     label: "Tendência de alta",
-    badgeClass: "border-rose-500/35 bg-rose-500/12 text-rose-400",
+    badgeClass: "border-expense-border bg-expense-soft text-expense",
   },
   decreasing: {
     label: "Tendência de queda",
-    badgeClass: "border-emerald-500/35 bg-emerald-500/12 text-emerald-400",
+    badgeClass: "border-income-border bg-income-soft text-income",
   },
   stable: {
     label: "Comportamento estável",
-    badgeClass: "border-sky-500/35 bg-sky-500/12 text-sky-400",
+    badgeClass: "border-info-border bg-info-soft text-info",
   },
   insufficient_data: {
     label: "Histórico insuficiente",
-    badgeClass: "border-white/15 bg-white/[0.05] text-muted-foreground",
+    badgeClass: "border-border bg-surface-elevated text-text-secondary",
   },
 };
 
 export function formatCurrencyBRL(value: number, showBalance = true): string {
-  if (!showBalance) return "••••••";
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(value);
+  if (!showBalance) return MASKED_CURRENCY;
+  return formatCurrency(value);
 }
 
 export function formatCompactBRL(value: number, showBalance = true): string {
   if (!showBalance) return "••••";
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(value);
+  return formatCompactCurrency(value);
 }

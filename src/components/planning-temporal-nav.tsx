@@ -1,7 +1,9 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { GlassCard } from "@/components/ui/glass-card";
+import { IconButton } from "@/components/ui/icon-button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { getDefaultCompetencyMonth } from "@/lib/date-utils";
 import { addMonths, format, parseISO, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -19,17 +21,18 @@ interface PlanningTemporalNavProps {
   accounts: Account[];
 }
 
-export function PlanningTemporalNav({ defaultMonth, accounts }: PlanningTemporalNavProps) {
+export function PlanningTemporalNav({ closingDay, defaultMonth, accounts }: PlanningTemporalNavProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const currentMonth = searchParams.get("month") || defaultMonth || format(new Date(), "yyyy-MM");
+  const resolvedDefaultMonth = defaultMonth || getDefaultCompetencyMonth(closingDay);
+  const currentMonth = searchParams.get("month") || resolvedDefaultMonth;
   const currentAccountId = searchParams.get("accountId") || "checking_accounts";
 
   const monthOptions = useMemo(() => {
     const options: { value: string; label: string }[] = [];
-    const baseDate = defaultMonth ? parseISO(`${defaultMonth}-01`) : new Date();
+    const baseDate = resolvedDefaultMonth ? parseISO(`${resolvedDefaultMonth}-01`) : new Date();
     for (let i = -12; i <= 12; i++) {
       const d = addMonths(baseDate, i);
       const value = format(d, "yyyy-MM");
@@ -40,11 +43,11 @@ export function PlanningTemporalNav({ defaultMonth, accounts }: PlanningTemporal
       });
     }
     return options;
-  }, [defaultMonth]);
+  }, [resolvedDefaultMonth]);
 
   const navigateToMonth = (monthStr: string) => {
     const params = new URLSearchParams(searchParams.toString());
-    if (monthStr === defaultMonth) {
+    if (monthStr === resolvedDefaultMonth) {
       params.delete("month");
     } else {
       params.set("month", monthStr);
@@ -79,57 +82,67 @@ export function PlanningTemporalNav({ defaultMonth, accounts }: PlanningTemporal
   return (
     <div className="flex flex-col items-center justify-center gap-3.5 w-full py-1">
       {/* Seletor de Mês em Formato de Pílula Centralizado */}
-      <div className="inline-flex items-center gap-2 bg-card/95 border border-white/10 rounded-full px-2 py-1 shadow-sm">
-        <Button
+      <GlassCard
+        level="glass"
+        padding="none"
+        data-closing-day={closingDay}
+        className="inline-flex items-center gap-1.5 rounded-full px-1.5 py-1"
+      >
+        <IconButton
+          type="button"
           variant="ghost"
-          size="icon"
-          className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-white/10 cursor-pointer transition-all active:scale-95"
+          size="sm"
+          className="rounded-full text-text-secondary hover:text-foreground"
           onClick={goToPrevMonth}
           aria-label="Mês anterior"
+          tooltip="Mês anterior"
         >
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
+          <ChevronLeft className="size-4" />
+        </IconButton>
 
         <Select value={currentMonth} onValueChange={navigateToMonth}>
-          <SelectTrigger className="h-8 border-0 bg-transparent shadow-none font-bold text-sm sm:text-base focus:ring-0 focus:ring-offset-0 capitalize min-w-[150px] text-center justify-center data-[state=open]:bg-white/5 cursor-pointer">
+          <SelectTrigger
+            aria-label={`Competência do planejamento (fechamento dia ${closingDay})`}
+            className="h-8 rounded-full border-0 bg-transparent hover:bg-surface-interactive/50 shadow-none font-semibold text-sm sm:text-base focus-visible:ring-2 focus-visible:ring-ring/40 capitalize min-w-[155px] px-3 text-center justify-center"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {monthOptions.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value} className="capitalize cursor-pointer">
+              <SelectItem key={opt.value} value={opt.value} className="capitalize">
                 {opt.label}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
 
-        <Button
+        <IconButton
+          type="button"
           variant="ghost"
-          size="icon"
-          className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-white/10 cursor-pointer transition-all active:scale-95"
+          size="sm"
+          className="rounded-full text-text-secondary hover:text-foreground"
           onClick={goToNextMonth}
           aria-label="Próximo mês"
+          tooltip="Próximo mês"
         >
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-      </div>
+          <ChevronRight className="size-4" />
+        </IconButton>
+      </GlassCard>
 
       {/* Considerar Saldo da Conta */}
       <div className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm">
-        <span className="text-muted-foreground font-medium">Considerar saldo da conta:</span>
+        <span className="text-field-label">Considerar saldo da conta:</span>
         <Select value={currentAccountId} onValueChange={handleAccountChange}>
-          <SelectTrigger className="w-[230px] sm:w-[260px] h-9 rounded-xl border-white/10 bg-card text-xs sm:text-sm cursor-pointer shadow-sm">
+          <SelectTrigger className="w-[230px] sm:w-[260px] text-xs sm:text-sm">
             <SelectValue placeholder="Contas Correntes (Agrupado)" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="checking_accounts" className="font-semibold text-primary cursor-pointer">
+            <SelectItem value="checking_accounts" className="font-semibold text-primary">
               Contas Correntes (Agrupado)
             </SelectItem>
-            <SelectItem value="all" className="cursor-pointer">
-              Todas as Contas
-            </SelectItem>
+            <SelectItem value="all">Todas as Contas</SelectItem>
             {accounts.map((acc) => (
-              <SelectItem key={acc.id} value={acc.id.toString()} className="cursor-pointer">
+              <SelectItem key={acc.id} value={acc.id.toString()}>
                 {acc.name}
               </SelectItem>
             ))}

@@ -33,15 +33,13 @@ export default async function TransactionsPage(props: {
     : null;
 
   return (
-    <div className="container mx-auto px-0 py-2 sm:py-4 md:p-8">
-      <TransactionsClientPage
-        closingDay={settingsData.closingDay}
-        initialTransactions={initialTransactions}
-        initialAccountId={hasValidAccountId ? accountId : undefined}
-        accounts={accounts}
-        linkedOpenFinance={linkedOpenFinance}
-        selectedAccountName={selectedAccountName}
-      />
-    </div>
+    <TransactionsClientPage
+      closingDay={settingsData.closingDay}
+      initialTransactions={initialTransactions}
+      initialAccountId={hasValidAccountId ? accountId : undefined}
+      accounts={accounts}
+      linkedOpenFinance={linkedOpenFinance}
+      selectedAccountName={selectedAccountName}
+    />
   );
 }

@@ -1,48 +1,49 @@
-import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
-import { Slot } from "radix-ui"
-import { Loader2 } from "lucide-react"
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { Slot } from "radix-ui";
+import { Loader2 } from "lucide-react";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-full bg-clip-padding text-sm font-medium whitespace-nowrap transition-all duration-300 hover:brightness-110 active:scale-95 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-xl bg-clip-padding text-sm font-medium whitespace-nowrap cursor-pointer transition-[color,background-color,border-color,box-shadow,transform,filter,opacity] duration-200 ease-out outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/25 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-white",
-        outline:
-          "border border-white/10 bg-transparent text-white hover:bg-muted/50 aria-expanded:bg-muted aria-expanded:text-white dark:border-white/10 dark:bg-transparent dark:hover:bg-muted/50",
+        default:
+          "bg-primary text-primary-foreground shadow-[0_6px_20px_-6px_rgba(167,139,250,0.55),inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-110 data-[selected=true]:ring-2 data-[selected=true]:ring-ring/50",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+          "bg-surface-interactive text-foreground border border-glass-border hover:bg-surface-interactive/85 hover:border-glass-border-elevated data-[selected=true]:border-glass-border-selected data-[selected=true]:bg-primary/15",
+        glass:
+          "surface-glass-interactive text-foreground hover:text-foreground",
+        outline:
+          "border border-border bg-transparent text-foreground hover:bg-surface-interactive/70 hover:border-glass-border-elevated data-[selected=true]:border-glass-border-selected data-[selected=true]:bg-primary/12",
         ghost:
-          "bg-transparent text-muted-foreground hover:bg-white/5 hover:text-foreground aria-expanded:bg-white/5 aria-expanded:text-foreground",
+          "bg-transparent text-text-secondary hover:bg-surface-interactive/60 hover:text-foreground aria-expanded:bg-surface-interactive/60 aria-expanded:text-foreground data-[selected=true]:bg-surface-interactive data-[selected=true]:text-foreground",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-expense-soft text-expense border border-expense-border hover:bg-expense/22 focus-visible:border-expense focus-visible:ring-expense/30",
+        success:
+          "bg-income-soft text-income border border-income-border hover:bg-income/22 focus-visible:border-income focus-visible:ring-income/30",
+        link: "text-primary underline-offset-4 hover:text-aurora-periwinkle hover:underline",
       },
       size: {
         default:
-          "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        icon: "size-8",
-        "icon-xs":
-          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm":
-          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
-        "icon-lg": "size-9",
+          "h-10 gap-2 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
+        xs: "h-7 gap-1 rounded-lg px-2.5 text-xs [&_svg:not([class*='size-'])]:size-3.5",
+        sm: "h-8 gap-1.5 rounded-lg px-3 text-xs [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "h-11 gap-2 rounded-xl px-5 text-sm",
+        icon: "size-10",
+        "icon-xs": "size-7 rounded-lg [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-sm": "size-8 rounded-lg [&_svg:not([class*='size-'])]:size-4",
+        "icon-lg": "size-11 rounded-xl",
       },
     },
     defaultVariants: {
       variant: "default",
       size: "default",
     },
-  }
-)
-
-
+  },
+);
 
 function Button({
   className,
@@ -50,12 +51,14 @@ function Button({
   size = "default",
   asChild = false,
   isLoading = false,
+  selected = false,
   children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
-    isLoading?: boolean
+    asChild?: boolean;
+    isLoading?: boolean;
+    selected?: boolean;
   }) {
   if (asChild) {
     return (
@@ -63,12 +66,13 @@ function Button({
         data-slot="button"
         data-variant={variant}
         data-size={size}
+        data-selected={selected || undefined}
         className={cn(buttonVariants({ variant, size, className }))}
         {...props}
       >
         {children}
       </Slot.Root>
-    )
+    );
   }
 
   return (
@@ -76,14 +80,16 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
+      data-selected={selected || undefined}
+      aria-busy={isLoading || undefined}
       className={cn(buttonVariants({ variant, size, className }))}
       disabled={props.disabled || isLoading}
       {...props}
     >
-      {isLoading && <Loader2 className="mr-2 size-4 animate-spin" />}
+      {isLoading && <Loader2 className="size-4 animate-spin" />}
       {children}
     </button>
-  )
+  );
 }
 
-export { Button, buttonVariants }
+export { Button, buttonVariants };

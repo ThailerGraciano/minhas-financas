@@ -32,6 +32,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -40,12 +41,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatCurrency as formatBrlCurrency } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
@@ -60,7 +64,6 @@ import {
   KeyRound,
   Landmark,
   Link2,
-  Loader2,
   PiggyBank,
   PlugZap,
   Plus,
@@ -98,17 +101,10 @@ function formatCurrency(value: string | number | null | undefined, currencyCode:
   if (value === null || value === undefined || value === "") return "—";
   const num = Number(value);
   if (!Number.isFinite(num)) return "—";
-  try {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: currencyCode || "BRL",
-    }).format(num);
-  } catch {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-    }).format(num);
+  if (!currencyCode || currencyCode.toUpperCase() === "BRL") {
+    return formatBrlCurrency(num);
   }
+  return `${currencyCode.toUpperCase()} ${formatBrlCurrency(num, { hideSymbol: true })}`;
 }
 
 function formatDateBr(dateOnly: string | null | undefined): string {
@@ -138,44 +134,44 @@ function getStatusBadgeConfig(status: string): {
     case "UPDATED":
       return {
         label: "Atualizado",
-        className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+        className: "border-income-border bg-income-soft text-income",
         needsReconnect: false,
       };
     case "UPDATING":
       return {
         label: "Sincronizando",
-        className: "bg-blue-500/15 text-blue-400 border-blue-500/30",
+        className: "border-info-border bg-info-soft text-info",
         needsReconnect: false,
       };
     case "LOGIN_ERROR":
       return {
         label: "Erro de autenticação",
-        className: "bg-red-500/15 text-red-400 border-red-500/30",
+        className: "border-expense-border bg-expense-soft text-expense",
         needsReconnect: true,
       };
     case "WAITING_USER_INPUT":
     case "WAITING_USER_ACTION":
       return {
         label: "Aguardando autorização",
-        className: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+        className: "border-warning-border bg-warning-soft text-warning",
         needsReconnect: true,
       };
     case "OUTDATED":
       return {
         label: "Desatualizado",
-        className: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+        className: "border-warning-border bg-warning-soft text-warning",
         needsReconnect: true,
       };
     case "DELETED":
       return {
         label: "Removido no Pluggy",
-        className: "bg-muted text-muted-foreground border-white/10",
+        className: "border-border bg-surface-elevated text-text-secondary",
         needsReconnect: true,
       };
     default:
       return {
         label: status,
-        className: "bg-white/10 text-foreground border-white/15",
+        className: "border-glass-border bg-surface-interactive text-foreground",
         needsReconnect: false,
       };
   }
@@ -193,17 +189,17 @@ function getTransactionTypeMeta(type: string): { label: string; className: strin
     case "income":
       return {
         label: "Receita",
-        className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+        className: "border-income-border bg-income-soft text-income",
       };
     case "credit_card_expense":
       return {
         label: "Cartão",
-        className: "bg-primary/15 text-primary border-primary/30",
+        className: "border-primary/30 bg-primary/15 text-primary",
       };
     default:
       return {
         label: "Despesa",
-        className: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+        className: "border-expense-border bg-expense-soft text-expense",
       };
   }
 }
@@ -239,21 +235,28 @@ function InstitutionAvatar({
   if (!imageUrl || hasError) {
     return (
       <div
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/5 text-primary"
+        className="surface-base flex size-12 shrink-0 items-center justify-center rounded-2xl text-primary"
         style={accentHex ? { borderColor: `${accentHex}55`, color: accentHex } : undefined}
       >
-        <Landmark className="h-6 w-6" />
+        <Landmark className="size-6" />
       </div>
     );
   }
 
   return (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white p-1.5">
+    <div
+      className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-glass-border-elevated bg-surface-interactive p-1.5 shadow-xs"
+      style={
+        accentHex
+          ? { borderColor: `${accentHex}45`, backgroundColor: `${accentHex}18` }
+          : undefined
+      }
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={imageUrl}
         alt={name}
-        className="h-full w-full object-contain"
+        className="size-full object-contain rounded-lg"
         onError={() => setHasError(true)}
       />
     </div>
@@ -265,13 +268,13 @@ function EnvPill({ ok, label, detail }: { ok: boolean; label: string; detail?: s
     <div
       className={
         ok
-          ? "flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-300"
-          : "flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-300"
+          ? "flex items-center gap-2 rounded-xl border border-income-border bg-income-soft px-3 py-1.5 text-xs text-income"
+          : "flex items-center gap-2 rounded-xl border border-warning-border bg-warning-soft px-3 py-1.5 text-xs text-warning"
       }
     >
-      {ok ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> : <XCircle className="h-3.5 w-3.5 shrink-0" />}
+      {ok ? <CheckCircle2 className="size-3.5 shrink-0" /> : <XCircle className="size-3.5 shrink-0" />}
       <span className="font-mono font-semibold">{label}</span>
-      {detail && <span className="opacity-80">· {detail}</span>}
+      {detail && <span className="opacity-85">· {detail}</span>}
     </div>
   );
 }
@@ -733,29 +736,23 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto pb-12 space-y-6">
+    <div className="w-full space-y-6">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="text-page-title text-foreground">
               Open Finance · Revisão &amp; Importação
             </h1>
-            <Badge className="bg-primary/15 text-primary border border-primary/30 text-xs">
-              <PlugZap className="w-3.5 h-3.5 mr-1" />
+            <Badge variant="lavender">
+              <PlugZap className="size-3.5" />
               Pluggy API
             </Badge>
-            <Badge
-              className={
-                sandboxEnabled
-                  ? "bg-amber-500/15 text-amber-400 border border-amber-500/30 text-xs"
-                  : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs"
-              }
-            >
+            <Badge variant={sandboxEnabled ? "warning" : "success"}>
               {sandboxEnabled ? "Sandbox Ativo" : "Produção"}
             </Badge>
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-subtitle">
             Nada entra direto no seu saldo: busque os lançamentos da Pluggy, aponte para o seu cartão/conta, renomeie,
             categorize e aprove apenas o que quiser importar.
           </p>
@@ -764,26 +761,22 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
             type="button"
-            variant="outline"
+            variant="glass"
             onClick={() => setManualDialogOpen(true)}
             disabled={!isConfigured || !tablesReady || isBusy}
-            className="rounded-xl border-white/10 bg-white/[0.03] hover:bg-white/[0.08]"
           >
-            <KeyRound className="w-4 h-4 mr-2" />
+            <KeyRound className="size-4" />
             Vincular Item ID
           </Button>
 
           <Button
             type="button"
+            variant="default"
             onClick={handleOpenNewConnection}
+            isLoading={isRegisteringItem}
             disabled={!isConfigured || !tablesReady || isBusy}
-            className="bg-primary hover:bg-primary/90 text-white rounded-xl px-4 py-2 text-sm font-semibold shadow-sm cursor-pointer"
           >
-            {isRegisteringItem ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <Plus className="w-4 h-4 mr-2" />
-            )}
+            {!isRegisteringItem && <Plus className="size-4" />}
             Conectar Banco
           </Button>
         </div>
@@ -791,40 +784,33 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
 
       {/* Database Missing Tables Banner */}
       {!tablesReady && (
-        <Card className="bg-red-500/[0.08] border border-red-500/35 rounded-3xl p-5 sm:p-6 space-y-4">
+        <Card variant="glass" className="border-expense-border bg-expense-soft/45 p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-red-500/20 text-red-400">
-                <Database className="w-5 h-5" />
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-expense-border bg-expense-soft text-expense">
+                <Database className="size-5" />
               </div>
               <div className="space-y-1">
                 <h2 className="text-base font-semibold text-foreground">
                   Estrutura do banco precisa ser criada/atualizada
                 </h2>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-secondary">
                   Tabela(s) pendente(s) no PostgreSQL:{" "}
-                  <code className="text-red-300 font-mono">{missingTables.join(", ")}</code>. Clique no botão ao lado para
-                  criar agora a fila de revisão e vínculos com segurança (idempotente).
+                  <code className="text-expense font-mono">{missingTables.join(", ")}</code>. Clique no botão ao lado
+                  para criar agora a fila de revisão e vínculos com segurança (idempotente).
                 </p>
               </div>
             </div>
             <Button
               type="button"
+              variant="destructive"
               onClick={handleEnsureTables}
+              isLoading={isEnsuringTables}
               disabled={isEnsuringTables}
-              className="shrink-0 rounded-xl bg-red-500 hover:bg-red-600 text-white font-semibold cursor-pointer"
+              className="shrink-0"
             >
-              {isEnsuringTables ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Atualizando...
-                </>
-              ) : (
-                <>
-                  <Wrench className="w-4 h-4 mr-2" />
-                  Atualizar Tabelas Agora
-                </>
-              )}
+              {!isEnsuringTables && <Wrench className="size-4" />}
+              {isEnsuringTables ? "Atualizando..." : "Atualizar Tabelas Agora"}
             </Button>
           </div>
         </Card>
@@ -832,28 +818,32 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
 
       {/* Load error callout */}
       {loadError && (
-        <Card className="bg-amber-500/[0.08] border border-amber-500/30 rounded-2xl p-4 text-xs text-amber-200 flex items-start gap-2.5">
-          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+        <Card
+          variant="glass"
+          className="border-warning-border bg-warning-soft/45 p-4 text-xs text-foreground flex flex-row items-start gap-2.5"
+        >
+          <AlertTriangle className="size-4 text-warning shrink-0 mt-0.5" />
           <span>{loadError}</span>
         </Card>
       )}
 
-      {/* Top Rollback Banner (for reverting previous automatic import + auto-created card/account) */}
+      {/* Top Rollback Banner */}
       {hasRollbackBanner && (
-        <Card className="bg-rose-500/[0.07] border border-rose-500/30 rounded-3xl p-4 sm:p-5">
+        <Card variant="glass" className="border-expense-border bg-expense-soft/30 p-4 sm:p-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-400">
-                <RotateCcw className="w-5 h-5" />
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-expense-border bg-expense-soft text-expense">
+                <RotateCcw className="size-5" />
               </div>
               <div className="space-y-1">
                 <h2 className="text-sm sm:text-base font-semibold text-foreground">
                   Reverter importação automática / Limpar conta, cartão e categoria criados
                 </h2>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-secondary">
                   {totalImportedTransactions > 0 ? (
                     <>
-                      Você possui <strong className="text-foreground">{totalImportedTransactions}</strong>{" "}
+                      Você possui{" "}
+                      <strong className="text-foreground tabular-financial">{totalImportedTransactions}</strong>{" "}
                       {totalImportedTransactions === 1 ? "lançamento importado" : "lançamentos importados"} via Pluggy no
                       seu extrato
                       {deletableRollbackCandidatesCount > 0
@@ -887,9 +877,9 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
               onClick={openRollbackDialog}
               disabled={isBusy}
               variant="destructive"
-              className="shrink-0 rounded-xl font-semibold cursor-pointer"
+              className="shrink-0"
             >
-              <Trash2 className="w-4 h-4 mr-2" />
+              <Trash2 className="size-4" />
               Reverter Importação / Limpar Cartão Criado
             </Button>
           </div>
@@ -898,17 +888,17 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
 
       {/* Inline Unmapped Card / Account Mapper Strip */}
       {unmappedLinks.length > 0 && (
-        <Card className="bg-amber-500/[0.07] border border-amber-500/30 rounded-3xl p-4 sm:p-5 space-y-3">
+        <Card variant="glass" className="border-warning-border bg-warning-soft/25 p-4 sm:p-5 space-y-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
-              <Link2 className="w-4 h-4" />
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-warning-border bg-warning-soft text-warning">
+              <Link2 className="size-4" />
             </div>
             <div className="space-y-0.5">
               <h2 className="text-sm font-semibold text-foreground">
                 Aponte cada cartão/conta do Open Finance para o seu cartão/conta real ({unmappedLinks.length}{" "}
                 pendente{unmappedLinks.length === 1 ? "" : "s"})
               </h2>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-text-secondary">
                 Contas e cartões não são mais criados automaticamente. Selecione abaixo qual cartão ou conta sua
                 representa cada item do banco — os lançamentos na fila serão atualizados automaticamente.
               </p>
@@ -922,21 +912,21 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
               return (
                 <div
                   key={link.id}
-                  className="rounded-2xl border border-white/10 bg-black/35 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="surface-base rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       {isCredit ? (
-                        <CreditCard className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <CreditCard className="size-3.5 text-primary shrink-0" />
                       ) : (
-                        <Wallet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <Wallet className="size-3.5 text-income shrink-0" />
                       )}
                       <span className="text-xs font-semibold text-foreground truncate">{link.externalAccountName}</span>
-                      <Badge variant="outline" className="text-[10px] border-white/15">
+                      <Badge variant="outline" className="h-5 px-2 text-xs">
                         {connection.institutionName}
                       </Badge>
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-text-secondary">
                       {getSubtypeLabel(link.externalAccountType, link.externalAccountSubtype)}
                       {link.externalAccountNumber ? ` · Nº ${link.externalAccountNumber}` : ""}
                     </div>
@@ -961,7 +951,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                         }
                       }}
                     >
-                      <SelectTrigger className="w-full h-9 text-xs border-amber-500/40 bg-black/50">
+                      <SelectTrigger size="sm" className="w-full border-warning-border">
                         <SelectValue
                           placeholder={isCredit ? "Apontar p/ meu cartão..." : "Apontar p/ minha conta..."}
                         />
@@ -993,31 +983,28 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
 
       {/* Main 4 Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as HubTab)} className="space-y-5">
-        <TabsList className="h-auto w-full lg:w-fit flex flex-wrap justify-start gap-1 p-1">
-          <TabsTrigger value="review" className="px-3.5 py-2 text-xs sm:text-sm gap-2">
-            <CheckCircle2 className="w-4 h-4" />
-            Fila de Aprovação
+        <TabsList variant="glass" className="grid w-full grid-cols-2 sm:inline-flex sm:w-fit h-auto gap-1 p-1">
+          <TabsTrigger value="review" className="sm:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
+            <CheckCircle2 className="size-4 shrink-0" />
+            <span className="truncate">Fila de Aprovação</span>
             <Badge
-              className={
-                stagedCounts.pending > 0
-                  ? "bg-primary/20 text-primary border-primary/30 text-[10px] px-1.5 py-0"
-                  : "bg-white/10 text-muted-foreground border-white/10 text-[10px] px-1.5 py-0"
-              }
+              variant={stagedCounts.pending > 0 ? "lavender" : "secondary"}
+              className="h-5 px-1.5 text-xs tabular-financial shrink-0"
             >
               {stagedCounts.pending}
             </Badge>
           </TabsTrigger>
-          <TabsTrigger value="connections" className="px-3.5 py-2 text-xs sm:text-sm gap-2">
-            <Link2 className="w-4 h-4" />
-            Conexões &amp; Mapeamento ({connections.length})
+          <TabsTrigger value="connections" className="sm:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
+            <Link2 className="size-4 shrink-0" />
+            <span className="truncate tabular-financial">Conexões ({connections.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="imported" className="px-3.5 py-2 text-xs sm:text-sm gap-2">
-            <Receipt className="w-4 h-4" />
-            Já Importadas ({totalImportedTransactions})
+          <TabsTrigger value="imported" className="sm:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
+            <Receipt className="size-4 shrink-0" />
+            <span className="truncate tabular-financial">Importadas ({totalImportedTransactions})</span>
           </TabsTrigger>
-          <TabsTrigger value="diagnostics" className="px-3.5 py-2 text-xs sm:text-sm gap-2">
-            <Eye className="w-4 h-4" />
-            Diagnóstico &amp; Inspetor
+          <TabsTrigger value="diagnostics" className="sm:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
+            <Eye className="size-4 shrink-0" />
+            <span className="truncate">Diagnóstico</span>
           </TabsTrigger>
         </TabsList>
 
@@ -1050,80 +1037,77 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
         {/* ============================================================ */}
         <TabsContent value="connections" className="space-y-5">
           {connections.length === 0 ? (
-            <Card className="bg-card/60 border border-dashed border-white/15 rounded-3xl p-8 sm:p-12 text-center space-y-4">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 border border-primary/30 text-primary">
-                <Link2 className="h-7 w-7" />
-              </div>
-              <div className="max-w-md mx-auto space-y-1.5">
-                <h2 className="text-lg font-semibold text-foreground">Nenhuma instituição conectada</h2>
-                <p className="text-sm text-muted-foreground">
-                  Conecte seu banco via Pluggy Connect ou Vincular Item ID. Cada conta ou cartão retornado poderá ser
-                  apontado diretamente para seus cartões e contas já existentes.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <EmptyState
+              surface="glass"
+              size="lg"
+              icon={<Link2 className="size-5 text-primary" />}
+              title="Nenhuma instituição conectada"
+              description="Conecte seu banco via Pluggy Connect ou Vincular Item ID. Cada conta ou cartão retornado poderá ser apontado diretamente para seus cartões e contas já existentes."
+              action={
                 <Button
                   type="button"
+                  variant="default"
                   onClick={handleOpenNewConnection}
                   disabled={!isConfigured || !tablesReady || isBusy}
-                  className="bg-primary hover:bg-primary/90 text-white rounded-xl cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 mr-2" />
+                  <Plus className="size-4" />
                   Conectar Primeiro Banco
                 </Button>
+              }
+              secondaryAction={
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setManualDialogOpen(true)}
                   disabled={!isConfigured || !tablesReady || isBusy}
-                  className="rounded-xl border-white/10"
                 >
-                  <KeyRound className="w-4 h-4 mr-2" />
+                  <KeyRound className="size-4" />
                   Vincular Item ID
                 </Button>
-              </div>
-            </Card>
+              }
+            />
           ) : (
             connections.map((conn) => {
               const statusMeta = getStatusBadgeConfig(conn.status);
               const isSyncingThis = syncingConnectionId === conn.id;
 
               return (
-                <Card
-                  key={conn.id}
-                  className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_32px_rgba(0,0,0,0.35)] space-y-5"
-                >
+                <Card key={conn.id} variant="glass" className="p-5 sm:p-6 space-y-5">
                   <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-                    <div className="flex items-start sm:items-center gap-4">
+                    <div className="flex items-start sm:items-center gap-4 min-w-0">
                       <InstitutionAvatar
                         imageUrl={conn.institutionImageUrl}
                         name={conn.institutionName}
                         primaryColor={conn.institutionPrimaryColor}
                       />
                       <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          <h3 className="text-lg font-bold text-foreground truncate">{conn.institutionName}</h3>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-lg font-semibold text-foreground truncate">{conn.institutionName}</h3>
                           <Badge className={statusMeta.className}>{statusMeta.label}</Badge>
                           {conn.executionStatus && (
-                            <Badge variant="outline" className="text-[10px] font-mono border-white/15">
+                            <Badge variant="outline" className="font-mono text-xs">
                               {conn.executionStatus}
                             </Badge>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary">
                           <span>Sincronizado: {formatSyncTime(conn.lastSyncedAt)}</span>
-                          {conn.consentExpiresAt && <span>Consentimento até {formatDateBr(conn.consentExpiresAt)}</span>}
+                          {conn.consentExpiresAt && (
+                            <span className="tabular-financial">
+                              Consentimento até {formatDateBr(conn.consentExpiresAt)}
+                            </span>
+                          )}
                           <button
                             type="button"
                             onClick={() => void copyText(conn.externalItemId, "Item ID")}
-                            className="inline-flex items-center gap-1 font-mono text-[11px] hover:text-foreground cursor-pointer"
+                            className="inline-flex items-center gap-1 font-mono text-xs hover:text-foreground cursor-pointer"
                           >
                             <span>Item: {conn.externalItemId.slice(0, 8)}…</span>
-                            <Copy className="w-3 h-3" />
+                            <Copy className="size-3" />
                           </button>
                         </div>
                         {conn.lastErrorMessage && (
-                          <p className="text-xs text-red-400 pt-0.5">{conn.lastErrorMessage}</p>
+                          <p className="text-xs text-expense pt-0.5">{conn.lastErrorMessage}</p>
                         )}
                       </div>
                     </div>
@@ -1135,9 +1119,8 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                         size="sm"
                         onClick={() => handleInspectFromConnectionCard(conn.id)}
                         disabled={!isConfigured || isInspecting}
-                        className="rounded-xl border-white/15 hover:bg-white/10"
                       >
-                        <Eye className="w-4 h-4 mr-1.5 text-primary" />
+                        <Eye className="size-4 text-primary" />
                         Inspecionar API
                       </Button>
 
@@ -1148,9 +1131,9 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                           size="sm"
                           onClick={() => handleOpenReconnect(conn.externalItemId)}
                           disabled={isBusy}
-                          className="rounded-xl border-amber-500/40 text-amber-300 hover:bg-amber-500/10"
+                          className="border-warning-border text-warning hover:bg-warning-soft"
                         >
-                          <PlugZap className="w-4 h-4 mr-1.5" />
+                          <PlugZap className="size-4" />
                           Reconectar
                         </Button>
                       )}
@@ -1160,14 +1143,10 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                         variant="outline"
                         size="sm"
                         onClick={() => void handleSyncConnection(conn)}
+                        isLoading={isSyncingThis}
                         disabled={isBusy}
-                        className="rounded-xl border-white/15 hover:bg-white/10"
                       >
-                        {isSyncingThis ? (
-                          <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
-                        ) : (
-                          <RefreshCw className="w-4 h-4 mr-1.5" />
-                        )}
+                        {!isSyncingThis && <RefreshCw className="size-4" />}
                         Buscar p/ Fila
                       </Button>
 
@@ -1180,9 +1159,9 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                           setDeleteRemoteItem(false);
                         }}
                         disabled={isBusy}
-                        className="rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
+                        className="text-expense hover:text-expense hover:bg-expense-soft"
                       >
-                        <Trash2 className="w-4 h-4 mr-1.5" />
+                        <Trash2 className="size-4" />
                         Desconectar
                       </Button>
                     </div>
@@ -1190,17 +1169,19 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
 
                   {/* Account Links Mapping */}
                   <div className="space-y-3 pt-1">
-                    <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                      <span>Mapeamento de Contas e Cartões ({conn.accountLinks.length})</span>
-                      <span className="hidden sm:inline">
+                    <div className="flex items-center justify-between text-xs font-medium text-text-secondary">
+                      <span className="tabular-financial">
+                        Mapeamento de Contas e Cartões ({conn.accountLinks.length})
+                      </span>
+                      <span className="hidden sm:inline text-text-muted">
                         Aponte cada cartão/conta da Pluggy para o seu registro local (nunca criamos duplicados)
                       </span>
                     </div>
 
                     {conn.accountLinks.length === 0 ? (
-                      <div className="rounded-2xl border border-dashed border-white/10 p-4 text-xs text-muted-foreground text-center">
-                        Nenhuma conta vinculada ainda. Clique em <strong>Buscar p/ Fila</strong> para carregar as contas e
-                        cartões.
+                      <div className="surface-base rounded-2xl border-dashed p-4 text-xs text-text-secondary text-center">
+                        Nenhuma conta vinculada ainda. Clique em <strong>Buscar p/ Fila</strong> para carregar as
+                        contas e cartões.
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 gap-3">
@@ -1220,37 +1201,38 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                           return (
                             <div
                               key={link.id}
-                              className={`rounded-2xl border p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 ${
-                                isMapped
-                                  ? "border-white/[0.08] bg-black/30"
-                                  : "border-amber-500/35 bg-amber-500/[0.04]"
-                              }`}
+                              className={cn(
+                                "surface-base rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4",
+                                !isMapped && "border-warning-border bg-warning-soft/20",
+                              )}
                             >
                               <div className="flex items-start gap-3 min-w-0">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] border border-white/10 text-primary">
-                                  {isCredit ? <CreditCard className="w-5 h-5" /> : <Wallet className="w-5 h-5" />}
+                                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-elevated text-primary">
+                                  {isCredit ? <CreditCard className="size-5" /> : <Wallet className="size-5" />}
                                 </div>
                                 <div className="min-w-0 space-y-1">
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <span className="font-semibold text-sm text-foreground truncate">
                                       {link.externalAccountName}
                                     </span>
-                                    <Badge variant="outline" className="text-[10px] border-white/15 bg-white/[0.04]">
+                                    <Badge variant="secondary" className="h-5 px-2 text-xs">
                                       {getSubtypeLabel(link.externalAccountType, link.externalAccountSubtype)}
                                     </Badge>
                                     {!isMapped && (
-                                      <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/30 text-[10px]">
+                                      <Badge variant="warning" className="h-5 px-2 text-xs">
                                         Sem vínculo local
                                       </Badge>
                                     )}
                                   </div>
-                                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                                    {link.externalAccountNumber && <span>Nº {link.externalAccountNumber}</span>}
-                                    <span className="font-medium text-foreground/90 tabular-nums">
+                                  <div className="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
+                                    {link.externalAccountNumber && (
+                                      <span className="tabular-financial">Nº {link.externalAccountNumber}</span>
+                                    )}
+                                    <span className="font-medium text-foreground tabular-financial">
                                       {isCredit ? "Fatura/Saldo no banco: " : "Saldo no banco: "}
                                       {formatCurrency(link.lastKnownBalance, link.currencyCode)}
                                     </span>
-                                    <span className="font-mono text-[10px] opacity-70">
+                                    <span className="font-mono text-xs text-text-muted">
                                       ID: {link.externalAccountId.slice(0, 10)}…
                                     </span>
                                   </div>
@@ -1259,7 +1241,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
 
                               <div className="flex flex-col sm:flex-row sm:items-center gap-4 shrink-0">
                                 <div className="w-full sm:w-64 space-y-1">
-                                  <Label className="text-[11px] text-muted-foreground">
+                                  <Label className="text-xs text-text-secondary">
                                     {isCredit ? "Representa qual cartão meu?" : "Representa qual conta minha?"}
                                   </Label>
                                   <Select
@@ -1280,7 +1262,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                                       }
                                     }}
                                   >
-                                    <SelectTrigger className="w-full h-9 text-xs">
+                                    <SelectTrigger size="sm" className="w-full">
                                       <SelectValue placeholder="Selecione..." />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -1300,9 +1282,10 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                                   </Select>
                                 </div>
 
-                                <div className="flex items-center gap-5 pt-1 sm:pt-4">
-                                  <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                                <div className="flex flex-wrap items-center gap-4 pt-1 sm:pt-4">
+                                  <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer select-none">
                                     <Switch
+                                      size="sm"
                                       checked={link.syncEnabled}
                                       disabled={isUpdatingThisLink}
                                       onCheckedChange={(checked) => {
@@ -1313,8 +1296,9 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                                   </label>
 
                                   {!isCredit && (
-                                    <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                                    <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer select-none">
                                       <Switch
+                                        size="sm"
                                         checked={link.syncBalance}
                                         disabled={isUpdatingThisLink}
                                         onCheckedChange={(checked) => {
@@ -1342,15 +1326,15 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
         {/* TAB 3: ALREADY IMPORTED TRANSACTIONS                          */}
         {/* ============================================================ */}
         <TabsContent value="imported" className="space-y-4">
-          <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-4">
+          <Card variant="glass" className="p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-foreground">
+                <h2 className="text-section-title text-foreground tabular-financial">
                   Transações Já Importadas no Banco ({totalImportedTransactions})
                 </h2>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-secondary">
                   Mostrando até 250 registros mais recentes gravados na tabela principal com origem{" "}
-                  <code className="font-mono">pluggy:</code>.
+                  <code className="font-mono text-foreground">pluggy:</code>.
                 </p>
               </div>
 
@@ -1362,26 +1346,26 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                     variant="destructive"
                     onClick={openRollbackDialog}
                     disabled={isBusy}
-                    className="rounded-xl h-9 text-xs font-semibold cursor-pointer"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+                    <RotateCcw className="size-3.5" />
                     Reverter / Limpar Tudo
                   </Button>
                 )}
 
                 <div className="relative w-full sm:w-64">
-                  <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="size-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <Input
+                    inputSize="sm"
                     placeholder="Filtrar descrição, categoria..."
                     value={txSearch}
                     onChange={(e) => setTxSearch(e.target.value)}
-                    className="pl-9 h-9 text-xs"
+                    className="pl-9"
                   />
                 </div>
 
                 <div className="w-full sm:w-44">
                   <Select value={txTypeFilter} onValueChange={(v) => setTxTypeFilter(v as ImportedTxTypeFilter)}>
-                    <SelectTrigger className="w-full h-9 text-xs">
+                    <SelectTrigger size="sm" className="w-full">
                       <SelectValue placeholder="Tipo" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1396,64 +1380,77 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
             </div>
 
             {filteredImported.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-sm text-muted-foreground">
-                {totalImportedTransactions === 0
-                  ? "Nenhuma transação Pluggy no extrato oficial. Use a aba Fila de Aprovação para revisar e aprovar lançamentos."
-                  : "Nenhuma transação encontrada com os filtros atuais."}
-              </div>
+              <EmptyState
+                surface="transparent"
+                size="sm"
+                icon={<Receipt className="size-5 text-text-secondary" />}
+                title={
+                  totalImportedTransactions === 0
+                    ? "Nenhuma transação Pluggy importada"
+                    : "Nenhuma transação encontrada"
+                }
+                description={
+                  totalImportedTransactions === 0
+                    ? "Use a aba Fila de Aprovação para revisar e aprovar lançamentos."
+                    : "Ajuste a busca ou o filtro de tipo para visualizar os registros."
+                }
+              />
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow className="border-white/10 hover:bg-transparent">
-                    <TableHead>Data</TableHead>
-                    <TableHead>Tipo</TableHead>
-                    <TableHead>Descrição</TableHead>
-                    <TableHead>Conta / Cartão</TableHead>
-                    <TableHead>Categoria</TableHead>
-                    <TableHead>Competência / Fatura</TableHead>
-                    <TableHead className="text-right">Valor</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredImported.map((tx) => {
-                    const typeMeta = getTransactionTypeMeta(tx.type);
-                    return (
-                      <TableRow key={tx.id}>
-                        <TableCell className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
-                          {formatDateBr(tx.launchDate)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge className={`text-[10px] ${typeMeta.className}`}>{typeMeta.label}</Badge>
-                        </TableCell>
-                        <TableCell className="max-w-[260px]">
-                          <div className="font-medium text-foreground truncate">{tx.description}</div>
-                          {tx.installmentCurrent && tx.installmentTotal && (
-                            <span className="text-[11px] text-muted-foreground">
-                              Parcela {tx.installmentCurrent}/{tx.installmentTotal}
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {tx.creditCardName || tx.accountName || "—"}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{tx.categoryName}</TableCell>
-                        <TableCell className="text-xs font-mono text-muted-foreground">
-                          {tx.competencyMonth}
-                          {tx.invoiceMonth ? ` · Fat ${tx.invoiceMonth}` : ""}
-                        </TableCell>
-                        <TableCell
-                          className={`text-right font-semibold tabular-nums whitespace-nowrap ${
-                            tx.type === "income" ? "text-emerald-400" : "text-foreground"
-                          }`}
-                        >
-                          {tx.type === "income" ? "+ " : "- "}
-                          {formatCurrency(tx.amount)}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+              <div className="surface-base rounded-2xl overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-surface-elevated/60">
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Data</TableHead>
+                      <TableHead>Tipo</TableHead>
+                      <TableHead>Descrição</TableHead>
+                      <TableHead>Conta / Cartão</TableHead>
+                      <TableHead>Categoria</TableHead>
+                      <TableHead>Competência / Fatura</TableHead>
+                      <TableHead className="text-right">Valor</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredImported.map((tx) => {
+                      const typeMeta = getTransactionTypeMeta(tx.type);
+                      return (
+                        <TableRow key={tx.id}>
+                          <TableCell className="text-xs text-text-secondary tabular-financial whitespace-nowrap">
+                            {formatDateBr(tx.launchDate)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge className={cn("h-5 px-2 text-xs", typeMeta.className)}>{typeMeta.label}</Badge>
+                          </TableCell>
+                          <TableCell className="max-w-[260px]">
+                            <div className="font-medium text-foreground truncate">{tx.description}</div>
+                            {tx.installmentCurrent && tx.installmentTotal && (
+                              <span className="text-xs text-text-secondary tabular-financial">
+                                Parcela {tx.installmentCurrent}/{tx.installmentTotal}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-xs text-text-secondary">
+                            {tx.creditCardName || tx.accountName || "—"}
+                          </TableCell>
+                          <TableCell className="text-xs text-text-secondary">{tx.categoryName}</TableCell>
+                          <TableCell className="text-xs font-mono text-text-secondary tabular-financial">
+                            {tx.competencyMonth}
+                            {tx.invoiceMonth ? ` · Fat ${tx.invoiceMonth}` : ""}
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              "text-right font-semibold tabular-financial whitespace-nowrap",
+                              tx.type === "income" ? "text-income" : "text-foreground",
+                            )}
+                          >
+                            {tx.type === "income" ? "+ " : "- "}
+                            {formatCurrency(tx.amount)}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </Card>
         </TabsContent>
@@ -1463,59 +1460,60 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
         {/* ============================================================ */}
         <TabsContent value="diagnostics" className="space-y-5">
           {/* Diagnostics & Env */}
-          <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-5">
+          <Card variant="glass" className="p-5 sm:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/15 border border-primary/30 text-primary">
-                  <ShieldCheck className="h-5 w-5" />
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary/14 text-primary">
+                  <ShieldCheck className="size-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-base font-semibold text-foreground">Status da Integração Pluggy</span>
+                    <span className="text-section-title text-foreground">Status da Integração Pluggy</span>
                     {isConfigured && tablesReady ? (
-                      <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                        <CheckCircle2 className="w-3 h-3 mr-1" />
+                      <Badge variant="success">
+                        <CheckCircle2 className="size-3" />
                         Pronta para uso
                       </Badge>
                     ) : (
-                      <Badge className="bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                        <AlertTriangle className="w-3 h-3 mr-1" />
+                      <Badge variant="warning">
+                        <AlertTriangle className="size-3" />
                         Ação pendente
                       </Badge>
                     )}
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Ambiente: <span className="font-mono text-foreground">{diagnostics.nodeEnv}</span> · Sandbox padrão:{" "}
-                    <span className="font-mono text-foreground">{String(diagnostics.includeSandbox)}</span>
+                  <p className="text-xs text-text-secondary">
+                    Ambiente: <span className="font-mono text-foreground">{diagnostics.nodeEnv}</span> · Sandbox
+                    padrão: <span className="font-mono text-foreground">{String(diagnostics.includeSandbox)}</span>
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-muted-foreground cursor-pointer">
-                  <Switch checked={sandboxEnabled} onCheckedChange={setSandboxEnabled} />
+                <label className="surface-base flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-text-secondary cursor-pointer select-none">
+                  <Switch size="sm" checked={sandboxEnabled} onCheckedChange={setSandboxEnabled} />
                   <span>Incluir Sandbox no teste/widget</span>
                 </label>
 
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="glass"
+                  size="sm"
                   onClick={handleTestPluggyApi}
+                  isLoading={isTestingApi}
                   disabled={!isConfigured || isTestingApi}
-                  className="rounded-xl border-white/15 bg-white/[0.04] hover:bg-white/[0.08]"
                 >
-                  {isTestingApi ? (
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  ) : (
-                    <Activity className="w-4 h-4 mr-2 text-primary" />
-                  )}
+                  {!isTestingApi && <Activity className="size-4 text-primary" />}
                   Testar API Pluggy
                 </Button>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              <EnvPill ok={diagnostics.hasClientId} label="PLUGGY_CLIENT_ID" detail={diagnostics.hasClientId ? "OK" : "Faltando"} />
+              <EnvPill
+                ok={diagnostics.hasClientId}
+                label="PLUGGY_CLIENT_ID"
+                detail={diagnostics.hasClientId ? "OK" : "Faltando"}
+              />
               <EnvPill
                 ok={diagnostics.hasClientSecret}
                 label="PLUGGY_CLIENT_SECRET"
@@ -1533,9 +1531,9 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
               />
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-black/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="surface-base rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-0.5 min-w-0">
-                <span className="text-[11px] font-medium text-muted-foreground block">
+                <span className="text-xs font-medium text-text-secondary block">
                   Endpoint do Webhook Pluggy (copie para o painel Pluggy Dashboard)
                 </span>
                 <code className="text-xs font-mono text-foreground break-all">{webhookEndpointUrl}</code>
@@ -1545,20 +1543,20 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
                 variant="outline"
                 size="sm"
                 onClick={() => void copyText(webhookEndpointUrl, "URL do Webhook")}
-                className="shrink-0 rounded-xl border-white/15 h-8 text-xs"
+                className="shrink-0"
               >
-                <Copy className="w-3.5 h-3.5 mr-1.5" />
+                <Copy className="size-3.5" />
                 Copiar URL
               </Button>
             </div>
 
             {!isConfigured && (
-              <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-4 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
-                  <Terminal className="w-4 h-4" />
+              <div className="rounded-2xl border border-warning-border bg-warning-soft/35 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-warning">
+                  <Terminal className="size-4" />
                   <span>Credenciais Pluggy ausentes no servidor</span>
                 </div>
-                <pre className="text-xs bg-black/60 border border-white/10 rounded-xl p-3 overflow-x-auto text-emerald-300">
+                <pre className="surface-base text-xs rounded-xl p-3 overflow-x-auto font-mono text-aurora-mint">
 {`PLUGGY_CLIENT_ID=seu_client_id
 PLUGGY_CLIENT_SECRET=seu_client_secret
 PLUGGY_INCLUDE_SANDBOX=false
@@ -1572,32 +1570,34 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
               <div
                 className={
                   apiTestResult.success
-                    ? "rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.05] p-4 space-y-3"
-                    : "rounded-2xl border border-red-500/30 bg-red-500/[0.06] p-4 space-y-2"
+                    ? "rounded-2xl border border-income-border bg-income-soft/35 p-4 space-y-3"
+                    : "rounded-2xl border border-expense-border bg-expense-soft/35 p-4 space-y-2"
                 }
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {apiTestResult.success ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      <CheckCircle2 className="size-4 text-income" />
                     ) : (
-                      <XCircle className="w-4 h-4 text-red-400" />
+                      <XCircle className="size-4 text-expense" />
                     )}
                     <span className="text-sm font-semibold text-foreground">
                       {apiTestResult.success ? "Conexão com Pluggy validada!" : "Falha no teste Pluggy"}
                     </span>
                   </div>
-                  <span className="text-xs font-mono text-muted-foreground">{apiTestResult.latencyMs}ms</span>
+                  <span className="text-xs font-mono text-text-secondary tabular-financial">
+                    {apiTestResult.latencyMs}ms
+                  </span>
                 </div>
                 {apiTestResult.success ? (
                   <div className="space-y-2">
-                    <p className="text-xs text-muted-foreground">
-                      Connect Token OK · {apiTestResult.totalConnectors} conectores ({apiTestResult.openFinanceConnectors}{" "}
-                      Open Finance · {apiTestResult.sandboxConnectors} Sandbox).
+                    <p className="text-xs text-text-secondary tabular-financial">
+                      Connect Token OK · {apiTestResult.totalConnectors} conectores (
+                      {apiTestResult.openFinanceConnectors} Open Finance · {apiTestResult.sandboxConnectors} Sandbox).
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {apiTestResult.sampleConnectors.map((c) => (
-                        <Badge key={c.id} variant="outline" className="text-[11px] border-white/15">
+                        <Badge key={c.id} variant="outline" className="text-xs">
                           #{c.id} {c.name}
                           {c.isSandbox ? " · Sandbox" : c.isOpenFinance ? " · OF" : ""}
                         </Badge>
@@ -1605,32 +1605,34 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-red-300">{apiTestResult.error}</p>
+                  <p className="text-xs text-expense">{apiTestResult.error}</p>
                 )}
               </div>
             )}
           </Card>
 
           {/* Live Pluggy Inspector */}
-          <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-4">
+          <Card variant="glass" className="p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div className="space-y-1">
-                <h2 className="text-base font-semibold text-foreground">Inspetor Pluggy em Tempo Real (Somente Leitura)</h2>
-                <p className="text-xs text-muted-foreground">
+                <h2 className="text-section-title text-foreground">
+                  Inspetor Pluggy em Tempo Real (Somente Leitura)
+                </h2>
+                <p className="text-xs text-text-secondary">
                   Consulta diretamente a API da Pluggy para listar contas, saldos, caixinhas, faturas, empréstimos,
                   investimentos e simular a classificação das transações.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-end gap-3">
-                <div className="w-56 space-y-1">
-                  <Label className="text-[11px] text-muted-foreground">Instituição conectada</Label>
+                <div className="w-full sm:w-56 space-y-1">
+                  <Label className="text-xs text-text-secondary">Instituição conectada</Label>
                   <Select
                     value={effectiveInspectorConnectionId}
                     onValueChange={setInspectorConnectionId}
                     disabled={connections.length === 0 || isInspecting}
                   >
-                    <SelectTrigger className="w-full h-9 text-xs">
+                    <SelectTrigger size="sm" className="w-full">
                       <SelectValue placeholder="Selecione um banco..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -1644,13 +1646,13 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
                 </div>
 
                 <div className="w-32 space-y-1">
-                  <Label className="text-[11px] text-muted-foreground">Período</Label>
+                  <Label className="text-xs text-text-secondary">Período</Label>
                   <Select
                     value={String(inspectorDays)}
                     onValueChange={(v) => setInspectorDays(Number.parseInt(v, 10))}
                     disabled={isInspecting}
                   >
-                    <SelectTrigger className="w-full h-9 text-xs">
+                    <SelectTrigger size="sm" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1664,35 +1666,28 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
 
                 <Button
                   type="button"
+                  size="sm"
+                  variant="default"
                   onClick={() => void runLiveInspection(effectiveInspectorConnectionId, inspectorDays)}
+                  isLoading={isInspecting}
                   disabled={!isConfigured || !effectiveInspectorConnectionId || isInspecting}
-                  className="bg-primary hover:bg-primary/90 text-white rounded-xl h-9 cursor-pointer"
                 >
-                  {isInspecting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Consultando Pluggy...
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="w-4 h-4 mr-2" />
-                      Consultar API Pluggy
-                    </>
-                  )}
+                  {!isInspecting && <Eye className="size-4" />}
+                  {isInspecting ? "Consultando Pluggy..." : "Consultar API Pluggy"}
                 </Button>
               </div>
             </div>
 
             {connections.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-xs text-muted-foreground">
+              <div className="surface-base rounded-2xl border-dashed p-6 text-center text-xs text-text-secondary">
                 Conecte uma instituição na aba <strong>Conexões &amp; Mapeamento</strong> para inspecionar dados ao
                 vivo.
               </div>
             )}
 
             {inspectionError && (
-              <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-300 flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-400" />
+              <div className="rounded-2xl border border-expense-border bg-expense-soft p-4 text-xs text-expense flex items-start gap-2">
+                <AlertTriangle className="size-4 shrink-0 mt-0.5" />
                 <span>{inspectionError}</span>
               </div>
             )}
@@ -1701,46 +1696,46 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
           {inspectionData && (
             <div className="space-y-5">
               {/* Item Health */}
-              <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-3">
+              <Card variant="glass" className="p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-base font-semibold text-foreground">{inspectionData.item.connectorName}</h3>
                     <Badge className={getStatusBadgeConfig(inspectionData.item.status).className}>
                       {inspectionData.item.status}
                     </Badge>
-                    <Badge variant="outline" className="font-mono text-[10px] border-white/15">
+                    <Badge variant="outline" className="font-mono text-xs">
                       {inspectionData.item.executionStatus}
                     </Badge>
-                    <Badge variant="outline" className="text-[10px] border-white/15">
+                    <Badge variant="outline" className="text-xs">
                       Saúde: {inspectionData.item.healthStatus}
                     </Badge>
                   </div>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-text-secondary">
                     Consultado: {formatSyncTime(inspectionData.inspectedAt)}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                  <div className="rounded-2xl bg-black/30 border border-white/[0.06] p-3">
-                    <span className="text-muted-foreground block">Item ID / Conector</span>
+                  <div className="surface-base rounded-2xl p-3 space-y-0.5">
+                    <span className="text-text-secondary block">Item ID / Conector</span>
                     <span className="font-mono text-foreground break-all">
                       {inspectionData.item.id} (#{inspectionData.item.connectorId})
                     </span>
                   </div>
-                  <div className="rounded-2xl bg-black/30 border border-white/[0.06] p-3">
-                    <span className="text-muted-foreground block">Última atualização no banco</span>
+                  <div className="surface-base rounded-2xl p-3 space-y-0.5">
+                    <span className="text-text-secondary block">Última atualização no banco</span>
                     <span className="text-foreground">{formatSyncTime(inspectionData.item.lastUpdatedAt)}</span>
                   </div>
-                  <div className="rounded-2xl bg-black/30 border border-white/[0.06] p-3">
-                    <span className="text-muted-foreground block">Expiração do Consentimento</span>
-                    <span className="text-foreground">
+                  <div className="surface-base rounded-2xl p-3 space-y-0.5">
+                    <span className="text-text-secondary block">Expiração do Consentimento</span>
+                    <span className="text-foreground tabular-financial">
                       {inspectionData.item.consentExpiresAt
                         ? formatDateBr(inspectionData.item.consentExpiresAt)
                         : "Não informado"}
                     </span>
                   </div>
-                  <div className="rounded-2xl bg-black/30 border border-white/[0.06] p-3">
-                    <span className="text-muted-foreground block">Próximo Auto-Sync Pluggy</span>
+                  <div className="surface-base rounded-2xl p-3 space-y-0.5">
+                    <span className="text-text-secondary block">Próximo Auto-Sync Pluggy</span>
                     <span className="text-foreground">
                       {inspectionData.item.nextAutoSyncAt
                         ? formatSyncTime(inspectionData.item.nextAutoSyncAt)
@@ -1751,67 +1746,63 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
               </Card>
 
               {/* Accounts & Reserved Balances */}
-              <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-4">
+              <Card variant="glass" className="p-5 space-y-4">
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                  <Landmark className="w-4 h-4 text-primary" />
+                  <Landmark className="size-4 text-primary" />
                   Contas &amp; Caixinhas Retornadas pela API ({inspectionData.accounts.length})
                 </h3>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {inspectionData.accounts.map((acc) => (
-                    <div key={acc.id} className="rounded-2xl border border-white/[0.08] bg-black/30 p-4 space-y-3">
+                    <div key={acc.id} className="surface-base rounded-2xl p-4 space-y-3">
                       <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="font-semibold text-sm text-foreground">{acc.name}</div>
-                          <div className="text-xs text-muted-foreground">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-foreground truncate">{acc.name}</div>
+                          <div className="text-xs text-text-secondary">
                             {acc.type} · {acc.subtype} · Nº {acc.number}
                           </div>
                         </div>
-                        <div className="text-right">
-                          <div className="text-sm font-bold text-foreground tabular-nums">
+                        <div className="text-right shrink-0">
+                          <div className="text-sm font-bold text-foreground tabular-financial">
                             {formatCurrency(acc.balance, acc.currencyCode)}
                           </div>
-                          <div className="text-[10px] font-mono text-muted-foreground">{acc.id.slice(0, 12)}…</div>
+                          <div className="text-xs font-mono text-text-muted">{acc.id.slice(0, 12)}…</div>
                         </div>
                       </div>
 
                       {acc.type === "CREDIT" && (
-                        <div className="grid grid-cols-2 gap-2 text-xs rounded-xl bg-white/[0.03] p-2.5">
+                        <div className="grid grid-cols-2 gap-2 text-xs rounded-xl border border-border/60 bg-background/45 p-2.5">
                           <div>
-                            <span className="text-muted-foreground block">Limite total</span>
-                            <span className="font-semibold tabular-nums">
+                            <span className="text-text-secondary block">Limite total</span>
+                            <span className="font-semibold text-foreground tabular-financial">
                               {formatCurrency(acc.creditLimit, acc.currencyCode)}
                             </span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground block">Disponível</span>
-                            <span className="font-semibold tabular-nums">
+                            <span className="text-text-secondary block">Disponível</span>
+                            <span className="font-semibold text-foreground tabular-financial">
                               {formatCurrency(acc.availableCreditLimit, acc.currencyCode)}
                             </span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground block">Fechamento</span>
-                            <span>{formatDateBr(acc.balanceCloseDate)}</span>
+                            <span className="text-text-secondary block">Fechamento</span>
+                            <span className="tabular-financial">{formatDateBr(acc.balanceCloseDate)}</span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground block">Vencimento</span>
-                            <span>{formatDateBr(acc.balanceDueDate)}</span>
+                            <span className="text-text-secondary block">Vencimento</span>
+                            <span className="tabular-financial">{formatDateBr(acc.balanceDueDate)}</span>
                           </div>
                         </div>
                       )}
 
                       {acc.reservedBalances.length > 0 && (
                         <div className="space-y-1.5">
-                          <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                            <PiggyBank className="w-3.5 h-3.5 text-emerald-400" />
+                          <span className="text-xs font-semibold text-text-secondary flex items-center gap-1.5">
+                            <PiggyBank className="size-3.5 text-income" />
                             Caixinhas / Saldo Reservado ({acc.reservedBalances.length})
                           </span>
                           <div className="flex flex-wrap gap-2">
                             {acc.reservedBalances.map((rb, idx) => (
-                              <Badge
-                                key={`${acc.id}-rb-${idx}`}
-                                variant="outline"
-                                className="text-xs border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
-                              >
+                              <Badge key={`${acc.id}-rb-${idx}`} variant="success" className="tabular-financial">
                                 {rb.name}: {formatCurrency(rb.amount, rb.currencyCode)}
                               </Badge>
                             ))}
@@ -1825,74 +1816,86 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
 
               {/* Credit Card Bills */}
               {(inspectionData.bills.items.length > 0 || inspectionData.bills.errors.length > 0) && (
-                <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-3">
+                <Card variant="glass" className="p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                    <CreditCard className="w-4 h-4 text-primary" />
+                    <CreditCard className="size-4 text-primary" />
                     Faturas Oficiais (fetchCreditCardBills)
                   </h3>
                   {inspectionData.bills.errors.length > 0 && (
-                    <p className="text-xs text-amber-300">{inspectionData.bills.errors.join(" | ")}</p>
+                    <p className="text-xs text-warning">{inspectionData.bills.errors.join(" | ")}</p>
                   )}
                   {inspectionData.bills.items.length > 0 && (
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="border-white/10">
-                          <TableHead>Cartão</TableHead>
-                          <TableHead>Fechamento</TableHead>
-                          <TableHead>Vencimento</TableHead>
-                          <TableHead>Pagamentos</TableHead>
-                          <TableHead className="text-right">Mínimo</TableHead>
-                          <TableHead className="text-right">Total Fatura</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {inspectionData.bills.items.map((bill) => (
-                          <TableRow key={bill.id}>
-                            <TableCell className="font-medium text-xs">{bill.accountName}</TableCell>
-                            <TableCell className="text-xs">{formatDateBr(bill.billClosingDate)}</TableCell>
-                            <TableCell className="text-xs">{formatDateBr(bill.dueDate)}</TableCell>
-                            <TableCell className="text-xs">{bill.paymentsCount} registro(s)</TableCell>
-                            <TableCell className="text-right text-xs tabular-nums">
-                              {formatCurrency(bill.minimumPaymentAmount)}
-                            </TableCell>
-                            <TableCell className="text-right font-semibold text-xs tabular-nums">
-                              {formatCurrency(bill.totalAmount)}
-                            </TableCell>
+                    <div className="surface-base rounded-2xl overflow-hidden">
+                      <Table>
+                        <TableHeader className="bg-surface-elevated/60">
+                          <TableRow className="hover:bg-transparent">
+                            <TableHead>Cartão</TableHead>
+                            <TableHead>Fechamento</TableHead>
+                            <TableHead>Vencimento</TableHead>
+                            <TableHead>Pagamentos</TableHead>
+                            <TableHead className="text-right">Mínimo</TableHead>
+                            <TableHead className="text-right">Total Fatura</TableHead>
                           </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                        </TableHeader>
+                        <TableBody>
+                          {inspectionData.bills.items.map((bill) => (
+                            <TableRow key={bill.id}>
+                              <TableCell className="font-medium text-xs">{bill.accountName}</TableCell>
+                              <TableCell className="text-xs tabular-financial">
+                                {formatDateBr(bill.billClosingDate)}
+                              </TableCell>
+                              <TableCell className="text-xs tabular-financial">
+                                {formatDateBr(bill.dueDate)}
+                              </TableCell>
+                              <TableCell className="text-xs tabular-financial">
+                                {bill.paymentsCount} registro(s)
+                              </TableCell>
+                              <TableCell className="text-right text-xs tabular-financial">
+                                {formatCurrency(bill.minimumPaymentAmount)}
+                              </TableCell>
+                              <TableCell className="text-right font-semibold text-xs tabular-financial">
+                                {formatCurrency(bill.totalAmount)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
                   )}
                 </Card>
               )}
 
               {/* Loans & Investments */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-3">
+                <Card variant="glass" className="p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                    <Banknote className="w-4 h-4 text-primary" />
+                    <Banknote className="size-4 text-primary" />
                     Empréstimos · {inspectionData.loans.items.length}
                   </h3>
                   {!inspectionData.loans.available ? (
-                    <p className="text-xs text-muted-foreground">{inspectionData.loans.error}</p>
+                    <p className="text-xs text-text-secondary">{inspectionData.loans.error}</p>
                   ) : inspectionData.loans.items.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">Nenhum contrato de empréstimo retornado.</p>
+                    <p className="text-xs text-text-secondary">Nenhum contrato de empréstimo retornado.</p>
                   ) : (
                     <div className="space-y-2">
                       {inspectionData.loans.items.map((loan) => (
                         <div
                           key={loan.id}
-                          className="rounded-xl bg-black/30 border border-white/[0.06] p-3 text-xs flex justify-between gap-2"
+                          className="surface-base rounded-xl p-3 text-xs flex justify-between gap-2"
                         >
                           <div>
                             <div className="font-semibold text-foreground">{loan.productName}</div>
-                            <div className="text-muted-foreground">
+                            <div className="text-text-secondary tabular-financial">
                               Parcelas: {loan.paidInstallments ?? 0}/{loan.totalInstallments ?? "?"}
                             </div>
                           </div>
-                          <div className="text-right tabular-nums">
-                            <div className="font-semibold">{formatCurrency(loan.outstandingBalance)}</div>
-                            <div className="text-muted-foreground">Contrato: {formatCurrency(loan.contractAmount)}</div>
+                          <div className="text-right tabular-financial">
+                            <div className="font-semibold text-foreground">
+                              {formatCurrency(loan.outstandingBalance)}
+                            </div>
+                            <div className="text-text-secondary">
+                              Contrato: {formatCurrency(loan.contractAmount)}
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -1900,33 +1903,33 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
                   )}
                 </Card>
 
-                <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-3">
+                <Card variant="glass" className="p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-emerald-400" />
+                    <TrendingUp className="size-4 text-income" />
                     Investimentos · {inspectionData.investments.items.length}
                   </h3>
                   {!inspectionData.investments.available ? (
-                    <p className="text-xs text-muted-foreground">{inspectionData.investments.error}</p>
+                    <p className="text-xs text-text-secondary">{inspectionData.investments.error}</p>
                   ) : inspectionData.investments.items.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">Nenhum investimento retornado.</p>
+                    <p className="text-xs text-text-secondary">Nenhum investimento retornado.</p>
                   ) : (
                     <div className="space-y-2">
                       {inspectionData.investments.items.map((inv) => (
                         <div
                           key={inv.id}
-                          className="rounded-xl bg-black/30 border border-white/[0.06] p-3 text-xs flex justify-between gap-2"
+                          className="surface-base rounded-xl p-3 text-xs flex justify-between gap-2"
                         >
                           <div>
                             <div className="font-semibold text-foreground">{inv.name}</div>
-                            <div className="text-muted-foreground">
+                            <div className="text-text-secondary">
                               {inv.type}
                               {inv.subtype ? ` · ${inv.subtype}` : ""}
                             </div>
                           </div>
-                          <div className="text-right tabular-nums">
-                            <div className="font-semibold">{formatCurrency(inv.balance)}</div>
+                          <div className="text-right tabular-financial">
+                            <div className="font-semibold text-foreground">{formatCurrency(inv.balance)}</div>
                             {inv.amountProfit !== null && (
-                              <div className="text-emerald-400">Lucro: {formatCurrency(inv.amountProfit)}</div>
+                              <div className="text-income">Lucro: {formatCurrency(inv.amountProfit)}</div>
                             )}
                           </div>
                         </div>
@@ -1937,93 +1940,95 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
               </div>
 
               {/* Live Transactions Classification Preview */}
-              <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-5 space-y-4">
+              <Card variant="glass" className="p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-foreground">
                     Prévia ao Vivo da API (últimos {inspectionData.daysBack} dias)
                   </h3>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30">
+                    <Badge variant="success" className="tabular-financial">
                       Novas p/ fila: {previewCounts.willImport}
                     </Badge>
-                    <Badge variant="outline" className="border-white/15">
+                    <Badge variant="outline" className="tabular-financial">
                       Já importadas: {previewCounts.alreadyImported}
                     </Badge>
-                    <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30">
+                    <Badge variant="warning" className="tabular-financial">
                       Ignoradas: {previewCounts.willSkip}
                     </Badge>
                   </div>
                 </div>
 
                 {inspectionData.transactionsPreview.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-text-secondary">
                     Nenhuma transação encontrada na janela de {inspectionData.daysBack} dias.
                   </p>
                 ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="border-white/10">
-                        <TableHead>Data</TableHead>
-                        <TableHead>Conta</TableHead>
-                        <TableHead>Descrição Pluggy</TableHead>
-                        <TableHead>Categoria Pluggy</TableHead>
-                        <TableHead>Ação no Sync</TableHead>
-                        <TableHead>Destino Mapeado</TableHead>
-                        <TableHead className="text-right">Valor</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {inspectionData.transactionsPreview.map((tx) => (
-                        <TableRow key={tx.externalId}>
-                          <TableCell className="text-xs tabular-nums whitespace-nowrap">
-                            {formatDateBr(tx.date)}
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">{tx.accountName}</TableCell>
-                          <TableCell className="text-xs max-w-[240px]">
-                            <div className="font-medium text-foreground truncate">{tx.description}</div>
-                            <div className="text-[10px] text-muted-foreground">
-                              {tx.rawType} · {tx.status}
-                              {tx.installments ? ` · Parcela ${tx.installments}` : ""}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">{tx.pluggyCategory || "—"}</TableCell>
-                          <TableCell>
-                            {tx.mappedAction === "will_import" && (
-                              <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[10px]">
-                                Nova → Fila de revisão
-                              </Badge>
-                            )}
-                            {tx.mappedAction === "already_imported" && (
-                              <Badge variant="outline" className="text-[10px] border-white/15 text-muted-foreground">
-                                Já importada
-                              </Badge>
-                            )}
-                            {tx.mappedAction === "will_skip" && (
-                              <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30 text-[10px]">
-                                Ignorada
-                              </Badge>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-xs">
-                            {tx.mappedAction === "will_skip" ? (
-                              <span className="text-amber-300">{getSkipReasonLabel(tx.skipReason)}</span>
-                            ) : (
-                              <div>
-                                <span>{tx.mappedCategoryName}</span>
-                                <span className="text-[10px] text-muted-foreground block font-mono">
-                                  {tx.mappedType} · Comp {tx.mappedCompetencyMonth}
-                                  {tx.mappedInvoiceMonth ? ` · Fat ${tx.mappedInvoiceMonth}` : ""}
-                                </span>
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right text-xs font-semibold tabular-nums whitespace-nowrap">
-                            {formatCurrency(tx.rawAmount)}
-                          </TableCell>
+                  <div className="surface-base rounded-2xl overflow-hidden">
+                    <Table>
+                      <TableHeader className="bg-surface-elevated/60">
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead>Data</TableHead>
+                          <TableHead>Conta</TableHead>
+                          <TableHead>Descrição Pluggy</TableHead>
+                          <TableHead>Categoria Pluggy</TableHead>
+                          <TableHead>Ação no Sync</TableHead>
+                          <TableHead>Destino Mapeado</TableHead>
+                          <TableHead className="text-right">Valor</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {inspectionData.transactionsPreview.map((tx) => (
+                          <TableRow key={tx.externalId}>
+                            <TableCell className="text-xs tabular-financial whitespace-nowrap">
+                              {formatDateBr(tx.date)}
+                            </TableCell>
+                            <TableCell className="text-xs text-text-secondary">{tx.accountName}</TableCell>
+                            <TableCell className="text-xs max-w-[240px]">
+                              <div className="font-medium text-foreground truncate">{tx.description}</div>
+                              <div className="text-xs text-text-muted">
+                                {tx.rawType} · {tx.status}
+                                {tx.installments ? ` · Parcela ${tx.installments}` : ""}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-xs text-text-secondary">{tx.pluggyCategory || "—"}</TableCell>
+                            <TableCell>
+                              {tx.mappedAction === "will_import" && (
+                                <Badge variant="success" className="h-5 px-2 text-xs">
+                                  Nova → Fila de revisão
+                                </Badge>
+                              )}
+                              {tx.mappedAction === "already_imported" && (
+                                <Badge variant="outline" className="h-5 px-2 text-xs text-text-secondary">
+                                  Já importada
+                                </Badge>
+                              )}
+                              {tx.mappedAction === "will_skip" && (
+                                <Badge variant="warning" className="h-5 px-2 text-xs">
+                                  Ignorada
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-xs">
+                              {tx.mappedAction === "will_skip" ? (
+                                <span className="text-warning">{getSkipReasonLabel(tx.skipReason)}</span>
+                              ) : (
+                                <div>
+                                  <span>{tx.mappedCategoryName}</span>
+                                  <span className="text-xs text-text-secondary block font-mono tabular-financial">
+                                    {tx.mappedType} · Comp {tx.mappedCompetencyMonth}
+                                    {tx.mappedInvoiceMonth ? ` · Fat ${tx.mappedInvoiceMonth}` : ""}
+                                  </span>
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right text-xs font-semibold tabular-financial whitespace-nowrap">
+                              {formatCurrency(tx.rawAmount)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 )}
               </Card>
             </div>
@@ -2048,17 +2053,19 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
 
       {/* Manual Item ID Dialog */}
       <Dialog open={manualDialogOpen} onOpenChange={setManualDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl border-white/[0.12] bg-card/95">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Vincular Item ID do Pluggy</DialogTitle>
             <DialogDescription>
               Útil para conexões feitas no <strong>Meu Pluggy</strong> ou criadas via API/Sandbox. Cole o{" "}
-              <code className="text-xs">itemId</code> abaixo para carregar os lançamentos para revisão.
+              <code className="text-xs font-mono">itemId</code> abaixo para carregar os lançamentos para revisão.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleManualConnect} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="pluggy-item-id">Item ID</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="pluggy-item-id" className="text-field-label">
+                Item ID
+              </Label>
               <Input
                 id="pluggy-item-id"
                 placeholder="ex: 4e8f7c3a-12b4-4d9a-8a1e-..."
@@ -2071,21 +2078,18 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
             <DialogFooter>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 onClick={() => setManualDialogOpen(false)}
                 disabled={isConnectingManual}
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={isConnectingManual || !manualItemId.trim()}>
-                {isConnectingManual ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Vinculando...
-                  </>
-                ) : (
-                  "Vincular e Buscar p/ Fila"
-                )}
+              <Button
+                type="submit"
+                isLoading={isConnectingManual}
+                disabled={isConnectingManual || !manualItemId.trim()}
+              >
+                {isConnectingManual ? "Vinculando..." : "Vincular e Buscar p/ Fila"}
               </Button>
             </DialogFooter>
           </form>
@@ -2094,10 +2098,10 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
 
       {/* Safe Rollback Modal */}
       <Dialog open={rollbackDialogOpen} onOpenChange={setRollbackDialogOpen}>
-        <DialogContent className="sm:max-w-lg rounded-3xl border-white/[0.12] bg-card/95">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-rose-400">
-              <RotateCcw className="w-5 h-5" />
+            <DialogTitle className="flex items-center gap-2 text-expense">
+              <RotateCcw className="size-5" />
               Reverter Importação Pluggy &amp; Limpar Itens Criados
             </DialogTitle>
             <DialogDescription>
@@ -2106,20 +2110,19 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
-            <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/30 p-3.5 cursor-pointer">
-              <input
-                type="checkbox"
+          <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+            <label className="surface-base flex items-start gap-3 rounded-2xl p-3.5 cursor-pointer">
+              <Checkbox
                 checked={rollbackDeleteTxs}
-                onChange={(e) => setRollbackDeleteTxs(e.target.checked)}
+                onCheckedChange={(checked) => setRollbackDeleteTxs(checked === true)}
                 disabled={totalImportedTransactions === 0 || isRollingBack}
-                className="mt-1 h-4 w-4 rounded border-white/30 bg-black/50 accent-rose-500 cursor-pointer shrink-0"
+                className="mt-0.5"
               />
               <div className="space-y-0.5 text-xs">
-                <div className="font-semibold text-foreground">
+                <div className="font-semibold text-foreground tabular-financial">
                   Excluir lançamentos importados automaticamente ({totalImportedTransactions})
                 </div>
-                <div className="text-muted-foreground">
+                <div className="text-text-secondary">
                   Apaga transações rastreadas da Pluggy (<code className="font-mono">pluggy:</code> / assinatura Open
                   Finance) sem distorcer o saldo de contas mantidas. Lançamentos manuais nunca são removidos.
                 </div>
@@ -2127,20 +2130,19 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
             </label>
 
             {autoCreatedOpenFinanceCategoriesCount > 0 && (
-              <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/30 p-3.5 cursor-pointer">
-                <input
-                  type="checkbox"
+              <label className="surface-base flex items-start gap-3 rounded-2xl p-3.5 cursor-pointer">
+                <Checkbox
                   checked={rollbackDeleteCategories}
-                  onChange={(e) => setRollbackDeleteCategories(e.target.checked)}
+                  onCheckedChange={(checked) => setRollbackDeleteCategories(checked === true)}
                   disabled={isRollingBack}
-                  className="mt-1 h-4 w-4 rounded border-white/30 bg-black/50 accent-rose-500 cursor-pointer shrink-0"
+                  className="mt-0.5"
                 />
                 <div className="space-y-0.5 text-xs">
-                  <div className="font-semibold text-foreground">
+                  <div className="font-semibold text-foreground tabular-financial">
                     Excluir categoria(s) &ldquo;Open Finance&rdquo; criadas automaticamente (
                     {autoCreatedOpenFinanceCategoriesCount})
                   </div>
-                  <div className="text-muted-foreground">
+                  <div className="text-text-secondary">
                     Remove a categoria automática criada na importação antiga caso fique vazia (sem lançamentos manuais,
                     fixos ou orçamentos).
                   </div>
@@ -2150,7 +2152,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
 
             {rollbackCandidates.length > 0 && (
               <div className="space-y-2">
-                <Label className="text-xs text-muted-foreground">Cartões e Contas detectados</Label>
+                <Label className="text-field-label">Cartões e Contas detectados</Label>
                 {rollbackCandidates.map((candidate: RollbackCandidateView) => {
                   const isCard = candidate.kind === "credit_card";
                   const selectedIds = isCard ? rollbackSelectedCardIds : rollbackSelectedAccountIds;
@@ -2172,32 +2174,32 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
                   return (
                     <label
                       key={`${candidate.kind}-${candidate.id}`}
-                      className={`flex items-start gap-3 rounded-2xl border p-3 text-xs ${
+                      className={cn(
+                        "surface-base flex items-start gap-3 rounded-2xl p-3 text-xs",
                         candidate.canSafelyDelete
-                          ? "border-white/10 bg-black/30 cursor-pointer"
-                          : "border-amber-500/25 bg-amber-500/[0.04] opacity-85 cursor-not-allowed"
-                      }`}
+                          ? "cursor-pointer"
+                          : "border-warning-border bg-warning-soft/20 opacity-85 cursor-not-allowed",
+                      )}
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={checked}
-                        onChange={(e) => toggleCandidate(e.target.checked)}
+                        onCheckedChange={(c) => toggleCandidate(c === true)}
                         disabled={!candidate.canSafelyDelete || isRollingBack}
-                        className="mt-0.5 h-4 w-4 rounded border-white/30 bg-black/50 accent-rose-500 shrink-0"
+                        className="mt-0.5"
                       />
                       <div className="flex-1 space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="text-[10px] border-white/15">
+                          <Badge variant="outline" className="h-5 px-2 text-xs">
                             {isCard ? "Cartão" : "Conta"}
                           </Badge>
                           <span className="font-semibold text-foreground truncate">{candidate.name}</span>
                           {!candidate.canSafelyDelete && (
-                            <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/30 text-[10px]">
+                            <Badge variant="warning" className="h-5 px-2 text-xs">
                               Protegido (tem lançamentos manuais/fixos)
                             </Badge>
                           )}
                         </div>
-                        <div className="text-[11px] text-muted-foreground">
+                        <div className="text-xs text-text-secondary tabular-financial">
                           Pluggy: {candidate.pluggyTxCount} · Manuais: {candidate.manualTxCount} · Fixas:{" "}
                           {candidate.fixedTxCount}
                         </div>
@@ -2212,7 +2214,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
           <DialogFooter>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               onClick={() => setRollbackDialogOpen(false)}
               disabled={isRollingBack}
             >
@@ -2222,17 +2224,10 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
               type="button"
               variant="destructive"
               onClick={() => void handleConfirmRollback()}
+              isLoading={isRollingBack}
               disabled={isRollingBack}
-              className="font-semibold"
             >
-              {isRollingBack ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Revertendo...
-                </>
-              ) : (
-                "Confirmar Reversão"
-              )}
+              {isRollingBack ? "Revertendo..." : "Confirmar Reversão"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2250,7 +2245,7 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
-              <Unlink className="w-5 h-5 text-destructive" />
+              <Unlink className="size-5 text-expense" />
               Desconectar {disconnectTarget?.institutionName}?
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -2259,10 +2254,10 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
-          <label className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 text-sm cursor-pointer">
+          <label className="surface-base flex items-center justify-between gap-3 rounded-2xl p-3.5 text-sm cursor-pointer">
             <div className="space-y-0.5">
               <span className="font-medium text-foreground block">Remover também da Pluggy</span>
-              <span className="text-xs text-muted-foreground block">
+              <span className="text-xs text-text-secondary block">
                 Revoga o item diretamente na API da Pluggy além de desvincular localmente
               </span>
             </div>
@@ -2272,12 +2267,12 @@ PLUGGY_WEBHOOK_URL=https://seu-dominio.com/api/webhooks/pluggy`}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDisconnecting}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
+              variant="destructive"
               onClick={(e) => {
                 e.preventDefault();
                 void handleConfirmDisconnect();
               }}
               disabled={isDisconnecting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isDisconnecting ? "Desconectando..." : "Desconectar"}
             </AlertDialogAction>

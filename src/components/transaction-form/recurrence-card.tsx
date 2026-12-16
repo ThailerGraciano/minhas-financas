@@ -5,12 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SelectableCard } from "@/components/ui/selectable-card";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/format-currency";
 import { Calendar, RefreshCw, Zap } from "lucide-react";
 import React from "react";
-
-const money = (value: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value || 0);
 
 export interface RecurrenceCardProps {
   accent: AccentColorConfig;
@@ -42,10 +39,10 @@ export const RecurrenceCard = React.memo(function RecurrenceCard({
   return (
     <GlassCard className="space-y-4">
       <div>
-        <Label className="text-xs font-medium text-muted-foreground">
+        <Label className="text-xs font-medium text-text-secondary">
           Modalidade / Recorrência
         </Label>
-        <div className="mt-2 grid grid-cols-3 gap-2">
+        <div role="radiogroup" aria-label="Modalidade e recorrência" className="mt-2 grid grid-cols-3 gap-2">
           <SelectableCard
             icon={<Zap />}
             title="Única"
@@ -74,7 +71,7 @@ export const RecurrenceCard = React.memo(function RecurrenceCard({
       </div>
 
       {kind === "installment" && (
-        <div className="rounded-xl p-3.5 flex flex-col gap-3 transition-colors duration-200 bg-[var(--card)]/90 border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <div className="surface-base rounded-xl p-3.5 flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Parcela inicial" fieldName="installment" error={errors?.installment}>
               <Input
@@ -82,11 +79,9 @@ export const RecurrenceCard = React.memo(function RecurrenceCard({
                 min={1}
                 value={installment}
                 onChange={(e) => onInstallmentChange(e.target.value)}
+                state={errors?.installment ? "error" : "default"}
                 aria-invalid={Boolean(errors?.installment) || undefined}
-                className={cn(
-                  "h-10 rounded-xl bg-background/80 border-border text-foreground",
-                  errors?.installment && "border-destructive/80 ring-1 ring-destructive/40",
-                )}
+                className="tabular-financial"
               />
             </Field>
             <Field label="Total de parcelas" fieldName="totalInstallments" error={errors?.totalInstallments}>
@@ -95,34 +90,36 @@ export const RecurrenceCard = React.memo(function RecurrenceCard({
                 min={2}
                 value={totalInstallments}
                 onChange={(e) => onTotalInstallmentsChange(e.target.value)}
+                state={errors?.totalInstallments ? "error" : "default"}
                 aria-invalid={Boolean(errors?.totalInstallments) || undefined}
-                className={cn(
-                  "h-10 rounded-xl bg-background/80 border-border text-foreground",
-                  errors?.totalInstallments && "border-destructive/80 ring-1 ring-destructive/40",
-                )}
+                className="tabular-financial"
               />
             </Field>
           </div>
 
           <div className="flex items-center justify-between gap-3 pt-1">
-            <Label className="text-xs text-muted-foreground">
+            <Label htmlFor="installment-total-switch" className="text-xs text-text-secondary cursor-pointer">
               O valor digitado é o total da compra?
             </Label>
             <Switch
+              id="installment-total-switch"
               checked={isTotalAmount}
               onCheckedChange={onIsTotalAmountChange}
               style={
                 isTotalAmount
                   ? {
                       backgroundColor: accent.primary,
+                      borderColor: accent.primary,
                     }
                   : undefined
               }
             />
           </div>
 
-          <p className="text-xs text-muted-foreground">
-            Serão geradas {totalInstallments} parcelas de {money(monthlyAmount)} (residual ajustado na última).
+          <p className="text-xs text-text-secondary tabular-financial">
+            Serão geradas {totalInstallments} parcelas de{" "}
+            <span className="font-semibold text-foreground">{formatCurrency(monthlyAmount)}</span>{" "}
+            (residual ajustado na última).
           </p>
         </div>
       )}

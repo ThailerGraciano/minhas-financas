@@ -1,8 +1,11 @@
 "use client";
 
+import { ChartEmptyState } from "@/components/charts/chart-theme";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { MASKED_CURRENCY, formatCurrency, formatPercentage } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
+import { CreditCard } from "lucide-react";
 
 export type InvoiceCard = {
   id: number;
@@ -24,33 +27,32 @@ interface CreditCardInvoicesListProps {
 }
 
 export function CreditCardInvoicesList({ invoices, showBalance = true }: CreditCardInvoicesListProps) {
-  const formatCurrency = (value: number) => {
-    if (!showBalance) return "••••••";
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-  };
-
+  const displayAmount = (value: number) => (showBalance ? formatCurrency(value) : MASKED_CURRENCY);
   const totalInvoices = invoices.reduce((acc, curr) => acc + curr.invoiceTotal, 0);
 
   if (invoices.length === 0) {
     return (
-      <div className="flex h-[150px] items-center justify-center text-sm text-muted-foreground border border-dashed rounded-2xl">
-        Nenhuma fatura com gastos neste mês.
-      </div>
+      <ChartEmptyState
+        icon={<CreditCard className="size-5 text-text-secondary" />}
+        title="Nenhuma fatura aberta"
+        description="Nenhuma fatura com gastos registrados neste mês."
+        className="min-h-[170px]"
+      />
     );
   }
 
-  const getInstitutionLogo = (name: string) => {
+  const getInstitutionStyle = (name: string) => {
     const lower = name.toLowerCase();
-    if (lower.includes("nubank")) return "bg-purple-600 text-white";
-    if (lower.includes("mercado") || lower.includes("mp")) return "bg-blue-500 text-white";
-    if (lower.includes("itau") || lower.includes("itaú")) return "bg-orange-500 text-white";
-    if (lower.includes("inter")) return "bg-orange-600 text-white";
-    if (lower.includes("c6")) return "bg-zinc-800 text-white";
-    if (lower.includes("santander")) return "bg-red-600 text-white";
-    if (lower.includes("bradesco")) return "bg-red-500 text-white";
-    if (lower.includes("bb") || lower.includes("brasil")) return "bg-yellow-500 text-black";
-    if (lower.includes("xp")) return "bg-black text-yellow-500";
-    return "bg-primary text-primary-foreground";
+    if (lower.includes("nubank")) return "border-primary/35 bg-primary/15 text-primary";
+    if (lower.includes("mercado") || lower.includes("mp")) return "border-info-border bg-info-soft text-info";
+    if (lower.includes("itau") || lower.includes("itaú") || lower.includes("inter") || lower.includes("bb") || lower.includes("brasil") || lower.includes("xp")) {
+      return "border-warning-border bg-warning-soft text-warning";
+    }
+    if (lower.includes("santander") || lower.includes("bradesco")) {
+      return "border-expense-border bg-expense-soft text-expense";
+    }
+    if (lower.includes("c6")) return "border-border bg-surface-interactive text-foreground";
+    return "border-primary/35 bg-primary/15 text-primary";
   };
 
   const getRemainingDaysText = (closingDay: number, dueDay: number) => {
@@ -80,15 +82,14 @@ export function CreditCardInvoicesList({ invoices, showBalance = true }: CreditC
 
   return (
     <div className="space-y-4">
-      {/* Total das faturas abertas no cabeçalho */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-white/[0.03] border border-white/5 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-xs sm:text-sm font-medium text-muted-foreground">Total das faturas abertas:</span>
-          <span className="text-base sm:text-lg font-bold text-foreground tabular-nums">
-            {formatCurrency(totalInvoices)}
+      <div className="surface-base flex flex-wrap items-center justify-between gap-2 rounded-xl p-3.5 sm:p-4">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <span className="text-xs sm:text-sm font-medium text-text-secondary">Total das faturas abertas:</span>
+          <span className="text-metric-sm tabular-financial text-foreground">
+            {displayAmount(totalInvoices)}
           </span>
         </div>
-        <Badge variant="outline" className="text-xs font-semibold text-primary border-primary/20 bg-primary/10">
+        <Badge variant="lavender">
           {invoices.length} {invoices.length === 1 ? "cartão" : "cartões"}
         </Badge>
       </div>
@@ -98,58 +99,53 @@ export function CreditCardInvoicesList({ invoices, showBalance = true }: CreditC
           const limit = Number(card.creditLimit);
           const percentUsed = limit > 0 ? (invoiceTotal / limit) * 100 : 0;
 
-          let progressColor = "[&>div]:bg-primary";
-          let alertText = "";
+          const progressVariant = percentUsed >= 90 ? "expense" : percentUsed >= 75 ? "warning" : "default";
+          const alertText = percentUsed >= 90 ? "text-expense" : percentUsed >= 75 ? "text-warning" : "text-text-secondary";
 
-          if (percentUsed >= 90) {
-            progressColor = "[&>div]:bg-rose-500";
-            alertText = "text-rose-500";
-          } else if (percentUsed >= 75) {
-            progressColor = "[&>div]:bg-amber-500";
-            alertText = "text-amber-500";
-          }
-
-          const logoColor = getInstitutionLogo(card.name);
+          const logoStyle = getInstitutionStyle(card.name);
           const daysText = getRemainingDaysText(card.closingDay, card.dueDay);
 
           return (
             <div
               key={card.id}
-              className="bg-card/90 rounded-2xl sm:rounded-[1.5rem] p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] border border-white/[0.08] flex flex-col gap-3 relative overflow-hidden hover:border-white/20 hover:bg-card/95 transition-colors"
+              className="surface-base flex flex-col gap-3 rounded-2xl p-4 transition-[border-color,background-color] duration-150 hover:border-glass-border-interactive hover:bg-surface-elevated/75 sm:p-5"
             >
-              <div className="flex justify-between items-start">
-                <div className="flex items-center gap-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div
                     className={cn(
-                      "w-10 h-10 rounded-xl flex items-center justify-center font-bold text-base shadow-sm shrink-0",
-                      logoColor,
+                      "flex size-10 shrink-0 items-center justify-center rounded-xl border text-base font-bold",
+                      logoStyle,
                     )}
                   >
                     {card.name.charAt(0).toUpperCase()}
                   </div>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-semibold text-foreground truncate">{card.name}</span>
-                    <span className="text-xs text-muted-foreground">{daysText}</span>
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-semibold text-foreground">{card.name}</span>
+                    <span className="text-xs text-text-secondary">{daysText}</span>
                   </div>
                 </div>
-                <div className="flex flex-col items-end shrink-0">
-                  <span className="font-black text-base sm:text-lg text-foreground tabular-nums">
-                    {formatCurrency(invoiceTotal)}
+                <div className="flex shrink-0 flex-col items-end">
+                  <span className="text-metric-sm tabular-financial text-foreground">
+                    {displayAmount(invoiceTotal)}
                   </span>
-                  <span className={cn("text-xs font-semibold", alertText || "text-muted-foreground")}>
-                    {percentUsed.toFixed(1)}% utilizado
+                  <span className={cn("tabular-financial text-xs font-semibold", alertText)}>
+                    {formatPercentage(percentUsed)} utilizado
                   </span>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5 mt-1">
-                <div className="flex justify-between text-[10px] text-muted-foreground font-medium px-1">
-                  <span>Disponível: {formatCurrency(Math.max(0, limit - invoiceTotal))}</span>
-                  <span>Limite: {formatCurrency(limit)}</span>
+              <div className="mt-1 flex flex-col gap-1.5">
+                <div className="flex justify-between gap-2 px-0.5 text-xs font-medium text-text-secondary">
+                  <span className="tabular-financial">
+                    Disponível: {displayAmount(Math.max(0, limit - invoiceTotal))}
+                  </span>
+                  <span className="tabular-financial">Limite: {displayAmount(limit)}</span>
                 </div>
                 <Progress
                   value={Math.min(100, Math.max(0, percentUsed))}
-                  className={cn("h-1.5 bg-muted/30", progressColor)}
+                  variant={progressVariant}
+                  className="h-1.5"
                 />
               </div>
             </div>

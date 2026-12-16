@@ -15,11 +15,13 @@ export default async function SettingsPage() {
   ]);
 
   return (
-    <div className="container mx-auto max-w-5xl px-0 py-4 md:p-8">
-      <h1 className="mb-2 text-3xl font-bold tracking-tight">Ajustes</h1>
-      <p className="mb-6 text-muted-foreground">
-        Personalize sua experiência no aplicativo, consulte os dados técnicos e exporte backups locais.
-      </p>
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-page-title text-foreground">Ajustes</h1>
+        <p className="text-subtitle">
+          Personalize sua experiência no aplicativo, consulte os dados técnicos e exporte backups locais.
+        </p>
+      </div>
 
       <SettingsClient
         initialClosingDay={settings.closingDay}

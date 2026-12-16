@@ -1,12 +1,15 @@
 "use client";
 
 import type { MonthlyTotalsDetailItem, MonthlyTotalsKind } from "@/app/actions/dashboard";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MASKED_CURRENCY, formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { ArrowDownCircle, ArrowUpCircle, CreditCard, Landmark } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, CreditCard, Inbox, Landmark } from "lucide-react";
 import { useMemo } from "react";
 
 interface MonthlyTotalsDetailsDialogProps {
@@ -28,8 +31,6 @@ type ItemGroup = {
   total: number;
   items: MonthlyTotalsDetailItem[];
 };
-
-const currencyFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 function groupItems(items: MonthlyTotalsDetailItem[]): ItemGroup[] {
   const map = new Map<string, ItemGroup>();
@@ -57,7 +58,7 @@ export function MonthlyTotalsDetailsDialog({
   showBalance,
 }: MonthlyTotalsDetailsDialogProps) {
   const isIncome = kind === "income";
-  const formatCurrency = (value: number) => (showBalance ? currencyFormatter.format(value) : "R$ ••••••");
+  const displayAmount = (value: number) => (showBalance ? formatCurrency(value) : MASKED_CURRENCY);
 
   const groups = useMemo(() => (items ? groupItems(items) : []), [items]);
   const total = useMemo(() => (items ? items.reduce((acc, i) => acc + i.amount, 0) : 0), [items]);
@@ -67,28 +68,36 @@ export function MonthlyTotalsDetailsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl p-0 gap-0 overflow-hidden flex flex-col">
-        <DialogHeader className="p-5 sm:p-6 pb-4 border-b border-white/[0.08]">
+      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <DialogHeader className="border-b border-border/70 p-5 pb-4 sm:p-6">
           <DialogTitle className="flex items-center gap-2">
-            <Icon className={cn("h-5 w-5", isIncome ? "text-emerald-500" : "text-rose-500")} />
+            <Icon className={cn("size-5", isIncome ? "text-income" : "text-expense")} />
             {isIncome ? "Receitas" : "Despesas"} do mês
           </DialogTitle>
           <DialogDescription>
             Competência de {monthLabel} · {dateMode === "due_date" ? "por vencimento" : "por lançamento"}
           </DialogDescription>
           <div className="flex items-end justify-between pt-2">
-            <span className="text-xs text-muted-foreground">
-              {isLoading || !items ? "Carregando..." : `${items.length} lançamento${items.length === 1 ? "" : "s"}`}
+            <span className="text-xs text-text-secondary">
+              {isLoading || !items
+                ? "Carregando..."
+                : `${items.length} ${items.length === 1 ? "lançamento" : "lançamentos"}`}
             </span>
-            <div className="text-2xl font-bold tabular-nums">
-              {isLoading || !items ? <Skeleton className="h-7 w-32" /> : formatCurrency(total)}
+            <div className={cn("text-metric tabular-financial", isIncome ? "text-income" : "text-expense")}>
+              {isLoading || !items ? <Skeleton className="h-7 w-32" /> : displayAmount(total)}
             </div>
           </div>
         </DialogHeader>
 
-        <div className="overflow-y-auto max-h-[60vh] p-3 sm:p-4 space-y-4">
+        <div className="max-h-[60vh] space-y-4 overflow-y-auto p-3 sm:p-4">
           {error ? (
-            <p className="text-center text-sm text-rose-400 py-8">{error}</p>
+            <EmptyState
+              surface="transparent"
+              size="sm"
+              title="Erro ao carregar lançamentos"
+              description={error}
+              className="border-expense-border text-expense"
+            />
           ) : isLoading || !items ? (
             <div className="space-y-2">
               {Array.from({ length: 6 }).map((_, i) => (
@@ -96,46 +105,56 @@ export function MonthlyTotalsDetailsDialog({
               ))}
             </div>
           ) : items.length === 0 ? (
-            <p className="text-center text-sm text-muted-foreground py-8">
-              Nenhuma {isIncome ? "receita" : "despesa"} nesta competência.
-            </p>
+            <EmptyState
+              surface="transparent"
+              size="sm"
+              icon={<Inbox className="size-5 text-text-secondary" />}
+              title={`Nenhuma ${isIncome ? "receita" : "despesa"} nesta competência`}
+              description="Não há movimentações registradas neste período."
+            />
           ) : (
             groups.map((group) => (
               <section key={group.key} className="space-y-1.5">
-                <div className="flex items-center justify-between px-1 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                <div className="flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-wide text-text-secondary">
                   <span className="flex items-center gap-1.5">
-                    {group.isCard ? <CreditCard className="h-3.5 w-3.5" /> : <Landmark className="h-3.5 w-3.5" />}
+                    {group.isCard ? <CreditCard className="size-3.5 text-primary" /> : <Landmark className="size-3.5 text-info" />}
                     {group.isCard ? `Fatura ${group.label}` : group.label}
                   </span>
-                  <span className="tabular-nums">{formatCurrency(group.total)}</span>
+                  <span className="tabular-financial text-foreground">{displayAmount(group.total)}</span>
                 </div>
-                <ul className="rounded-xl border border-white/[0.06] bg-card/60 divide-y divide-white/[0.06]">
+                <ul className="surface-base divide-y divide-border/60 rounded-xl overflow-hidden">
                   {group.items.map((item) => {
                     const dateStr = dateMode === "due_date" ? item.dueDate : item.launchDate;
                     const isPaid = item.status === "paid";
                     return (
-                      <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                      <li key={item.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium text-foreground">{item.description}</p>
-                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-muted-foreground mt-0.5">
+                          <p className="truncate text-sm font-medium text-foreground">{item.description}</p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-secondary">
                             <span>{format(parseISO(dateStr), "dd/MM/yyyy")}</span>
                             {item.categoryName && <span>· {item.categoryName}</span>}
                             {item.installmentTotal && item.installmentTotal > 1 && (
-                              <span className="rounded-full bg-white/[0.06] px-1.5 py-px">
+                              <Badge variant="info" className="h-5 px-2 text-xs">
                                 {item.installmentCurrent}/{item.installmentTotal}
-                              </span>
+                              </Badge>
                             )}
-                            {item.isFixed && <span className="rounded-full bg-white/[0.06] px-1.5 py-px">Fixa</span>}
+                            {item.isFixed && (
+                              <Badge variant="warning" className="h-5 px-2 text-xs">
+                                Fixa
+                              </Badge>
+                            )}
                           </div>
                         </div>
-                        <div className="flex flex-col items-end shrink-0">
-                          <span className="font-semibold tabular-nums">{formatCurrency(item.amount)}</span>
+                        <div className="flex shrink-0 flex-col items-end gap-0.5">
                           <span
                             className={cn(
-                              "text-[10px] font-medium",
-                              isPaid ? "text-emerald-500" : "text-amber-400",
+                              "tabular-financial text-sm font-semibold",
+                              isIncome ? "text-income" : "text-foreground",
                             )}
                           >
+                            {displayAmount(item.amount)}
+                          </span>
+                          <span className={cn("text-xs font-medium", isPaid ? "text-income" : "text-warning")}>
                             {isPaid ? (isIncome ? "Recebido" : "Pago") : "Pendente"}
                           </span>
                         </div>

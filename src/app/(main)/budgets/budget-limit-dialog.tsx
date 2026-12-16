@@ -1,9 +1,27 @@
 "use client";
 
 import { deleteBudgetLimit, saveBudgetLimit, type BudgetPillar } from "@/app/actions/budgets";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -12,9 +30,10 @@ import {
   type BudgetIncomeSource,
   type BudgetPlanItem,
 } from "@/lib/budget-planner-utils";
-import { cn } from "@/lib/utils";
 import { orderByMostUsedCategory } from "@/lib/category-utils";
-import { AlertCircle, Heart, Sparkles, Target, Trash2 } from "lucide-react";
+import { formatCurrency } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
+import { AlertCircle, Heart, Save, Sparkles, Target, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -73,6 +92,7 @@ function BudgetLimitForm({
 }: BudgetLimitFormProps) {
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const orderedCategories = useMemo(
     () => orderByMostUsedCategory(categories, allItems.map((item) => ({ categoryId: item.categoryId }))),
@@ -90,9 +110,6 @@ function BudgetLimitForm({
   );
   const [pillar, setPillar] = useState<BudgetPillar>(editTarget?.pillar || "needs");
   const [incomeSourceId, setIncomeSourceId] = useState<string>(editTarget?.incomeSourceId ?? "__none__");
-
-  const formatCurrency = (val: number) =>
-    new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
 
   const selectedCategory = categories.find((c) => String(c.id) === categoryId);
   const availableSubcategories = selectedCategory?.subcategories || [];
@@ -156,9 +173,8 @@ function BudgetLimitForm({
     }
   };
 
-  const handleDelete = async () => {
+  const handleConfirmDelete = async () => {
     if (!editTarget?.id) return;
-    if (!confirm("Deseja realmente remover este limite orçamentário?")) return;
 
     setIsPending(true);
     const res = await deleteBudgetLimit(editTarget.id);
@@ -166,6 +182,7 @@ function BudgetLimitForm({
 
     if (res.success) {
       toast.success("Orçamento removido com sucesso!");
+      setConfirmDeleteOpen(false);
       onClose();
       router.refresh();
       if (onSuccess) onSuccess();
@@ -175,170 +192,214 @@ function BudgetLimitForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Categoria Principal */}
-      <div className="space-y-1.5">
-        <Label className="text-xs text-muted-foreground">Categoria Principal</Label>
-        <Select value={categoryId} onValueChange={handleCategoryChange} disabled={Boolean(editTarget?.id)}>
-          <SelectTrigger className="h-11 w-full rounded-xl bg-muted/40 border-input focus:ring-2 focus:ring-primary">
-            <SelectValue placeholder="Selecione a categoria..." />
-          </SelectTrigger>
-          <SelectContent>
-            {orderedCategories.map((c) => (
-              <SelectItem key={c.id} value={String(c.id)}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Subcategoria */}
-      <div className="space-y-1.5">
-        <Label className="text-xs text-muted-foreground">Subcategoria</Label>
-        <Select value={subcategoryId} onValueChange={setSubcategoryId} disabled={Boolean(editTarget?.id)}>
-          <SelectTrigger className="h-11 w-full rounded-xl bg-muted/40 border-input focus:ring-2 focus:ring-primary">
-            <SelectValue placeholder="Selecione..." />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas as subcategorias (Teto Global Pai)</SelectItem>
-            {availableSubcategories.map((sc) => (
-              <SelectItem key={sc.id} value={String(sc.id)}>
-                {sc.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Receita de Origem (Opcional) */}
-      {selectedIncomes.length > 0 && (
+    <>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Categoria Principal */}
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Vincular a uma Receita Fixa (Opcional)</Label>
-          <Select value={incomeSourceId} onValueChange={setIncomeSourceId}>
-            <SelectTrigger className="h-11 w-full rounded-xl bg-muted/40 border-input focus:ring-2 focus:ring-primary">
-              <SelectValue placeholder="Sem receita vinculada..." />
+          <Label className="text-field-label">Categoria Principal</Label>
+          <Select value={categoryId} onValueChange={handleCategoryChange} disabled={Boolean(editTarget?.id)}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Selecione a categoria..." />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__none__">Sem receita vinculada (Bandeja externa)</SelectItem>
-              {selectedIncomes.map((inc) => {
-                const otherAllocated = allItems
-                  .filter((i) => i.itemKey !== currentItemKey && i.incomeSourceId === inc.id)
-                  .reduce((acc, curr) => acc + curr.amount, 0);
-                const avail = roundCurrency(Math.max(0, inc.amount - otherAllocated));
-                return (
-                  <SelectItem key={inc.id} value={inc.id}>
-                    {inc.name} — Disponível: {formatCurrency(avail)}
-                  </SelectItem>
-                );
-              })}
+              {orderedCategories.map((c) => (
+                <SelectItem key={c.id} value={String(c.id)}>
+                  {c.name}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
-
-          {!validation.valid && (
-            <div className="flex items-start gap-2 rounded-xl bg-rose-500/10 border border-rose-500/30 p-2.5 text-xs text-rose-300">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-              <span>{validation.reason}</span>
-            </div>
-          )}
         </div>
-      )}
 
-      {/* Valor Mensal (R$) */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <Label className="text-xs text-muted-foreground">Teto de Gasto Mensal (R$)</Label>
-          <span className="text-[11px] text-muted-foreground tabular-nums">
-            Saldo previsto:{" "}
-            <strong className={freeBalance >= 0 ? "text-emerald-500 font-bold" : "text-rose-500 font-bold"}>
-              {formatCurrency(freeBalance)}
-            </strong>
-          </span>
+        {/* Subcategoria */}
+        <div className="space-y-1.5">
+          <Label className="text-field-label">Subcategoria</Label>
+          <Select value={subcategoryId} onValueChange={setSubcategoryId} disabled={Boolean(editTarget?.id)}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Selecione..." />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as subcategorias (Teto Global Pai)</SelectItem>
+              {availableSubcategories.map((sc) => (
+                <SelectItem key={sc.id} value={String(sc.id)}>
+                  {sc.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <CurrencyInput
-          name="amount"
-          value={amount}
-          onValueChange={setAmount}
-          placeholder="R$ 0,00"
-          className="h-13 text-2xl font-black text-center rounded-xl bg-muted/40 border-input focus:ring-2 focus:ring-primary text-foreground"
-          required
-          autoFocus
-        />
-      </div>
 
-      {/* Seleção de Pilar (Zero-Based Budgeting) */}
-      <div className="space-y-1.5">
-        <Label className="text-xs text-muted-foreground">Pilar (Zero-Based Budgeting)</Label>
-        <div className="grid grid-cols-3 gap-2.5">
-          <button
-            type="button"
-            onClick={() => setPillar("needs")}
-            className={cn(
-              "flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all cursor-pointer gap-1.5",
-              pillar === "needs"
-                ? "border-primary bg-primary/10 text-primary shadow-sm ring-1 ring-primary/40"
-                : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10",
+        {/* Receita de Origem (Opcional) */}
+        {selectedIncomes.length > 0 && (
+          <div className="space-y-1.5">
+            <Label className="text-field-label">Vincular a uma Receita Fixa (Opcional)</Label>
+            <Select value={incomeSourceId} onValueChange={setIncomeSourceId}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Sem receita vinculada..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">Sem receita vinculada (Bandeja externa)</SelectItem>
+                {selectedIncomes.map((inc) => {
+                  const otherAllocated = allItems
+                    .filter((i) => i.itemKey !== currentItemKey && i.incomeSourceId === inc.id)
+                    .reduce((acc, curr) => acc + curr.amount, 0);
+                  const avail = roundCurrency(Math.max(0, inc.amount - otherAllocated));
+                  return (
+                    <SelectItem key={inc.id} value={inc.id}>
+                      {inc.name} — Disponível: {formatCurrency(avail)}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+
+            {!validation.valid && (
+              <div className="flex items-start gap-2 rounded-xl bg-expense-soft border border-expense-border p-2.5 text-xs text-expense">
+                <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                <span>{validation.reason}</span>
+              </div>
             )}
-          >
-            <Heart className="w-4 h-4" />
-            <span className="text-xs font-semibold leading-tight">Necessidades Fixas</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPillar("lifestyle")}
-            className={cn(
-              "flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all cursor-pointer gap-1.5",
-              pillar === "lifestyle"
-                ? "border-primary bg-amber-500/10 text-amber-400 shadow-sm ring-1 ring-primary/40"
-                : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10",
-            )}
-          >
-            <Sparkles className="w-4 h-4" />
-            <span className="text-xs font-semibold leading-tight">Estilo de Vida</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPillar("goals")}
-            className={cn(
-              "flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all cursor-pointer gap-1.5",
-              pillar === "goals"
-                ? "border-primary bg-emerald-500/10 text-emerald-400 shadow-sm ring-1 ring-primary/40"
-                : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10",
-            )}
-          >
-            <Target className="w-4 h-4" />
-            <span className="text-xs font-semibold leading-tight">Metas & Aportes</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Botões de Ação */}
-      <div className="pt-2 flex items-center gap-2">
-        {editTarget?.id && (
-          <Button
-            type="button"
-            variant="destructive"
-            size="icon"
-            onClick={handleDelete}
-            disabled={isPending}
-            className="h-12 w-12 rounded-xl shrink-0"
-            title="Excluir limite orçamentário"
-          >
-            <Trash2 className="w-5 h-5" />
-          </Button>
+          </div>
         )}
 
-        <Button
-          type="submit"
-          disabled={isPending || !validation.valid}
-          className="w-full h-12 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-base shadow-md cursor-pointer transition-all"
-        >
-          {isPending ? "Salvando..." : "Salvar Orçamento"}
-        </Button>
-      </div>
-    </form>
+        {/* Valor Mensal (R$) */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="dialog-budget-amount" className="text-field-label">
+              Teto de Gasto Mensal (R$)
+            </Label>
+            <span className="text-xs text-text-secondary tabular-financial">
+              Saldo previsto:{" "}
+              <strong className={cn("font-semibold", freeBalance >= 0 ? "text-income" : "text-expense")}>
+                {formatCurrency(freeBalance)}
+              </strong>
+            </span>
+          </div>
+          <CurrencyInput
+            id="dialog-budget-amount"
+            name="amount"
+            value={amount}
+            onValueChange={setAmount}
+            inputSize="lg"
+            placeholder="R$ 0,00"
+            className="text-xl font-bold text-center"
+            required
+            autoFocus
+          />
+        </div>
+
+        {/* Seleção de Pilar (Zero-Based Budgeting) */}
+        <div className="space-y-1.5">
+          <Label className="text-field-label">Pilar (Zero-Based Budgeting)</Label>
+          <div className="grid grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              aria-pressed={pillar === "needs"}
+              onClick={() => setPillar("needs")}
+              className={cn(
+                "flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-[color,background-color,border-color,box-shadow] duration-180 cursor-pointer gap-1.5 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35",
+                pillar === "needs"
+                  ? "border-primary bg-primary/15 text-primary ring-1 ring-primary/35"
+                  : "surface-base text-text-secondary hover:text-foreground hover:border-glass-border-elevated",
+              )}
+            >
+              <Heart className="size-4" />
+              <span className="text-xs font-semibold leading-tight">Necessidades Fixas</span>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={pillar === "lifestyle"}
+              onClick={() => setPillar("lifestyle")}
+              className={cn(
+                "flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-[color,background-color,border-color,box-shadow] duration-180 cursor-pointer gap-1.5 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35",
+                pillar === "lifestyle"
+                  ? "border-warning bg-warning-soft text-warning ring-1 ring-warning-border"
+                  : "surface-base text-text-secondary hover:text-foreground hover:border-glass-border-elevated",
+              )}
+            >
+              <Sparkles className="size-4" />
+              <span className="text-xs font-semibold leading-tight">Estilo de Vida</span>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={pillar === "goals"}
+              onClick={() => setPillar("goals")}
+              className={cn(
+                "flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-[color,background-color,border-color,box-shadow] duration-180 cursor-pointer gap-1.5 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35",
+                pillar === "goals"
+                  ? "border-income bg-income-soft text-income ring-1 ring-income-border"
+                  : "surface-base text-text-secondary hover:text-foreground hover:border-glass-border-elevated",
+              )}
+            >
+              <Target className="size-4" />
+              <span className="text-xs font-semibold leading-tight">Metas & Aportes</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Botões de Ação */}
+        <DialogFooter className="flex-row items-center gap-2 pt-3">
+          {editTarget?.id && (
+            <IconButton
+              type="button"
+              variant="destructive"
+              size="lg"
+              aria-label="Excluir limite orçamentário"
+              tooltip="Excluir limite"
+              onClick={() => setConfirmDeleteOpen(true)}
+              disabled={isPending}
+            >
+              <Trash2 className="size-4" />
+            </IconButton>
+          )}
+          <Button type="button" variant="outline" size="lg" onClick={onClose} disabled={isPending} className="flex-1">
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            variant="default"
+            size="lg"
+            isLoading={isPending}
+            disabled={isPending || !validation.valid}
+            className="flex-1 gap-1.5"
+          >
+            {!isPending && <Save className="size-4" />}
+            {isPending ? "Salvando..." : "Salvar Orçamento"}
+          </Button>
+        </DialogFooter>
+      </form>
+
+      <AlertDialog
+        open={confirmDeleteOpen}
+        onOpenChange={(open) => {
+          if (!open && !isPending) setConfirmDeleteOpen(false);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover limite orçamentário</AlertDialogTitle>
+            <AlertDialogDescription>
+              Deseja realmente remover este limite orçamentário? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isPending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleConfirmDelete();
+              }}
+            >
+              {isPending ? "Removendo..." : "Remover"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 
@@ -355,12 +416,10 @@ export function BudgetLimitDialog({
 }: BudgetLimitDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px] bg-card/95 border-white/[0.12] p-5 sm:p-6 shadow-2xl rounded-3xl">
-        <DialogHeader className="mb-2">
-          <DialogTitle className="text-xl font-bold text-foreground">
-            {editTarget?.id ? "Editar Limite Orçamentário" : "Novo Limite Orçamentário"}
-          </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">
+      <DialogContent className="sm:max-w-[480px]">
+        <DialogHeader>
+          <DialogTitle>{editTarget?.id ? "Editar Limite Orçamentário" : "Novo Limite Orçamentário"}</DialogTitle>
+          <DialogDescription>
             Defina o teto de gastos no modelo Orçamento Base Zero para o mês selecionado.
           </DialogDescription>
         </DialogHeader>

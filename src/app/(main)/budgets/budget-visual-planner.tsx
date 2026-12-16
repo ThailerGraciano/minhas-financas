@@ -1,6 +1,10 @@
 "use client";
 
 import { CategoryIcon } from "@/components/category-icon";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import {
   validateAllocationToIncome,
@@ -17,6 +21,7 @@ import {
   type InnerIncomeTile,
   type UnbudgetedCategoryItem,
 } from "@/lib/budget-treemap-layout";
+import { formatCurrency, formatPercentage } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import {
   DndContext,
@@ -55,55 +60,55 @@ interface PaletteItem {
   badge: string;
 }
 
-// Mesma paleta harmônica utilizada no ExpenseTreemap do Dashboard
-const COLOR_PALETTES: PaletteItem[] = [
+// Paleta harmônica Midnight Aurora idêntica ao ExpenseTreemap do Dashboard
+const COLOR_PALETTES: readonly PaletteItem[] = [
   {
-    bg: "bg-gradient-to-br from-blue-500/20 via-blue-500/10 to-blue-950/20",
-    border: "border-blue-500/30 hover:border-blue-400/60",
-    text: "text-blue-300",
-    badge: "bg-blue-500/20 text-blue-200 border-blue-500/35",
+    bg: "bg-primary/12",
+    border: "border-primary/30 hover:border-primary/60",
+    text: "text-primary",
+    badge: "bg-primary/18 text-primary border-primary/35",
   },
   {
-    bg: "bg-gradient-to-br from-emerald-500/20 via-emerald-500/10 to-emerald-950/20",
-    border: "border-emerald-500/30 hover:border-emerald-400/60",
-    text: "text-emerald-300",
-    badge: "bg-emerald-500/20 text-emerald-200 border-emerald-500/35",
+    bg: "bg-info/12",
+    border: "border-info/30 hover:border-info/60",
+    text: "text-info",
+    badge: "bg-info/18 text-info border-info/35",
   },
   {
-    bg: "bg-gradient-to-br from-amber-500/20 via-amber-500/10 to-amber-950/20",
-    border: "border-amber-500/30 hover:border-amber-400/60",
-    text: "text-amber-300",
-    badge: "bg-amber-500/20 text-amber-200 border-amber-500/35",
+    bg: "bg-expense/12",
+    border: "border-expense/30 hover:border-expense/60",
+    text: "text-expense",
+    badge: "bg-expense/18 text-expense border-expense/35",
   },
   {
-    bg: "bg-gradient-to-br from-purple-500/20 via-purple-500/10 to-purple-950/20",
-    border: "border-purple-500/30 hover:border-purple-400/60",
-    text: "text-purple-300",
-    badge: "bg-purple-500/20 text-purple-200 border-purple-500/35",
+    bg: "bg-warning/12",
+    border: "border-warning/30 hover:border-warning/60",
+    text: "text-warning",
+    badge: "bg-warning/18 text-warning border-warning/35",
   },
   {
-    bg: "bg-gradient-to-br from-rose-500/20 via-rose-500/10 to-rose-950/20",
-    border: "border-rose-500/30 hover:border-rose-400/60",
-    text: "text-rose-300",
-    badge: "bg-rose-500/20 text-rose-200 border-rose-500/35",
+    bg: "bg-aurora-mint/12",
+    border: "border-aurora-mint/30 hover:border-aurora-mint/60",
+    text: "text-aurora-mint",
+    badge: "bg-aurora-mint/18 text-aurora-mint border-aurora-mint/35",
   },
   {
-    bg: "bg-gradient-to-br from-orange-500/20 via-orange-500/10 to-orange-950/20",
-    border: "border-orange-500/30 hover:border-orange-400/60",
-    text: "text-orange-300",
-    badge: "bg-orange-500/20 text-orange-200 border-orange-500/35",
+    bg: "bg-chart-7/12",
+    border: "border-chart-7/30 hover:border-chart-7/60",
+    text: "text-chart-7",
+    badge: "bg-chart-7/18 text-chart-7 border-chart-7/35",
   },
   {
-    bg: "bg-gradient-to-br from-cyan-500/20 via-cyan-500/10 to-cyan-950/20",
-    border: "border-cyan-500/30 hover:border-cyan-400/60",
-    text: "text-cyan-300",
-    badge: "bg-cyan-500/20 text-cyan-200 border-cyan-500/35",
+    bg: "bg-chart-8/12",
+    border: "border-chart-8/30 hover:border-chart-8/60",
+    text: "text-chart-8",
+    badge: "bg-chart-8/18 text-chart-8 border-chart-8/35",
   },
   {
-    bg: "bg-gradient-to-br from-indigo-500/20 via-indigo-500/10 to-indigo-950/20",
-    border: "border-indigo-500/30 hover:border-indigo-400/60",
-    text: "text-indigo-300",
-    badge: "bg-indigo-500/20 text-indigo-200 border-indigo-500/35",
+    bg: "bg-chart-9/12",
+    border: "border-chart-9/30 hover:border-chart-9/60",
+    text: "text-chart-9",
+    badge: "bg-chart-9/18 text-chart-9 border-chart-9/35",
   },
 ];
 
@@ -115,13 +120,9 @@ export function getCategoryPalette(categoryName: string): PaletteItem {
   return COLOR_PALETTES[Math.abs(hash) % COLOR_PALETTES.length];
 }
 
-const formatBRL = (val: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
-const formatCompactBRL = (val: number) =>
-  new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    maximumFractionDigits: 0,
-  }).format(val);
+function formatCompactTileCurrency(value: number): string {
+  return formatCurrency(Math.round(value)).replace(/,00$/, "");
+}
 
 interface DynamicTileContentProps {
   width: number;
@@ -162,7 +163,7 @@ function DynamicTileContent({
         <div className="flex items-start justify-between gap-1 w-full min-w-0">
           <div className="flex items-start gap-1.5 min-w-0 flex-1">
             {width >= 135 && (
-              <CategoryIcon name={iconName} className={cn("w-3.5 h-3.5 shrink-0 mt-0.5 opacity-85", palette.text)} />
+              <CategoryIcon name={iconName} className={cn("size-3.5 shrink-0 mt-0.5 opacity-90", palette.text)} />
             )}
             <div className="min-w-0 flex-1">
               <span
@@ -175,22 +176,22 @@ function DynamicTileContent({
                 {title}
               </span>
               {subtitle && height >= 78 && (
-                <span className="text-[10px] text-muted-foreground/80 block truncate">{subtitle}</span>
+                <span className="text-[11px] text-text-secondary block truncate">{subtitle}</span>
               )}
             </div>
           </div>
           {showDragHandle && (
-            <GripVertical className="w-3.5 h-3.5 text-white/30 group-hover:text-white/70 shrink-0 transition-colors" />
+            <GripVertical className="size-3.5 text-text-muted group-hover:text-foreground shrink-0 transition-colors" />
           )}
         </div>
 
         <div className="flex items-end justify-between gap-1 mt-auto pt-1 w-full min-w-0">
-          <span className="font-black text-xs sm:text-sm tracking-tight text-foreground tabular-nums truncate">
-            {formatBRL(amount)}
+          <span className="font-bold text-xs sm:text-sm tracking-tight text-foreground tabular-financial truncate">
+            {formatCurrency(amount)}
           </span>
           <span
             className={cn(
-              "font-bold text-[10px] px-1.5 py-0.5 rounded-md border shrink-0 leading-none tabular-nums",
+              "font-bold text-[10px] px-1.5 py-0.5 rounded-md border shrink-0 leading-none tabular-financial",
               palette.badge,
             )}
           >
@@ -206,11 +207,13 @@ function DynamicTileContent({
     return (
       <div className="flex items-center justify-between gap-1.5 h-full w-full min-w-0">
         <div className="flex items-center gap-1 min-w-0">
-          {width >= 145 && <CategoryIcon name={iconName} className={cn("w-3 h-3 shrink-0 opacity-85", palette.text)} />}
+          {width >= 145 && (
+            <CategoryIcon name={iconName} className={cn("size-3 shrink-0 opacity-90", palette.text)} />
+          )}
           <span className={cn("font-bold text-[11px] leading-none truncate", palette.text)}>{title}</span>
         </div>
-        <div className="flex items-center gap-1 shrink-0 tabular-nums">
-          <span className="font-bold text-[10px] text-foreground">{formatBRL(amount)}</span>
+        <div className="flex items-center gap-1 shrink-0 tabular-financial">
+          <span className="font-bold text-[10px] text-foreground">{formatCurrency(amount)}</span>
           {width >= 150 && (
             <span className={cn("font-bold text-[9px] px-1 py-0.5 rounded border leading-none", palette.badge)}>
               {percentLabel}
@@ -221,9 +224,9 @@ function DynamicTileContent({
     );
   }
 
-  // Bloco estreito e alto (ex: Pet, Serviços): empilha nome, valor (compacto se necessário) e %
+  // Bloco estreito e alto: empilha nome, valor e %
   if (isTallNarrow) {
-    const amountStr = width >= 74 ? formatBRL(amount) : formatCompactBRL(amount);
+    const amountStr = width >= 74 ? formatCurrency(amount) : formatCompactTileCurrency(amount);
     return (
       <div className="flex flex-col justify-between h-full w-full min-w-0">
         <div className="min-w-0">
@@ -239,12 +242,12 @@ function DynamicTileContent({
         </div>
 
         <div className="flex flex-col items-start gap-0.5 mt-auto w-full min-w-0">
-          <span className="font-black text-[10px] leading-tight text-foreground tracking-tight tabular-nums truncate w-full">
+          <span className="font-bold text-[10px] leading-tight text-foreground tracking-tight tabular-financial truncate w-full">
             {amountStr}
           </span>
           <span
             className={cn(
-              "font-bold text-[9px] px-1 py-0.5 rounded border leading-none tabular-nums inline-block",
+              "font-bold text-[9px] px-1 py-0.5 rounded border leading-none tabular-financial inline-block",
               palette.badge,
             )}
           >
@@ -256,18 +259,18 @@ function DynamicTileContent({
   }
 
   if (isMedium) {
-    const amountStr = width >= 82 ? formatBRL(amount) : formatCompactBRL(amount);
+    const amountStr = width >= 82 ? formatCurrency(amount) : formatCompactTileCurrency(amount);
     return (
       <div className="flex flex-col justify-between h-full w-full min-w-0">
         <span className={cn("font-bold text-[11px] leading-tight truncate w-full", palette.text)}>{title}</span>
         <div className="flex items-end justify-between gap-1 mt-auto w-full min-w-0">
-          <span className="font-bold text-[10px] text-foreground tracking-tight tabular-nums truncate">
+          <span className="font-bold text-[10px] text-foreground tracking-tight tabular-financial truncate">
             {amountStr}
           </span>
           {width >= 88 && (
             <span
               className={cn(
-                "font-bold text-[9px] px-1 py-0.5 rounded border shrink-0 leading-none tabular-nums",
+                "font-bold text-[9px] px-1 py-0.5 rounded border shrink-0 leading-none tabular-financial",
                 palette.badge,
               )}
             >
@@ -283,8 +286,8 @@ function DynamicTileContent({
     return (
       <div className="flex flex-col justify-between h-full w-full min-w-0">
         <span className={cn("font-semibold text-[9px] leading-none truncate w-full", palette.text)}>{title}</span>
-        <span className="text-[8px] font-bold text-foreground/90 tabular-nums truncate mt-auto leading-none">
-          {width >= 48 ? formatCompactBRL(amount) : percentLabel}
+        <span className="text-[8px] font-bold text-foreground tabular-financial truncate mt-auto leading-none">
+          {width >= 48 ? formatCompactTileCurrency(amount) : percentLabel}
         </span>
       </div>
     );
@@ -293,9 +296,9 @@ function DynamicTileContent({
   return (
     <div className="flex items-center justify-center h-full w-full">
       {width >= 24 && height >= 14 ? (
-        <span className={cn("text-[8px] font-bold tabular-nums leading-none", palette.text)}>{percentLabel}</span>
+        <span className={cn("text-[8px] font-bold tabular-financial leading-none", palette.text)}>{percentLabel}</span>
       ) : (
-        <span className={cn("w-1.5 h-1.5 rounded-full bg-current", palette.text)} />
+        <span className={cn("size-1.5 rounded-full bg-current", palette.text)} />
       )}
     </div>
   );
@@ -330,8 +333,8 @@ function DraggableExpenseTile({
   const isCompactCorners = width < 72 || height < 46;
 
   const fullTitle = item.subcategoryName
-    ? `${item.categoryName} › ${item.subcategoryName}: ${formatBRL(item.amount)} (${percentLabel} ${contextLabel}) — Clique para detalhes ou arraste`
-    : `${item.categoryName}: ${formatBRL(item.amount)} (${percentLabel} ${contextLabel}) — Clique para detalhes ou arraste`;
+    ? `${item.categoryName} › ${item.subcategoryName}: ${formatCurrency(item.amount)} (${percentLabel} ${contextLabel}) — Clique para detalhes ou arraste`
+    : `${item.categoryName}: ${formatCurrency(item.amount)} (${percentLabel} ${contextLabel}) — Clique para detalhes ou arraste`;
 
   return (
     <div
@@ -356,7 +359,7 @@ function DraggableExpenseTile({
         height: styleRect.height,
       }}
       className={cn(
-        "absolute border overflow-hidden flex flex-col justify-between select-none shadow-sm transition-all duration-200 cursor-grab active:cursor-grabbing group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        "absolute border overflow-hidden flex flex-col justify-between select-none transition-[transform,border-color,box-shadow,opacity,filter] duration-200 cursor-grab active:cursor-grabbing group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isCompactCorners ? "rounded-lg p-1.5" : isBig ? "rounded-xl p-2 sm:p-2.5" : "rounded-xl p-1.5",
         palette.bg,
         palette.border,
@@ -444,33 +447,33 @@ function DroppableIncomeContainer({
             : undefined
       }
       className={cn(
-        "rounded-2xl border bg-card/90 flex flex-col overflow-hidden transition-colors duration-200",
+        "surface-base rounded-2xl flex flex-col overflow-hidden transition-[border-color,background-color,box-shadow,opacity] duration-200",
         isStackedMobile ? "relative w-full" : "absolute",
         isOver && isValidNewTarget
-          ? "border-emerald-400 ring-2 ring-emerald-500/40 bg-emerald-950/20 shadow-lg z-20"
+          ? "border-income ring-2 ring-income/40 bg-income-soft/45 shadow-lg z-20"
           : isOver && isInvalidTarget
-            ? "border-rose-500 ring-2 ring-rose-500/40 bg-rose-950/25 shadow-lg z-20"
+            ? "border-expense ring-2 ring-expense/40 bg-expense-soft/45 shadow-lg z-20"
             : isValidNewTarget
-              ? "border-emerald-500/35 hover:border-emerald-500/50"
+              ? "border-income-border hover:border-income"
               : isInvalidTarget
-                ? "border-rose-500/25 opacity-75"
-                : "border-white/10 hover:border-white/20",
+                ? "border-expense-border opacity-75"
+                : "border-border hover:border-glass-border-elevated",
       )}
     >
-      {/* Cabeçalho do Contêiner da Receita (Seção 4.2.A) */}
+      {/* Cabeçalho do Contêiner da Receita */}
       <div
         style={isStackedMobile ? undefined : { height: headerHeight }}
-        className="px-3 py-2 bg-card/90 border-b border-white/5 flex flex-col justify-between shrink-0"
+        className="px-3 py-2 bg-surface-elevated/60 border-b border-border/70 flex flex-col justify-between shrink-0"
       >
         <div className="flex items-start justify-between gap-2 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
-            <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-            <span className="font-bold text-xs sm:text-sm text-foreground truncate" title={summary.income.name}>
+            <div className="size-2 rounded-full bg-income shrink-0" />
+            <span className="font-semibold text-xs sm:text-sm text-foreground truncate" title={summary.income.name}>
               {summary.income.name}
             </span>
           </div>
-          <span className="font-black text-xs sm:text-sm text-emerald-400 tabular-nums shrink-0">
-            {formatBRL(summary.income.amount)}
+          <span className="font-bold text-xs sm:text-sm text-income tabular-financial shrink-0">
+            {formatCurrency(summary.income.amount)}
           </span>
         </div>
 
@@ -478,51 +481,49 @@ function DroppableIncomeContainer({
         <div className="space-y-1">
           <Progress
             value={Math.min(100, Math.max(0, summary.committedPercent))}
-            className={cn(
-              "h-1 bg-white/10",
-              summary.committedPercent >= 100 ? "[&>div]:bg-amber-500" : "[&>div]:bg-emerald-500",
-            )}
+            variant={summary.committedPercent >= 100 ? "warning" : "income"}
+            className="h-1"
           />
-          <div className="flex items-center justify-between gap-1 text-[10px] text-muted-foreground tabular-nums">
+          <div className="flex items-center justify-between gap-1 text-xs text-text-secondary tabular-financial">
             <span className="truncate">
-              Vinculado: <strong className="text-foreground">{formatBRL(summary.allocatedAmount)}</strong> (
-              {summary.committedPercent.toFixed(0)}%)
+              Vinculado: <strong className="text-foreground">{formatCurrency(summary.allocatedAmount)}</strong> (
+              {formatPercentage(summary.committedPercent, 0)})
             </span>
             <span className="shrink-0">
-              Disponível:{" "}
-              <strong className={summary.remainingCapacity > 0.005 ? "text-emerald-400" : "text-muted-foreground"}>
-                {formatBRL(summary.remainingCapacity)}
+              Disp.:{" "}
+              <strong className={summary.remainingCapacity > 0.005 ? "text-income" : "text-text-secondary"}>
+                {formatCurrency(summary.remainingCapacity)}
               </strong>
             </span>
           </div>
         </div>
       </div>
 
-      {/* Feedback de destino durante o arraste (Seção 5.5 e 5.6) */}
+      {/* Feedback de destino durante o arraste */}
       {activeDragItem && isOver && (
         <div
           className={cn(
-            "px-2.5 py-1 text-[11px] font-bold flex items-center justify-center gap-1.5 z-30 shrink-0",
+            "px-2.5 py-1 text-xs font-semibold flex items-center justify-center gap-1.5 z-30 shrink-0 tabular-financial",
             isInvalidTarget
-              ? "bg-rose-500/90 text-white"
+              ? "bg-expense text-destructive-foreground"
               : isValidNewTarget
-                ? "bg-emerald-500/90 text-black"
-                : "bg-white/10 text-foreground",
+                ? "bg-income text-success-foreground"
+                : "bg-surface-interactive text-foreground",
           )}
         >
           {isInvalidTarget ? (
             <>
-              <Ban className="w-3.5 h-3.5 shrink-0" />
+              <Ban className="size-3.5 shrink-0" />
               <span className="truncate">
-                Capacidade insuficiente (faltam {formatBRL(dragValidation?.shortfall || 0)})
+                Capacidade insuficiente (faltam {formatCurrency(dragValidation?.shortfall || 0)})
               </span>
             </>
           ) : isValidNewTarget ? (
             <>
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <CheckCircle2 className="size-3.5 shrink-0" />
               <span className="truncate">
                 Soltar para vincular • Restará{" "}
-                {formatBRL(Math.max(0, (dragValidation?.remainingCapacity || 0) - activeDragItem.amount))}
+                {formatCurrency(Math.max(0, (dragValidation?.remainingCapacity || 0) - activeDragItem.amount))}
               </span>
             </>
           ) : (
@@ -531,7 +532,7 @@ function DroppableIncomeContainer({
         </div>
       )}
 
-      {/* Área Interna Proporcional do Treemap da Receita (Seção 4.2.B & Seção 7) */}
+      {/* Área Interna Proporcional do Treemap da Receita */}
       <div className={cn("relative flex-1 m-2 rounded-xl overflow-hidden", isStackedMobile ? "min-h-[190px]" : "")}>
         {tiles.map((tile) => {
           if (tile.type === "free_capacity") {
@@ -547,33 +548,33 @@ function DroppableIncomeContainer({
                   width: tile.width,
                   height: tile.height,
                 }}
-                title={`Capacidade livre em ${summary.income.name}: ${formatBRL(tile.remainingCapacity)} (${tile.percentOfIncome.toFixed(0)}% da receita)`}
+                title={`Capacidade livre em ${summary.income.name}: ${formatCurrency(tile.remainingCapacity)} (${formatPercentage(tile.percentOfIncome, 0)} da receita)`}
                 className={cn(
                   "absolute rounded-xl border border-dashed flex flex-col items-center justify-center text-center p-2 transition-colors select-none",
                   isOver && isValidNewTarget
-                    ? "border-emerald-400/70 bg-emerald-500/10 text-emerald-300"
+                    ? "border-income bg-income-soft text-income"
                     : isOver && isInvalidTarget
-                      ? "border-rose-500/60 bg-rose-500/10 text-rose-300"
-                      : "border-white/10 bg-white/[0.02] text-muted-foreground/60",
+                      ? "border-expense bg-expense-soft text-expense"
+                      : "border-border/80 bg-surface-elevated/35 text-text-secondary",
                 )}
               >
                 {showFreeDetails ? (
                   <>
-                    <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-text-secondary">
                       Capacidade Livre
                     </span>
-                    <span className="text-xs sm:text-sm font-bold text-emerald-400/90 tabular-nums mt-0.5">
-                      {formatBRL(tile.remainingCapacity)}
+                    <span className="text-xs sm:text-sm font-bold text-income tabular-financial mt-0.5">
+                      {formatCurrency(tile.remainingCapacity)}
                     </span>
                     {tile.height >= 72 && (
-                      <span className="text-[10px] text-muted-foreground/60 mt-0.5">
-                        {tile.percentOfIncome.toFixed(0)}% disponível • Arraste despesas aqui
+                      <span className="text-[11px] text-text-muted mt-0.5 tabular-financial">
+                        {formatPercentage(tile.percentOfIncome, 0)} disponível • Arraste despesas aqui
                       </span>
                     )}
                   </>
                 ) : tile.width >= 50 && tile.height >= 22 ? (
-                  <span className="text-[9px] font-semibold text-emerald-400/75 tabular-nums truncate">
-                    +{formatBRL(tile.remainingCapacity)}
+                  <span className="text-[10px] font-semibold text-income tabular-financial truncate">
+                    +{formatCurrency(tile.remainingCapacity)}
                   </span>
                 ) : null}
               </div>
@@ -680,25 +681,25 @@ function UnallocatedExpensesTray({
     <div
       ref={setNodeRef}
       className={cn(
-        "rounded-2xl sm:rounded-3xl p-4 sm:p-5 border transition-all duration-200 space-y-3",
+        "surface-base rounded-2xl sm:rounded-3xl p-4 sm:p-5 transition-[border-color,background-color,box-shadow] duration-200 space-y-3",
         isOver && isReturningAllocatedItem
-          ? "bg-amber-500/10 border-amber-400 ring-2 ring-amber-500/30 shadow-lg"
-          : "bg-[#16161E] border-white/10",
+          ? "bg-warning-soft border-warning ring-2 ring-warning/30 shadow-lg"
+          : "border-border",
       )}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
-            <FolderOpen className="w-4 h-4" />
+          <div className="size-9 rounded-xl bg-warning-soft text-warning flex items-center justify-center shrink-0 border border-warning-border">
+            <FolderOpen className="size-4" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h4 className="text-sm sm:text-base font-bold text-foreground">Categorias sem receita vinculada</h4>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-muted-foreground border border-white/10">
+              <h4 className="text-section-title text-foreground">Categorias sem receita vinculada</h4>
+              <Badge variant="secondary" className="tabular-financial">
                 {items.length} {items.length === 1 ? "item" : "itens"}
-              </span>
+              </Badge>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-secondary">
               Arraste os blocos abaixo para dentro de uma receita acima, ou clique em um bloco para vincular/editar
             </p>
           </div>
@@ -706,24 +707,24 @@ function UnallocatedExpensesTray({
 
         <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
           {isOver && isReturningAllocatedItem && (
-            <span className="text-xs font-bold text-amber-300 bg-amber-500/20 px-2.5 py-1 rounded-xl border border-amber-500/30 flex items-center gap-1">
-              <ArrowDownToLine className="w-3.5 h-3.5" />
+            <Badge variant="warning" className="h-7 px-2.5">
+              <ArrowDownToLine className="size-3.5" />
               Soltar para desvincular da receita
-            </span>
+            </Badge>
           )}
-          <span className="text-xs font-bold text-amber-400 bg-amber-500/10 px-3 py-1 rounded-xl border border-amber-500/20 tabular-nums">
-            Sem vínculo: {formatBRL(totalUndistributed)}
-          </span>
+          <Badge variant="warning" className="h-7 px-3 rounded-xl tabular-financial">
+            Sem vínculo: {formatCurrency(totalUndistributed)}
+          </Badge>
         </div>
       </div>
 
       {items.length === 0 ? (
-        <div className="h-[110px] rounded-2xl border border-dashed border-emerald-500/25 bg-emerald-500/5 flex flex-col items-center justify-center text-center p-4 gap-1">
-          <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-xs sm:text-sm">
-            <CheckCircle2 className="w-4 h-4" />
+        <div className="h-[110px] rounded-2xl border border-dashed border-income-border bg-income-soft/45 flex flex-col items-center justify-center text-center p-4 gap-1">
+          <div className="flex items-center gap-1.5 text-income font-semibold text-xs sm:text-sm">
+            <CheckCircle2 className="size-4" />
             <span>Todas as despesas orçadas estão vinculadas a receitas!</span>
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-text-secondary">
             Arraste qualquer bloco de uma receita de volta para esta bandeja se quiser remover o vínculo.
           </p>
         </div>
@@ -732,7 +733,7 @@ function UnallocatedExpensesTray({
           <div
             ref={measureRef}
             style={{ height: canvasHeight }}
-            className="relative w-full rounded-xl bg-black/25 border border-white/5 overflow-hidden"
+            className="relative w-full rounded-xl bg-background/60 border border-border/70 overflow-hidden"
           >
             {unallocatedTiles.map((tile) => (
               <DraggableExpenseTile
@@ -804,38 +805,36 @@ function UnbudgetedExpensesContainer({
             : undefined
       }
       className={cn(
-        "rounded-2xl border border-amber-500/35 bg-amber-950/25 flex flex-col overflow-hidden transition-colors duration-200",
+        "surface-base rounded-2xl border-warning-border bg-warning-soft/25 flex flex-col overflow-hidden transition-colors duration-200",
         isStackedMobile ? "relative w-full" : "absolute",
       )}
     >
       {/* Cabeçalho do Contêiner de Categorias Não Orçamentadas */}
       <div
         style={isStackedMobile ? undefined : { height: headerHeight }}
-        className="px-3 py-2 bg-amber-950/30 border-b border-amber-500/20 flex flex-col justify-between shrink-0"
+        className="px-3 py-2 bg-warning-soft/50 border-b border-warning-border flex flex-col justify-between shrink-0"
       >
         <div className="flex items-start justify-between gap-2 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
-            <div className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+            <div className="size-2 rounded-full bg-warning shrink-0" />
             <span
-              className="font-bold text-xs sm:text-sm text-amber-200 truncate"
+              className="font-semibold text-xs sm:text-sm text-foreground truncate"
               title="Despesas Não Orçamentadas no Mês"
             >
               Não Orçamentadas
             </span>
           </div>
-          <span className="font-black text-xs sm:text-sm text-amber-400 tabular-nums shrink-0">
-            {formatBRL(totalAmount)}
+          <span className="font-bold text-xs sm:text-sm text-warning tabular-financial shrink-0">
+            {formatCurrency(totalAmount)}
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-1 text-[10px] text-amber-200/75 tabular-nums">
+        <div className="flex items-center justify-between gap-1 text-xs text-text-secondary tabular-financial">
           <span className="truncate">
             {items.length} {items.length === 1 ? "categoria sem teto" : "categorias sem teto"}
-            {percentOfTotal > 0 ? ` (${percentOfTotal.toFixed(0)}% do total)` : ""}
+            {percentOfTotal > 0 ? ` (${formatPercentage(percentOfTotal, 0)} do total)` : ""}
           </span>
-          <span className="shrink-0 text-amber-300/90 font-medium hidden sm:inline">
-            Clique para orçar
-          </span>
+          <span className="shrink-0 text-warning font-medium hidden sm:inline">Clique para orçar</span>
         </div>
       </div>
 
@@ -854,7 +853,7 @@ function UnbudgetedExpensesContainer({
               key={`unbudgeted:${tile.item.categoryId}`}
               type="button"
               onClick={() => onSelectUnbudgetedCategory?.(tile.item)}
-              title={`${tile.item.categoryName}: ${formatBRL(tile.item.consumed)} gastos no mês sem orçamento (${tile.percentOfUnbudgeted.toFixed(0)}% das não orçamentadas) — Clique para definir limite`}
+              title={`${tile.item.categoryName}: ${formatCurrency(tile.item.consumed)} gastos no mês sem orçamento (${formatPercentage(tile.percentOfUnbudgeted, 0)} das não orçamentadas) — Clique para definir limite`}
               style={{
                 left: tile.x0,
                 top: tile.y0,
@@ -862,7 +861,7 @@ function UnbudgetedExpensesContainer({
                 height: tile.height,
               }}
               className={cn(
-                "absolute text-left border border-dashed overflow-hidden flex flex-col justify-between select-none shadow-sm transition-all duration-200 cursor-pointer hover:z-10 hover:shadow-md hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
+                "absolute text-left border border-dashed overflow-hidden flex flex-col justify-between select-none transition-[transform,border-color,box-shadow,filter] duration-200 cursor-pointer hover:z-10 hover:shadow-md hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 isCompactCorners ? "rounded-lg p-1.5" : isBig ? "rounded-xl p-2 sm:p-2.5" : "rounded-xl p-1.5",
                 palette.bg,
                 palette.border,
@@ -1006,21 +1005,19 @@ export function BudgetVisualPlanner({
   };
 
   return (
-    <div className="bg-card/90 rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-5">
+    <Card variant="glass" className="p-4 sm:p-6 gap-5">
       {/* Cabeçalho do Planejador Visual */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
-            <Layers className="w-5 h-5" />
+          <div className="size-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0 border border-primary/30">
+            <Layers className="size-5" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-base sm:text-lg font-bold text-foreground">Planejador Visual de Orçamento</h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                Treemap & Drag and Drop
-              </span>
+              <h3 className="text-section-title text-foreground">Planejador Visual de Orçamento</h3>
+              <Badge variant="lavender">Treemap & Drag and Drop</Badge>
             </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-xs text-text-secondary mt-0.5">
               Arraste os blocos de despesas para dentro das receitas fixas ou clique em qualquer bloco para editar
               valores e vínculos
             </p>
@@ -1028,28 +1025,30 @@ export function BudgetVisualPlanner({
         </div>
 
         {onAutoDistribute && summary.unallocatedItems.length > 0 && selectedIncomes.length > 0 && (
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={onAutoDistribute}
-            className="self-start md:self-center text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/20 border border-primary/25 rounded-xl px-3 py-2 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
             title="Encaixar automaticamente as categorias sem vínculo nas receitas com saldo disponível"
+            className="self-start md:self-center gap-1.5 border-primary/30 bg-primary/12 text-primary hover:bg-primary/20 shrink-0"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="size-3.5" />
             <span>Sugerir Alocação Automática</span>
-          </button>
+          </Button>
         )}
       </div>
 
-      {/* Alerta caso as despesas orçadas superem as receitas selecionadas (Seção 6.2) */}
+      {/* Alerta caso as despesas orçadas superem as receitas selecionadas */}
       {summary.hasOverBudgetWarning && (
-        <div className="rounded-2xl bg-rose-500/10 border border-rose-500/25 p-3.5 flex items-start gap-3 text-xs text-rose-200">
-          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+        <div className="rounded-2xl bg-expense-soft border border-expense-border p-3.5 flex items-start gap-3 text-xs text-expense">
+          <AlertTriangle className="size-4 shrink-0 mt-0.5" />
           <div className="space-y-0.5">
-            <p className="font-bold text-rose-300">
-              As despesas orçadas ({formatBRL(summary.totalBudgetedExpenses)}) superam as receitas selecionadas (
-              {formatBRL(summary.selectedIncomeTotal)}) em {formatBRL(Math.abs(summary.projectedBalance))}.
+            <p className="font-semibold tabular-financial">
+              As despesas orçadas ({formatCurrency(summary.totalBudgetedExpenses)}) superam as receitas selecionadas (
+              {formatCurrency(summary.selectedIncomeTotal)}) em {formatCurrency(Math.abs(summary.projectedBalance))}.
             </p>
-            <p className="text-rose-200/80">
+            <p className="text-text-secondary">
               As categorias que excedem a capacidade das receitas permanecem preservadas na bandeja &quot;Categorias sem
               receita vinculada&quot; e continuam contabilizadas no Saldo Previsto.
             </p>
@@ -1067,25 +1066,21 @@ export function BudgetVisualPlanner({
         <div className="space-y-5">
           {/* A. Mapa de Blocos das Receitas Selecionadas + Não Orçamentadas */}
           {selectedIncomes.length === 0 && !hasUnbudgeted ? (
-            <div className="rounded-2xl border border-dashed border-white/10 bg-black/20 p-8 text-center flex flex-col items-center justify-center gap-2">
-              <Wallet className="w-8 h-8 text-muted-foreground/60" />
-              <h4 className="font-bold text-sm sm:text-base text-foreground">
-                Nenhuma receita selecionada para distribuição
-              </h4>
-              <p className="text-xs text-muted-foreground max-w-md">
-                Selecione ao menos uma receita na seção &quot;Receitas Fixas Base&quot; acima para habilitar os
-                contêineres de distribuição proporcional.
-              </p>
-            </div>
+            <EmptyState
+              icon={<Wallet className="size-5 text-text-secondary" />}
+              title="Nenhuma receita selecionada para distribuição"
+              description='Selecione ao menos uma receita na seção "Receitas Selecionadas" acima para habilitar os contêineres de distribuição proporcional.'
+              surface="transparent"
+              size="sm"
+            />
           ) : allItems.length === 0 && !hasUnbudgeted ? (
-            <div className="rounded-2xl border border-dashed border-white/10 bg-black/20 p-8 text-center flex flex-col items-center justify-center gap-2">
-              <Info className="w-8 h-8 text-muted-foreground/60" />
-              <h4 className="font-bold text-sm sm:text-base text-foreground">Nenhuma categoria orçada ainda</h4>
-              <p className="text-xs text-muted-foreground max-w-md">
-                Clique em &quot;Novo Orçamento&quot; no topo da página para definir limites de gastos e distribuí-los
-                entre suas receitas.
-              </p>
-            </div>
+            <EmptyState
+              icon={<Info className="size-5 text-text-secondary" />}
+              title="Nenhuma categoria orçada ainda"
+              description='Clique em "Novo Orçamento" no topo da página para definir limites de gastos e distribuí-los entre suas receitas.'
+              surface="transparent"
+              size="sm"
+            />
           ) : (
             <div ref={mapRef} className="w-full">
               {isCompactViewport ? (
@@ -1112,7 +1107,7 @@ export function BudgetVisualPlanner({
               ) : (
                 <div
                   style={{ height: mapHeight }}
-                  className="relative w-full rounded-2xl bg-black/20 border border-white/5 overflow-hidden"
+                  className="relative w-full rounded-2xl bg-background/60 border border-border/70 overflow-hidden"
                 >
                   {plannerLayouts.map((container) =>
                     container.kind === "income" ? (
@@ -1169,7 +1164,7 @@ export function BudgetVisualPlanner({
                 {activeDragItem ? (
                   <div
                     className={cn(
-                      "rounded-xl border p-3 shadow-2xl min-w-[160px] max-w-[220px] pointer-events-none",
+                      "surface-glass-elevated rounded-xl border p-3 shadow-2xl min-w-[160px] max-w-[220px] pointer-events-none",
                       getCategoryPalette(activeDragItem.categoryName).bg,
                       getCategoryPalette(activeDragItem.categoryName).border,
                     )}
@@ -1177,15 +1172,15 @@ export function BudgetVisualPlanner({
                     <div className="flex items-center gap-2">
                       <CategoryIcon
                         name={activeDragItem.categoryIcon || activeDragItem.categoryName}
-                        className={cn("w-4 h-4 shrink-0", getCategoryPalette(activeDragItem.categoryName).text)}
+                        className={cn("size-4 shrink-0", getCategoryPalette(activeDragItem.categoryName).text)}
                       />
-                      <span className="font-bold text-xs text-foreground truncate">{activeDragItem.label}</span>
+                      <span className="font-semibold text-xs text-foreground truncate">{activeDragItem.label}</span>
                     </div>
                     <div className="mt-1.5 flex items-center justify-between text-xs">
-                      <span className="font-black text-foreground tabular-nums">
-                        {formatBRL(activeDragItem.amount)}
+                      <span className="font-bold text-foreground tabular-financial">
+                        {formatCurrency(activeDragItem.amount)}
                       </span>
-                      <span className="text-[10px] text-muted-foreground">Arrastando...</span>
+                      <span className="text-xs text-text-secondary">Arrastando...</span>
                     </div>
                   </div>
                 ) : null}
@@ -1194,6 +1189,6 @@ export function BudgetVisualPlanner({
             )
           : null}
       </DndContext>
-    </div>
+    </Card>
   );
 }

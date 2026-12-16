@@ -9,13 +9,12 @@ import { toast } from "sonner";
 import { updateInstallmentDate } from "@/app/actions/loans";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { GlassCard } from "@/components/ui/glass-card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-
-const formatCurrency = (value: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+import { formatCurrency, formatPercentage } from "@/lib/format-currency";
 
 const formatCompetency = (monthStr: string) => {
   if (!monthStr) return "";
@@ -100,6 +99,8 @@ export function LoanDetailsDialog({
 
   if (!loan) return null;
 
+  const rateDecimals = Number.isInteger(loan.interestRate) ? 0 : 2;
+
   const handleDateChange = async (installment: LoanInstallment, newDateStr: string) => {
     if (!newDateStr) return;
 
@@ -121,102 +122,124 @@ export function LoanDetailsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-4xl w-[95vw] max-h-[85vh] overflow-hidden flex flex-col">
         <DialogHeader>
-          <div className="flex items-center justify-between gap-2 pr-8">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <DialogTitle className="text-xl truncate">{loan.name}</DialogTitle>
-              <Badge
-                variant={loan.type === "bank" ? "destructive" : "default"}
-                className={loan.type === "personal" ? "bg-orange-500 hover:bg-orange-600 shrink-0" : "shrink-0"}
-              >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <DialogTitle className="truncate">{loan.name}</DialogTitle>
+              <Badge variant={loan.type === "bank" ? "expense" : "warning"}>
                 {loan.type === "bank" ? "Financeira" : "Pessoal"}
               </Badge>
             </div>
             {onRequestDelete && (
               <Button
                 type="button"
-                variant="outline"
+                variant="destructive"
                 size="sm"
                 onClick={() => onRequestDelete(loan)}
-                className="text-red-500 border-red-500/20 hover:bg-red-500/10 hover:text-red-400 gap-1.5 shrink-0"
+                className="gap-1.5 shrink-0"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="size-3.5" />
                 <span className="hidden sm:inline">Excluir</span>
               </Button>
             )}
           </div>
+          <DialogDescription className="text-xs">
+            Detalhes do contrato, progresso de quitação e datas de vencimento das parcelas.
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-4 shrink-0 border-b">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 py-3.5 shrink-0 border-b border-border/60">
           <div>
-            <span className="text-xs text-muted-foreground">Principal</span>
-            <p className="font-semibold">{formatCurrency(loan.totalAmount)}</p>
+            <span className="text-xs text-text-secondary block">Principal</span>
+            <p className="text-sm sm:text-base font-semibold text-foreground tabular-financial">
+              {formatCurrency(loan.totalAmount)}
+            </p>
           </div>
           <div>
-            <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Percent className="h-3 w-3" /> Juros
+            <span className="text-xs text-text-secondary flex items-center gap-1">
+              <Percent className="size-3" /> Juros
             </span>
-            <p className="font-semibold">{loan.interestRate}% a.m.</p>
+            <p className="text-sm sm:text-base font-semibold text-foreground tabular-financial">
+              {formatPercentage(loan.interestRate, rateDecimals)} a.m.
+            </p>
           </div>
           <div>
-            <span className="text-xs text-muted-foreground">Total a Pagar</span>
-            <p className="font-semibold">{formatCurrency(loan.totalToPay)}</p>
+            <span className="text-xs text-text-secondary block">Total a Pagar</span>
+            <p className="text-sm sm:text-base font-semibold text-foreground tabular-financial">
+              {formatCurrency(loan.totalToPay)}
+            </p>
           </div>
           <div>
-            <span className="text-xs text-muted-foreground">Já Pago</span>
-            <p className="font-semibold text-green-500">{formatCurrency(loan.totalPaid)}</p>
+            <span className="text-xs text-text-secondary block">Já Pago</span>
+            <p className="text-sm sm:text-base font-semibold text-income tabular-financial">
+              {formatCurrency(loan.totalPaid)}
+            </p>
           </div>
         </div>
 
         {loan.type === "personal" && loan.originAccount && (
-          <div className="bg-orange-500/10 border border-orange-500/20 rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-orange-500/20 text-orange-500 flex items-center justify-center shrink-0">
-                <PiggyBank className="w-5 h-5" />
+          <GlassCard
+            level="base"
+            padding="sm"
+            className="bg-warning-soft border-warning-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm shrink-0"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="size-9 rounded-xl bg-warning/15 border border-warning-border text-warning flex items-center justify-center shrink-0">
+                <PiggyBank className="size-4" />
               </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Conta Credora (Origem do Dinheiro)</p>
-                <p className="font-bold text-foreground">{loan.originAccount.name}</p>
+              <div className="min-w-0">
+                <p className="text-xs text-text-secondary">Conta Credora (Origem do Dinheiro)</p>
+                <p className="font-semibold text-foreground truncate">{loan.originAccount.name}</p>
               </div>
             </div>
-            <div className="flex items-center gap-4 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
               <div>
-                <span className="text-muted-foreground block">Saldo Atual</span>
-                <span className="font-semibold text-foreground">
+                <span className="text-text-secondary block">Saldo Atual</span>
+                <span className="font-semibold text-foreground tabular-financial">
                   {formatCurrency(loan.originAccount.currentBalance)}
                 </span>
               </div>
-              <div className="h-6 w-px bg-orange-500/20" />
+              <div className="hidden sm:block h-6 w-px bg-warning-border" />
               <div>
-                <span className="text-muted-foreground block">Devendo neste Emp.</span>
-                <span className="font-semibold text-orange-500">{formatCurrency(loan.remaining)}</span>
+                <span className="text-text-secondary block">Devendo neste Emp.</span>
+                <span className="font-semibold text-warning tabular-financial">
+                  {formatCurrency(loan.remaining)}
+                </span>
               </div>
-              <div className="h-6 w-px bg-orange-500/20" />
+              <div className="hidden sm:block h-6 w-px bg-warning-border" />
               <div>
-                <span className="text-muted-foreground block">Saldo Final da Conta</span>
-                <span className="font-semibold text-emerald-500">
+                <span className="text-text-secondary block">Saldo Final da Conta</span>
+                <span className="font-semibold text-income tabular-financial">
                   {formatCurrency(loan.originAccount.finalProjectedBalance)}
                 </span>
               </div>
             </div>
-          </div>
+          </GlassCard>
         )}
 
-        <div className="space-y-1.5 shrink-0 py-2 border-b">
-          <div className="flex justify-between text-xs text-muted-foreground">
+        <div className="space-y-1.5 shrink-0 pb-3.5 border-b border-border/60">
+          <div className="flex justify-between text-xs text-text-secondary">
             <span>Progresso</span>
-            <span className="font-medium">{loan.progressPercent}%</span>
+            <span className="font-semibold text-foreground tabular-financial">
+              {formatPercentage(loan.progressPercent, 0)}
+            </span>
           </div>
-          <Progress value={loan.progressPercent} className="h-2" />
-          <div className="flex justify-between text-xs text-muted-foreground">
+          <Progress
+            value={Math.min(100, Math.max(0, loan.progressPercent))}
+            variant={loan.progressPercent >= 100 ? "income" : "default"}
+            className="h-2"
+          />
+          <div className="flex flex-wrap justify-between gap-2 text-xs text-text-secondary tabular-financial">
             <span>Restante: {formatCurrency(loan.remaining)}</span>
-            <span>{loan.installments} parcelas</span>
+            <span>
+              {loan.installments} {loan.installments === 1 ? "parcela" : "parcelas"}
+            </span>
           </div>
         </div>
 
-        <div className="overflow-y-auto flex-1 mt-4 rounded-md border">
+        <div className="surface-base overflow-y-auto flex-1 mt-1 rounded-2xl">
           <Table>
-            <TableHeader className="sticky top-0 bg-muted/95 z-10">
-              <TableRow>
+            <TableHeader className="sticky top-0 bg-surface-elevated/95 z-10">
+              <TableRow className="hover:bg-transparent">
                 <TableHead>Parcela</TableHead>
                 <TableHead>Valor</TableHead>
                 <TableHead>Competência</TableHead>
@@ -226,45 +249,39 @@ export function LoanDetailsDialog({
             </TableHeader>
             <TableBody>
               {loan.installmentList?.map((inst: LoanInstallment) => {
-                const calculatedCompetency = calculateCompetency(inst.date, closingDay);
+                const normalizedDate = inst.date ? inst.date.slice(0, 10) : "";
+                const calculatedCompetency = calculateCompetency(normalizedDate, closingDay);
                 const isPaid = inst.status === "paid";
 
                 return (
-                  <TableRow key={inst.id} className={isPaid ? "opacity-75" : ""}>
-                    <TableCell className="font-medium">
+                  <TableRow key={inst.id} className={isPaid ? "opacity-75" : undefined}>
+                    <TableCell className="font-medium tabular-financial text-foreground">
                       {inst.installmentCurrent}/{inst.installmentTotal}
                     </TableCell>
-                    <TableCell>{formatCurrency(inst.amount)}</TableCell>
+                    <TableCell className="font-semibold tabular-financial text-foreground">
+                      {formatCurrency(inst.amount)}
+                    </TableCell>
                     <TableCell>
-                      <span className="capitalize">{formatCompetency(calculatedCompetency)}</span>
+                      <span className="capitalize text-text-secondary">{formatCompetency(calculatedCompetency)}</span>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <Input
-                          key={inst.date}
-                          type="date"
-                          defaultValue={inst.date}
-                          onBlur={(e) => {
-                            if (e.target.value !== inst.date) {
-                              handleDateChange(inst, e.target.value);
+                        <DatePicker
+                          value={normalizedDate}
+                          onChange={(nextDate) => {
+                            if (nextDate && nextDate !== normalizedDate) {
+                              handleDateChange(inst, nextDate);
                             }
                           }}
-                          className="h-8 text-sm w-36"
                           disabled={isUpdating === inst.id || isPaid}
+                          className="h-8 w-36 rounded-lg px-2.5 text-xs"
+                          popoverContentClassName="z-[120] p-2.5"
                         />
-                        {isUpdating === inst.id && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+                        {isUpdating === inst.id && <Loader2 className="size-4 animate-spin text-text-secondary shrink-0" />}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      {isPaid ? (
-                        <Badge variant="outline" className="text-green-500 border-green-500/30 bg-green-500/10">
-                          Pago
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-yellow-500 border-yellow-500/30 bg-yellow-500/10">
-                          Pendente
-                        </Badge>
-                      )}
+                      {isPaid ? <Badge variant="success">Pago</Badge> : <Badge variant="warning">Pendente</Badge>}
                     </TableCell>
                   </TableRow>
                 );
@@ -276,3 +293,4 @@ export function LoanDetailsDialog({
     </Dialog>
   );
 }
+

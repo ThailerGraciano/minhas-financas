@@ -3,18 +3,7 @@
 import { getAccounts } from "@/app/actions/accounts";
 import { payFullInvoice, revertInvoicePayment } from "@/app/actions/credit-cards";
 import { deleteTransaction, toggleTransactionStatus } from "@/app/actions/transactions";
-import { format, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
-import { ArrowRight, ArrowRightLeft, Check, Filter, Loader2, Minus, Pencil, Trash } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
-import { groupPairedTransfers } from "@/lib/transfer-utils";
-
-import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
-
+import { CategoryIcon } from "@/components/category-icon";
 import { EditTransactionDialog } from "@/components/edit-transaction-dialog";
 import { TransactionDetailsDialog } from "@/components/transaction-details-dialog";
 import {
@@ -27,7 +16,39 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { GlassCard } from "@/components/ui/glass-card";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatCurrency } from "@/lib/format-currency";
+import { groupPairedTransfers } from "@/lib/transfer-utils";
+import { cn } from "@/lib/utils";
+import { format, parseISO } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import {
+  ArrowRight,
+  ArrowRightLeft,
+  Check,
+  CreditCard,
+  Layers,
+  Loader2,
+  Minus,
+  Pencil,
+  Receipt,
+  Repeat,
+  RotateCcw,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
 
 export type TransactionWithRelations = {
   id: number;
@@ -59,6 +80,9 @@ export type TransactionWithRelations = {
   subcategory?: { id: number; name: string } | null;
 };
 
+type TransactionTypeFilter = "all" | "expense" | "credit_card_expense" | "income" | "transfer";
+type SortOption = "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
+
 interface UnifiedTransactionStatusButtonProps {
   tx: TransactionWithRelations;
   isLoading: boolean;
@@ -71,106 +95,88 @@ function UnifiedTransactionStatusButton({ tx, isLoading, onToggle }: UnifiedTran
     !isTransferGroup && (tx.type === "income" || (tx.type === "transfer" && tx.description.includes("(Entrada)")));
   const isPaid = tx.status === "paid";
   const isPartial = tx.status === "partial";
+  const isCardOrGroup = tx.type === "credit_card_expense" || Boolean(tx.isGroup);
 
-  const getTypeColorClasses = () => {
+  const getButtonColorClasses = () => {
     if (isIncome) {
-      if (isPaid) {
-        return "bg-emerald-500 border-emerald-500 text-white shadow-sm shadow-emerald-500/30";
-      }
-      if (isPartial) {
-        return "bg-emerald-500/15 border-emerald-500 text-emerald-500";
-      }
-      return "bg-transparent border-emerald-500 text-emerald-500 group-hover/status:bg-emerald-500/10";
+      if (isPaid) return "bg-income border-income text-success-foreground";
+      if (isPartial) return "bg-income-soft border-income text-income";
+      return "bg-transparent border-income/70 text-income hover:bg-income-soft";
     }
-    if (tx.type === "transfer") {
-      if (isPaid) {
-        return "bg-blue-500 border-blue-500 text-white shadow-sm shadow-blue-500/30";
-      }
-      if (isPartial) {
-        return "bg-blue-500/15 border-blue-500 text-blue-500";
-      }
-      return "bg-transparent border-blue-500 text-blue-500 group-hover/status:bg-blue-500/10";
+    if (tx.type === "transfer" || isTransferGroup) {
+      if (isPaid) return "bg-info border-info text-info-foreground";
+      if (isPartial) return "bg-info-soft border-info text-info";
+      return "bg-transparent border-info/70 text-info hover:bg-info-soft";
     }
-    if (tx.type === "credit_card_expense") {
-      if (isPaid) {
-        return "bg-orange-500 border-orange-500 text-white shadow-sm shadow-orange-500/30";
-      }
-      if (isPartial) {
-        return "bg-orange-500/15 border-orange-500 text-orange-500";
-      }
-      return "bg-transparent border-orange-500 text-orange-500 group-hover/status:bg-orange-500/10";
+    if (isCardOrGroup) {
+      if (isPaid) return "bg-primary border-primary text-primary-foreground";
+      if (isPartial) return "bg-warning-soft border-warning text-warning";
+      return "bg-transparent border-primary/70 text-primary hover:bg-primary/15";
     }
-    if (isPaid) {
-      return "bg-rose-500 border-rose-500 text-white shadow-sm shadow-rose-500/30";
-    }
-    if (isPartial) {
-      return "bg-rose-500/15 border-rose-500 text-rose-500";
-    }
-    return "bg-transparent border-rose-500 text-rose-500 group-hover/status:bg-rose-500/10";
+    if (isPaid) return "bg-expense border-expense text-destructive-foreground";
+    if (isPartial) return "bg-warning-soft border-warning text-warning";
+    return "bg-transparent border-expense/70 text-expense hover:bg-expense-soft";
   };
 
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggle(tx);
-      }}
-      disabled={isLoading}
-      title={
-        isTransferGroup
-          ? isPaid
-            ? "Desfazer transferência"
-            : "Marcar como transferido"
-          : isPaid
-            ? isIncome
-              ? "Desfazer recebimento"
-              : "Desfazer pagamento"
-            : isIncome
-              ? "Marcar como recebido"
-              : "Marcar como pago"
-      }
-      className="group/status w-[54px] sm:w-[62px] flex flex-col items-center justify-center gap-1.5 shrink-0 focus:outline-none transition-transform active:scale-95 cursor-pointer"
-    >
-      <div
-        className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full border-2 flex items-center justify-center transition-colors ${getTypeColorClasses()} group-hover/status:brightness-110`}
-      >
-        {isLoading ? (
-          <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
-        ) : isPaid ? (
-          <Check className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[3]" />
-        ) : isPartial ? (
-          <Minus className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[2.75]" />
-        ) : null}
-      </div>
+  const tooltipLabel = isTransferGroup
+    ? isPaid
+      ? "Desfazer transferência"
+      : "Marcar como transferido"
+    : tx.isGroup
+      ? isPaid
+        ? "Estornar pagamento da fatura"
+        : "Pagar fatura"
+      : isPaid
+        ? isIncome
+          ? "Desfazer recebimento"
+          : "Desfazer pagamento"
+        : isIncome
+          ? "Marcar como recebido"
+          : "Marcar como pago";
 
-      {isPaid ? (
-        isTransferGroup ? (
-          <Badge className="w-full justify-center bg-blue-500/15 text-blue-400 hover:bg-blue-500/25 border border-blue-500/30 uppercase font-bold text-[8px] sm:text-[9px] leading-none h-4 px-1 rounded-full">
-            Transferido
-          </Badge>
-        ) : (
-          <Badge className="w-full justify-center bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25 border border-emerald-500/30 uppercase font-bold text-[8px] sm:text-[9px] leading-none h-4 px-1 rounded-full">
-            {isIncome ? "Recebido" : "Pago"}
-          </Badge>
-        )
-      ) : isPartial ? (
-        <Badge
-          variant="outline"
-          className="w-full justify-center text-[8px] sm:text-[9px] text-amber-500 border-amber-500/40 bg-amber-500/10 uppercase font-bold leading-none px-1 h-4 rounded-full"
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggle(tx);
+          }}
+          disabled={isLoading}
+          aria-label={tooltipLabel}
+          className={cn(
+            "size-9 rounded-full border-2 flex items-center justify-center shrink-0 cursor-pointer outline-none transition-[background-color,border-color,transform,filter] duration-150 hover:brightness-110 active:scale-95 focus-visible:ring-3 focus-visible:ring-ring/35 disabled:opacity-50 disabled:pointer-events-none",
+            getButtonColorClasses(),
+          )}
         >
-          Parcial
-        </Badge>
-      ) : (
-        <Badge
-          variant="outline"
-          className="w-full justify-center text-[8px] sm:text-[9px] text-amber-500 border-amber-500/40 bg-amber-500/5 uppercase font-bold leading-none px-1 h-4 rounded-full"
-        >
-          Pendente
-        </Badge>
-      )}
-    </button>
+          {isLoading ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : isPaid ? (
+            <Check className="size-4 stroke-[2.75]" />
+          ) : isPartial ? (
+            <Minus className="size-4 stroke-[2.75]" />
+          ) : isCardOrGroup ? (
+            <CreditCard className="size-3.5" />
+          ) : isTransferGroup ? (
+            <ArrowRightLeft className="size-3.5" />
+          ) : null}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{tooltipLabel}</TooltipContent>
+    </Tooltip>
   );
+}
+
+function formatGroupDateHeader(dateStr: string): string {
+  if (!dateStr) return "Sem data";
+  try {
+    const parsed = parseISO(dateStr);
+    const label = format(parsed, "dd 'de' MMMM '•' EEEE", { locale: ptBR });
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  } catch {
+    return dateStr;
+  }
 }
 
 export function TransactionList({ transactions }: { transactions: TransactionWithRelations[] }) {
@@ -180,8 +186,11 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
   const [transactionToEdit, setTransactionToEdit] = useState<TransactionWithRelations | null>(null);
   const [transactionToDelete, setTransactionToDelete] = useState<TransactionWithRelations | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [sortBy, setSortBy] = useState("date_desc");
+  const [sortBy, setSortBy] = useState<SortOption>("date_desc");
   const [showOnlyPending, setShowOnlyPending] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<TransactionTypeFilter>("all");
+  const [selectedCategory, setSelectedCategory] = useState<string>("Todas");
   const [invoiceToPay, setInvoiceToPay] = useState<TransactionWithRelations | null>(null);
   const [invoiceAccounts, setInvoiceAccounts] = useState<{ id: number; name: string; currentBalance: string | null }[]>(
     [],
@@ -192,9 +201,8 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
   const [isPending, startTransition] = useTransition();
 
   const handleToggleStatus = (tx: TransactionWithRelations) => {
-    // Ignore grouped credit card invoices
     if (tx.isGroup && tx.creditCardId) {
-      handleMarkAsPaid(tx);
+      void handleMarkAsPaid(tx);
       return;
     }
 
@@ -220,11 +228,18 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
           }
         : undefined;
 
-      const result = await toggleTransactionStatus(tx.id, tx.status, isVirtual, virtualData);
-      if (!result.success && result.error) {
-        alert(result.error);
+      try {
+        const result = await toggleTransactionStatus(tx.id, tx.status, isVirtual, virtualData);
+        if (!result.success) {
+          toast.error(result.error || "Não foi possível atualizar o status da transação.");
+        } else {
+          toast.success(result.newStatus === "paid" ? "Lançamento baixado com sucesso!" : "Lançamento marcado como pendente.");
+        }
+      } catch {
+        toast.error("Erro inesperado ao atualizar o status.");
+      } finally {
+        setLoadingId(null);
       }
-      setLoadingId(null);
     });
   };
 
@@ -236,48 +251,64 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
     const fixedId = transactionToDelete.fixedTransactionId ?? undefined;
     const compMonth = transactionToDelete.invoiceMonth || transactionToDelete.competencyMonth;
 
-    const result = await deleteTransaction(
-      transactionToDelete.id,
-      mode,
-      isVirtual,
-      fixedId,
-      isVirtual ? transactionToDelete.dueDate || transactionToDelete.date : undefined,
-      compMonth,
-    );
+    try {
+      const result = await deleteTransaction(
+        transactionToDelete.id,
+        mode,
+        isVirtual,
+        fixedId,
+        isVirtual ? transactionToDelete.dueDate || transactionToDelete.date : undefined,
+        compMonth,
+      );
 
-    if (result && !result.success && result.error) {
-      alert(result.error);
+      if (result && !result.success) {
+        toast.error(result.error || "Erro ao excluir transação.");
+      } else {
+        toast.success("Transação excluída com sucesso!");
+      }
+    } catch {
+      toast.error("Erro inesperado ao excluir transação.");
+    } finally {
+      setIsDeleting(false);
+      setTransactionToDelete(null);
     }
-
-    setIsDeleting(false);
-    setTransactionToDelete(null);
   };
 
   const handleMarkAsPaid = async (tx: TransactionWithRelations) => {
-    // Grouped credit card invoices
     if (tx.isGroup && tx.creditCardId) {
       if (tx.status === "paid") {
         setLoadingId(tx.id);
-        await revertInvoicePayment(tx.creditCardId, tx.competencyMonth || "");
-        setLoadingId(null);
+        try {
+          const res = await revertInvoicePayment(tx.creditCardId, tx.competencyMonth || "");
+          if (res && "success" in res && !res.success) {
+            toast.error("Erro ao estornar pagamento da fatura.");
+          } else {
+            toast.success("Pagamento da fatura estornado.");
+          }
+        } catch {
+          toast.error("Erro ao estornar pagamento da fatura.");
+        } finally {
+          setLoadingId(null);
+        }
       } else {
-        // Open inline pay dialog for pending/partial
         setInvoiceToPay(tx);
         setInvoiceSelectedAccount("");
         setIsLoadingAccounts(true);
-        getAccounts().then((accs) => {
-          setInvoiceAccounts(accs);
-          setIsLoadingAccounts(false);
-        });
+        getAccounts()
+          .then((accs) => {
+            setInvoiceAccounts(accs);
+          })
+          .catch(() => {
+            toast.error("Não foi possível carregar as contas bancárias.");
+          })
+          .finally(() => {
+            setIsLoadingAccounts(false);
+          });
       }
       return;
     }
 
     handleToggleStatus(tx);
-  };
-
-  const formatCurrency = (value: string | number) => {
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value));
   };
 
   const getSource = (tx: TransactionWithRelations) => {
@@ -289,8 +320,6 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
     }
     return "Geral";
   };
-
-  const [selectedCategory, setSelectedCategory] = useState<string>("Todas");
 
   const normalizedTransactions = useMemo(() => groupPairedTransfers(transactions), [transactions]);
 
@@ -315,8 +344,34 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
       filteredTxs = filteredTxs.filter((tx) => (tx.category?.name || "Sem Categoria") === selectedCategory);
     }
 
+    if (typeFilter !== "all") {
+      filteredTxs = filteredTxs.filter((tx) => {
+        if (typeFilter === "transfer") return tx.type === "transfer" || Boolean(tx.isTransferGroup);
+        return tx.type === typeFilter;
+      });
+    }
+
     if (showOnlyPending) {
       filteredTxs = filteredTxs.filter((tx) => tx.status === "pending");
+    }
+
+    const trimmedQuery = searchQuery.trim().toLowerCase();
+    if (trimmedQuery) {
+      filteredTxs = filteredTxs.filter((tx) => {
+        const descMatch = tx.description.toLowerCase().includes(trimmedQuery);
+        const catMatch = tx.category?.name.toLowerCase().includes(trimmedQuery);
+        const subMatch = tx.subcategory?.name.toLowerCase().includes(trimmedQuery);
+        const accMatch =
+          tx.account?.name.toLowerCase().includes(trimmedQuery) ||
+          tx.originAccount?.name.toLowerCase().includes(trimmedQuery) ||
+          tx.destinationAccount?.name.toLowerCase().includes(trimmedQuery);
+        const cardMatch = tx.creditCard?.name.toLowerCase().includes(trimmedQuery);
+        const groupMatch = groupCreditCards && tx.type === "credit_card_expense" && "fatura".includes(trimmedQuery);
+        const amountMatch =
+          String(tx.amount).includes(trimmedQuery) ||
+          formatCurrency(Number(tx.amount)).toLowerCase().includes(trimmedQuery);
+        return descMatch || catMatch || subMatch || accMatch || cardMatch || groupMatch || amountMatch;
+      });
     }
 
     let processedTxs = filteredTxs;
@@ -340,8 +395,8 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
             grouped.set(groupKey, {
               id: -(
                 tx.creditCardId * 10000 +
-                parseInt((tx.invoiceMonth || tx.competencyMonth || "0").replace("-", ""))
-              ), // id virtual determinístico
+                parseInt((tx.invoiceMonth || tx.competencyMonth || "0").replace("-", ""), 10)
+              ),
               isGroup: true,
               type: "expense",
               description: `Fatura: ${tx.creditCard?.name || "Cartão"}`,
@@ -372,7 +427,6 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
         }
       });
 
-      // Post-process groups for partial status
       for (const group of grouped.values()) {
         if (group._pendingCount > 0 && group._paidCount > 0) {
           group.status = "partial";
@@ -401,7 +455,7 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
       }
       return 0;
     });
-  }, [normalizedTransactions, groupCreditCards, showOnlyPending, sortBy, selectedCategory]);
+  }, [normalizedTransactions, groupCreditCards, showOnlyPending, sortBy, selectedCategory, searchQuery, typeFilter]);
 
   const groupedTransactions = useMemo(() => {
     const groups: Record<string, TransactionWithRelations[]> = {};
@@ -422,124 +476,76 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
     }));
   }, [displayedTransactions]);
 
+  const hasActiveFilters =
+    selectedCategory !== "Todas" ||
+    showOnlyPending ||
+    searchQuery.trim() !== "" ||
+    typeFilter !== "all" ||
+    !groupCreditCards;
+
+  const clearAllFilters = () => {
+    setSelectedCategory("Todas");
+    setShowOnlyPending(false);
+    setSearchQuery("");
+    setTypeFilter("all");
+    setGroupCreditCards(true);
+  };
+
   return (
-    <div className="space-y-6">
-      {/* 1. Chips de Categoria (Apple Liquid Glass) */}
-      <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-hide py-1">
-        <button
-          type="button"
-          className={cn(
-            "relative inline-flex items-center justify-center rounded-full shrink-0 h-8 sm:h-9 px-4 text-xs sm:text-sm font-semibold transition-colors duration-200 cursor-pointer overflow-hidden select-none",
-            selectedCategory === "Todas"
-              ? "text-white border border-primary/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.40),0_4px_20px_rgba(130,10,209,0.40)]"
-              : "text-muted-foreground border border-white/[0.08] hover:border-white/25 hover:text-foreground hover:bg-white/[0.06] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)]",
-          )}
-          style={
-            selectedCategory === "Todas"
-              ? {
-                  background: "linear-gradient(135deg, rgba(130, 10, 209, 0.85) 0%, rgba(90, 5, 150, 0.70) 100%)",
-                }
-              : {
-                  background:
-                    "linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%), rgba(12, 12, 18, 0.88)",
-                  boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.08)",
-                }
-          }
-          onClick={() => setSelectedCategory("Todas")}
-        >
-          {/* Top specular reflection shimmer */}
-          <span className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/35 to-transparent" />
-          <span>Todas ({categoriesData.total})</span>
-        </button>
-        {categoriesData.list.map(([catName, count]) => {
-          const isSelected = selectedCategory === catName;
-          return (
-            <button
-              key={catName}
-              type="button"
-              className={cn(
-                "relative inline-flex items-center justify-center rounded-full shrink-0 h-8 sm:h-9 px-4 text-xs sm:text-sm font-semibold transition-colors duration-200 cursor-pointer overflow-hidden select-none",
-                isSelected
-                  ? "text-white border border-primary/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.40),0_4px_20px_rgba(130,10,209,0.40)]"
-                  : "text-muted-foreground border border-white/[0.08] hover:border-white/25 hover:text-foreground hover:bg-white/[0.06] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)]",
-              )}
-              style={
-                isSelected
-                  ? {
-                      background: "linear-gradient(135deg, rgba(130, 10, 209, 0.85) 0%, rgba(90, 5, 150, 0.70) 100%)",
-                    }
-                  : {
-                      background:
-                        "linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%), rgba(12, 12, 18, 0.88)",
-                      boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.08)",
-                    }
-              }
-              onClick={() => setSelectedCategory(catName)}
-            >
-              <span className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/35 to-transparent" />
-              <span>
-                {catName} ({count})
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 2. Controles (Toggles, Ordenação e Filtro) - Apple Liquid Glass Container */}
-      <div className="flex flex-col gap-3 p-3.5 sm:p-4 rounded-3xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_12px_32px_rgba(0,0,0,0.5)] mb-6 relative overflow-hidden">
-        {/* Top edge shimmer */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-between sm:gap-4 w-full">
-          <Label
-            htmlFor="show-only-pending"
-            className={cn(
-              "relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-2xl text-[11px] sm:text-sm font-medium cursor-pointer select-none transition-colors duration-200 min-w-0 overflow-hidden border",
-              showOnlyPending
-                ? "border-primary/50 text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_0_16px_rgba(130,10,209,0.2)] bg-gradient-to-r from-primary/20 to-primary/5"
-                : "border-white/[0.08] text-muted-foreground hover:text-foreground hover:border-white/20 bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
-            )}
-          >
-            <Switch
-              id="show-only-pending"
-              checked={showOnlyPending}
-              onCheckedChange={setShowOnlyPending}
-              className="scale-75 origin-left shrink-0 -mr-2.5"
+    <div className="space-y-5">
+      {/* 1. Painel de Busca, Filtros e Ordenação */}
+      <GlassCard level="glass" padding="default" className="space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+          {/* Busca */}
+          <div className="relative flex-1 min-w-0">
+            <Search
+              className="size-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
             />
-            <span className="whitespace-nowrap leading-tight">Apenas pendentes</span>
-          </Label>
-
-          <Label
-            htmlFor="group-cc"
-            className={cn(
-              "relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-2xl text-[11px] sm:text-sm font-medium cursor-pointer select-none transition-colors duration-200 min-w-0 overflow-hidden border",
-              groupCreditCards
-                ? "border-primary/50 text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_0_16px_rgba(130,10,209,0.2)] bg-gradient-to-r from-primary/20 to-primary/5"
-                : "border-white/[0.08] text-muted-foreground hover:text-foreground hover:border-white/20 bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
-            )}
-          >
-            <Switch
-              id="group-cc"
-              checked={groupCreditCards}
-              onCheckedChange={setGroupCreditCards}
-              className="scale-75 origin-left shrink-0 -mr-2.5"
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar por descrição, categoria, conta ou cartão..."
+              aria-label="Buscar transações"
+              className={cn("pl-10", searchQuery && "pr-10")}
             />
-            <span className="whitespace-nowrap leading-tight">Agrupar faturas</span>
-          </Label>
-        </div>
+            {searchQuery ? (
+              <IconButton
+                type="button"
+                aria-label="Limpar busca"
+                size="xs"
+                variant="ghost"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </IconButton>
+            ) : null}
+          </div>
 
-        <div className="flex items-center justify-between w-full pt-2.5 border-t border-white/[0.08] gap-2 sm:gap-4">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <Label
-              htmlFor="sort-by"
-              className="text-xs sm:text-sm font-medium text-muted-foreground whitespace-nowrap shrink-0"
-            >
-              Ordenar<span className="hidden sm:inline"> por</span>:
-            </Label>
-            <Select value={sortBy} onValueChange={setSortBy}>
+          {/* Filtro por tipo + Ordenação */}
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 shrink-0">
+            <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v as TransactionTypeFilter)}>
+              <SelectTrigger
+                aria-label="Filtrar por tipo"
+                className="w-full sm:w-[185px] whitespace-nowrap [&_[data-slot=select-value]]:truncate"
+              >
+                <SelectValue placeholder="Tipo" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os tipos</SelectItem>
+                <SelectItem value="expense">Despesas (Conta)</SelectItem>
+                <SelectItem value="credit_card_expense">Cartão de Crédito</SelectItem>
+                <SelectItem value="income">Receitas</SelectItem>
+                <SelectItem value="transfer">Transferências</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
               <SelectTrigger
                 id="sort-by"
-                className="flex-1 sm:w-[190px] sm:flex-none h-9 bg-white/[0.04] rounded-xl border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs sm:text-sm px-3 whitespace-nowrap hover:bg-white/[0.08] hover:border-white/20 transition-colors *:data-[slot=select-value]:truncate"
+                aria-label="Ordenar transações"
+                className="w-full sm:w-[215px] whitespace-nowrap [&_[data-slot=select-value]]:truncate"
               >
                 <SelectValue placeholder="Ordenar por" />
               </SelectTrigger>
@@ -551,47 +557,153 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
               </SelectContent>
             </Select>
           </div>
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 px-3 gap-1.5 rounded-xl whitespace-nowrap text-xs sm:text-sm shrink-0 bg-white/[0.04] border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:bg-white/[0.08] hover:border-white/20 transition-colors"
-          >
-            <Filter className="w-3.5 h-3.5" />
-            Filtros
-          </Button>
         </div>
-      </div>
 
+        {/* Linha secundária: Toggles e Reset */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-border/60">
+          <div className="flex flex-wrap items-center gap-2">
+            <Label
+              htmlFor="show-only-pending"
+              className={cn(
+                "inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer select-none border transition-[color,background-color,border-color] duration-150",
+                showOnlyPending
+                  ? "border-primary/45 bg-primary/14 text-foreground"
+                  : "surface-base text-text-secondary hover:text-foreground hover:border-glass-border-interactive",
+              )}
+            >
+              <Switch
+                id="show-only-pending"
+                size="sm"
+                checked={showOnlyPending}
+                onCheckedChange={setShowOnlyPending}
+              />
+              <span>Apenas pendentes</span>
+            </Label>
+
+            <Label
+              htmlFor="group-cc"
+              className={cn(
+                "inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer select-none border transition-[color,background-color,border-color] duration-150",
+                groupCreditCards
+                  ? "border-primary/45 bg-primary/14 text-foreground"
+                  : "surface-base text-text-secondary hover:text-foreground hover:border-glass-border-interactive",
+              )}
+            >
+              <Switch
+                id="group-cc"
+                size="sm"
+                checked={groupCreditCards}
+                onCheckedChange={setGroupCreditCards}
+              />
+              <span>Agrupar faturas</span>
+            </Label>
+          </div>
+
+          <div className="flex items-center gap-2.5 ml-auto">
+            <span className="text-xs text-text-secondary tabular-financial">
+              {displayedTransactions.length} {displayedTransactions.length === 1 ? "resultado" : "resultados"}
+            </span>
+            {hasActiveFilters ? (
+              <Button type="button" variant="ghost" size="xs" onClick={clearAllFilters} className="gap-1.5">
+                <RotateCcw className="size-3.5" />
+                Limpar filtros
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Chips horizontais de Categorias */}
+        {categoriesData.list.length > 0 ? (
+          <div className="flex overflow-x-auto gap-2 pt-1 scrollbar-hide">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory("Todas")}
+              data-selected={selectedCategory === "Todas" || undefined}
+              className={cn(
+                "inline-flex items-center justify-center rounded-full shrink-0 h-8 px-3.5 text-xs font-medium border cursor-pointer select-none transition-[color,background-color,border-color,box-shadow] duration-150 tabular-financial",
+                selectedCategory === "Todas"
+                  ? "bg-primary/18 text-primary border-primary/45 shadow-[var(--shadow-aurora-glow)]"
+                  : "surface-base text-text-secondary hover:text-foreground hover:border-glass-border-interactive",
+              )}
+            >
+              Todas ({categoriesData.total})
+            </button>
+
+            {categoriesData.list.map(([catName, count]) => {
+              const isSelected = selectedCategory === catName;
+              return (
+                <button
+                  key={catName}
+                  type="button"
+                  onClick={() => setSelectedCategory(catName)}
+                  data-selected={isSelected || undefined}
+                  className={cn(
+                    "inline-flex items-center justify-center rounded-full shrink-0 h-8 px-3.5 text-xs font-medium border cursor-pointer select-none transition-[color,background-color,border-color,box-shadow] duration-150 tabular-financial",
+                    isSelected
+                      ? "bg-primary/18 text-primary border-primary/45 shadow-[var(--shadow-aurora-glow)]"
+                      : "surface-base text-text-secondary hover:text-foreground hover:border-glass-border-interactive",
+                  )}
+                >
+                  {catName} ({count})
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </GlassCard>
+
+      {/* 2. Listagem Agrupada por Data (Alta Densidade em surface-base) */}
       {displayedTransactions.length === 0 ? (
-        <div className="text-center p-12 border rounded-2xl border-dashed border-white/10 text-muted-foreground bg-card/85">
-          Nenhuma transação encontrada para este período.
-        </div>
+        <EmptyState
+          surface="glass"
+          icon={<Receipt className="size-5 text-text-secondary" />}
+          title="Nenhuma transação encontrada"
+          description={
+            hasActiveFilters
+              ? "Nenhum lançamento corresponde aos filtros aplicados nesta competência."
+              : "Não há lançamentos registrados para este período."
+          }
+          action={
+            hasActiveFilters ? (
+              <Button type="button" variant="glass" onClick={clearAllFilters}>
+                Limpar filtros
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="space-y-6">
           {groupedTransactions.map((group) => (
-            <div key={group.date} className="flex flex-col gap-2">
-              <h3 className="text-xs font-semibold uppercase text-muted-foreground px-2">
-                {format(parseISO(group.date), "dd 'de' MMMM", { locale: ptBR })}
-              </h3>
-              <div className="flex flex-col gap-2">
+            <section key={group.date} className="space-y-2">
+              <div className="flex items-center justify-between gap-2 px-1.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                  {formatGroupDateHeader(group.date)}
+                </h3>
+                <span className="text-xs text-text-muted tabular-financial">
+                  {group.transactions.length}{" "}
+                  {group.transactions.length === 1 ? "lançamento" : "lançamentos"}
+                </span>
+              </div>
+
+              <div className="surface-base rounded-2xl overflow-hidden divide-y divide-border/60">
                 {group.transactions.map((tx) => {
                   const isTransferGroup = Boolean(tx.isTransferGroup);
                   const isIncome =
                     !isTransferGroup &&
                     (tx.type === "income" || (tx.type === "transfer" && tx.description.includes("(Entrada)")));
+                  const isPaid = tx.status === "paid";
+                  const isPartial = tx.status === "partial";
+                  const isInstallment = Boolean(tx.installmentTotal && tx.installmentTotal > 1);
+                  const isFixed = Boolean(tx.fixedTransactionId || tx.isFixed);
+
                   const formattedAmount = isTransferGroup
-                    ? formatCurrency(tx.amount)
-                    : `${isIncome ? "+" : "-"}${formatCurrency(tx.amount)}`;
+                    ? formatCurrency(Number(tx.amount))
+                    : `${isIncome ? "+" : "-"}${formatCurrency(Math.abs(Number(tx.amount)))}`;
+
                   const launchDateLabel =
                     tx.launchDate && !tx.isGroup
                       ? `Lançado em ${format(parseISO(tx.launchDate.split("T")[0]), "dd/MM/yyyy")}`
                       : null;
-                  const subtitleParts = (
-                    isTransferGroup
-                      ? [launchDateLabel]
-                      : [getSource(tx), tx.category?.name || "Geral", launchDateLabel]
-                  ).filter((part): part is string => Boolean(part));
 
                   return (
                     <div
@@ -602,97 +714,161 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
                         }
                       }}
                       className={cn(
-                        "group relative flex items-center justify-between p-2.5 sm:p-4 rounded-2xl bg-card/90 border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] transition-colors duration-200 hover:bg-card/95 hover:border-white/15 gap-2.5 sm:gap-4 overflow-hidden",
-                        isTransferGroup && "border-blue-500/15 hover:border-blue-500/30",
-                        !tx.isGroup && "cursor-pointer",
+                        "group flex items-center justify-between gap-3 px-3 sm:px-4 py-3 transition-[background-color] duration-150",
+                        !tx.isGroup && "cursor-pointer hover:bg-surface-elevated/75",
+                        isTransferGroup && "bg-info-soft/10 hover:bg-info-soft/20",
                       )}
                     >
-                      {/* Esquerda (Componente Unificado de Status/Tipo com Tag + Descrição expandida) */}
-                      <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+                      {/* Esquerda: Botão de Status + Conteúdo Principal */}
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
                         <UnifiedTransactionStatusButton
                           tx={tx}
                           isLoading={isPending && loadingId === tx.id}
                           onToggle={handleMarkAsPaid}
                         />
+
                         <div className="flex flex-col min-w-0 flex-1 gap-1">
+                          {/* Linha 1: Título + Badges legíveis (>= 12px) */}
+                          <div className="flex items-center gap-2 flex-wrap min-w-0">
+                            <span className="text-sm sm:text-[15px] font-semibold leading-snug text-foreground truncate max-w-full">
+                              {tx.description}
+                            </span>
+
+                            {isPaid ? (
+                              <Badge
+                                variant={isTransferGroup ? "info" : "success"}
+                                className="h-5 px-2 text-xs"
+                              >
+                                {isTransferGroup ? "Transferido" : isIncome ? "Recebido" : "Pago"}
+                              </Badge>
+                            ) : isPartial ? (
+                              <Badge variant="warning" className="h-5 px-2 text-xs">
+                                Parcial
+                              </Badge>
+                            ) : (
+                              <Badge variant="warning" className="h-5 px-2 text-xs">
+                                Pendente
+                              </Badge>
+                            )}
+
+                            {isTransferGroup ? (
+                              <Badge variant="info" className="h-5 px-2 text-xs">
+                                <ArrowRightLeft className="size-3" />
+                                Transferência
+                              </Badge>
+                            ) : null}
+
+                            {tx.isGroup ? (
+                              <Badge variant="lavender" className="h-5 px-2 text-xs">
+                                <CreditCard className="size-3" />
+                                Fatura
+                              </Badge>
+                            ) : null}
+
+                            {isInstallment ? (
+                              <Badge variant="info" className="h-5 px-2 text-xs tabular-financial">
+                                <Layers className="size-3" />
+                                {tx.installmentCurrent}/{tx.installmentTotal}
+                              </Badge>
+                            ) : null}
+
+                            {isFixed && !tx.isGroup ? (
+                              <Badge variant="warning" className="h-5 px-2 text-xs">
+                                <Repeat className="size-3" />
+                                Fixa
+                              </Badge>
+                            ) : null}
+                          </div>
+
+                          {/* Linha 2: Fluxo de Contas / Origem • Categoria • Data de Lançamento */}
                           {isTransferGroup ? (
-                            <>
-                              <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                                <span className="font-semibold text-sm sm:text-[15px] leading-tight text-foreground truncate">
-                                  {tx.description}
-                                </span>
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/25 shrink-0">
-                                  <ArrowRightLeft className="w-2.5 h-2.5" />
-                                  Transferência
-                                </span>
-                              </div>
-
-                              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium min-w-0 flex-wrap">
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-foreground/90 truncate max-w-[130px] sm:max-w-[180px]">
-                                  {tx.originAccount?.name || "Conta Origem"}
-                                </span>
-                                <ArrowRight className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-300 truncate max-w-[130px] sm:max-w-[180px]">
-                                  {tx.destinationAccount?.name || "Conta Destino"}
-                                </span>
-                              </div>
-
-                              {subtitleParts.length > 0 && (
-                                <span className="text-[11px] text-muted-foreground leading-tight">
-                                  {subtitleParts.join(" • ")}
-                                </span>
-                              )}
-                            </>
+                            <div className="flex items-center gap-2 flex-wrap text-xs text-text-secondary min-w-0">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-surface-interactive border border-border text-foreground truncate max-w-[140px] sm:max-w-[200px]">
+                                {tx.originAccount?.name || "Conta Origem"}
+                              </span>
+                              <ArrowRight className="size-3.5 text-info shrink-0" aria-hidden="true" />
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-info-soft border border-info-border text-info truncate max-w-[140px] sm:max-w-[200px]">
+                                {tx.destinationAccount?.name || "Conta Destino"}
+                              </span>
+                              {launchDateLabel ? (
+                                <span className="text-text-muted tabular-financial">• {launchDateLabel}</span>
+                              ) : null}
+                            </div>
                           ) : (
-                            <>
-                              <span className="text-sm sm:text-[15px] font-semibold leading-tight text-foreground line-clamp-2 break-words">
-                                {tx.description}
+                            <div className="flex items-center gap-1.5 flex-wrap text-xs text-text-secondary min-w-0">
+                              <span className="font-medium text-foreground/85 truncate max-w-[160px] sm:max-w-none">
+                                {getSource(tx)}
                               </span>
-                              <span className="text-[11px] sm:text-xs leading-tight text-muted-foreground truncate block">
-                                {subtitleParts.join(" • ")}
+                              <span className="text-text-muted" aria-hidden="true">
+                                •
                               </span>
-                            </>
+                              <span className="inline-flex items-center gap-1 truncate max-w-[180px] sm:max-w-none">
+                                {tx.category?.icon ? (
+                                  <CategoryIcon name={tx.category.icon} className="size-3.5 text-text-muted shrink-0" />
+                                ) : null}
+                                <span className="truncate">{tx.category?.name || "Geral"}</span>
+                                {tx.subcategory?.name ? (
+                                  <span className="text-text-muted truncate">/ {tx.subcategory.name}</span>
+                                ) : null}
+                              </span>
+                              {launchDateLabel ? (
+                                <>
+                                  <span className="text-text-muted hidden sm:inline" aria-hidden="true">
+                                    •
+                                  </span>
+                                  <span className="text-text-muted tabular-financial hidden sm:inline">
+                                    {launchDateLabel}
+                                  </span>
+                                </>
+                              ) : null}
+                            </div>
                           )}
                         </div>
                       </div>
 
-                      {/* Direita (Valor dinâmico e Ações) */}
-                      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                      {/* Direita: Valor Semântico Tabular + Ações com alvo >= 32px/36px */}
+                      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                         <span
-                          className={`text-sm sm:text-[15px] font-semibold text-right tracking-tight tabular-nums whitespace-nowrap shrink-0 ${
-                            isTransferGroup ? "text-blue-400" : isIncome ? "text-emerald-500" : "text-rose-500"
-                          }`}
+                          className={cn(
+                            "text-sm sm:text-base font-semibold text-right tracking-tight tabular-financial whitespace-nowrap",
+                            isTransferGroup ? "text-info" : isIncome ? "text-income" : "text-expense",
+                          )}
                         >
                           {formattedAmount}
                         </span>
 
-                        {/* Ações (Edit/Delete) */}
-                        {!tx.isGroup && (
-                          <div className="flex items-center gap-0.5 sm:gap-1" onClick={(e) => e.stopPropagation()}>
-                            <Button
+                        {!tx.isGroup ? (
+                          <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                            <IconButton
+                              type="button"
+                              aria-label="Editar transação"
+                              tooltip="Editar"
                               variant="ghost"
-                              size="icon"
+                              size="sm"
                               onClick={() => setTransactionToEdit(tx)}
-                              className="h-6 w-6 sm:h-8 sm:w-8 p-0 text-muted-foreground hover:text-foreground"
+                              className="size-9 sm:size-8 text-text-secondary hover:text-foreground"
                             >
-                              <Pencil className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                            </Button>
-                            <Button
+                              <Pencil className="size-4" />
+                            </IconButton>
+                            <IconButton
+                              type="button"
+                              aria-label="Excluir transação"
+                              tooltip="Excluir"
                               variant="ghost"
-                              size="icon"
+                              size="sm"
                               onClick={() => setTransactionToDelete(tx)}
-                              className="h-6 w-6 sm:h-8 sm:w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                              className="size-9 sm:size-8 text-text-secondary hover:text-expense hover:bg-expense-soft"
                             >
-                              <Trash className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                            </Button>
+                              <Trash2 className="size-4" />
+                            </IconButton>
                           </div>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
+            </section>
           ))}
         </div>
       )}
@@ -729,37 +905,35 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
                   em diante (preservando meses anteriores) ou todas as pendentes da recorrência.
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              <AlertDialogFooter className="flex flex-col sm:flex-row gap-2 flex-wrap sm:justify-end">
-                <AlertDialogCancel disabled={isDeleting} className="cursor-pointer">
-                  Cancelar
-                </AlertDialogCancel>
+              <AlertDialogFooter className="flex-wrap">
+                <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
                 <AlertDialogAction
+                  variant="outline"
                   onClick={(e) => {
                     e.preventDefault();
-                    handleDelete("single");
+                    void handleDelete("single");
                   }}
                   disabled={isDeleting}
-                  className="border border-input bg-background hover:bg-accent hover:text-accent-foreground text-foreground cursor-pointer"
                 >
                   Apenas esta
                 </AlertDialogAction>
                 <AlertDialogAction
+                  variant="outline"
                   onClick={(e) => {
                     e.preventDefault();
-                    handleDelete("future");
+                    void handleDelete("future");
                   }}
                   disabled={isDeleting}
-                  className="border border-input bg-background hover:bg-accent hover:text-accent-foreground text-foreground cursor-pointer"
                 >
                   Desta competência em diante
                 </AlertDialogAction>
                 <AlertDialogAction
+                  variant="destructive"
                   onClick={(e) => {
                     e.preventDefault();
-                    handleDelete("all");
+                    void handleDelete("all");
                   }}
                   disabled={isDeleting}
-                  className="bg-destructive hover:bg-destructive/90 text-destructive-foreground cursor-pointer"
                 >
                   {isDeleting ? "Excluindo..." : "Todas (pendentes)"}
                 </AlertDialogAction>
@@ -774,27 +948,25 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
                   próximas?
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              <AlertDialogFooter className="flex flex-col sm:flex-row gap-2 flex-wrap sm:justify-end">
-                <AlertDialogCancel disabled={isDeleting} className="cursor-pointer">
-                  Cancelar
-                </AlertDialogCancel>
+              <AlertDialogFooter className="flex-wrap">
+                <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
                 <AlertDialogAction
+                  variant="outline"
                   onClick={(e) => {
                     e.preventDefault();
-                    handleDelete("single");
+                    void handleDelete("single");
                   }}
                   disabled={isDeleting}
-                  className="border border-input bg-background hover:bg-accent hover:text-accent-foreground text-foreground cursor-pointer"
                 >
                   Apenas esta
                 </AlertDialogAction>
                 <AlertDialogAction
+                  variant="destructive"
                   onClick={(e) => {
                     e.preventDefault();
-                    handleDelete("future");
+                    void handleDelete("future");
                   }}
                   disabled={isDeleting}
-                  className="bg-destructive hover:bg-destructive/90 text-destructive-foreground cursor-pointer"
                 >
                   {isDeleting ? "Excluindo..." : "Esta e as próximas"}
                 </AlertDialogAction>
@@ -811,12 +983,12 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
               <AlertDialogFooter>
                 <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
                 <AlertDialogAction
+                  variant="destructive"
                   onClick={(e) => {
                     e.preventDefault();
-                    handleDelete("single");
+                    void handleDelete("single");
                   }}
                   disabled={isDeleting}
-                  className="bg-destructive hover:bg-destructive/90 text-destructive-foreground cursor-pointer"
                 >
                   {isDeleting ? "Excluindo..." : "Excluir"}
                 </AlertDialogAction>
@@ -841,27 +1013,34 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
             <AlertDialogTitle>Pagar Fatura</AlertDialogTitle>
             <AlertDialogDescription>
               Confirme o pagamento da fatura <strong className="text-foreground">{invoiceToPay?.description}</strong>. O
-              valor de <strong className="text-foreground">{formatCurrency(invoiceToPay?.amount ?? 0)}</strong> será
-              debitado da conta selecionada.
+              valor de{" "}
+              <strong className="text-foreground tabular-financial">
+                {formatCurrency(Number(invoiceToPay?.amount ?? 0))}
+              </strong>{" "}
+              será debitado da conta selecionada.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label htmlFor="invoice-account">Conta Bancária de Origem</Label>
+              <Label htmlFor="invoice-account" className="text-field-label">
+                Conta Bancária de Origem
+              </Label>
               {isLoadingAccounts ? (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Carregando contas...
+                <div className="flex items-center gap-2 text-sm text-text-secondary py-2">
+                  <Loader2 className="size-4 animate-spin text-primary" />
+                  <span>Carregando contas...</span>
                 </div>
               ) : (
                 <Select value={invoiceSelectedAccount} onValueChange={setInvoiceSelectedAccount}>
-                  <SelectTrigger id="invoice-account">
+                  <SelectTrigger id="invoice-account" className="w-full">
                     <SelectValue placeholder="Selecione uma conta" />
                   </SelectTrigger>
                   <SelectContent>
                     {invoiceAccounts.map((acc) => (
                       <SelectItem key={acc.id} value={acc.id.toString()}>
-                        {acc.name} ({formatCurrency(Number(acc.currentBalance))})
+                        <span className="tabular-financial">
+                          {acc.name} ({formatCurrency(Number(acc.currentBalance ?? 0))})
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -876,22 +1055,28 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
                 e.preventDefault();
                 if (!invoiceToPay?.creditCardId || !invoiceSelectedAccount || !invoiceToPay?.competencyMonth) return;
                 setIsPayingInvoice(true);
-                const result = await payFullInvoice(
-                  invoiceToPay.creditCardId,
-                  invoiceToPay.competencyMonth,
-                  invoiceSelectedAccount,
-                );
-                setIsPayingInvoice(false);
-                if (result.success) {
-                  setInvoiceToPay(null);
-                  setInvoiceSelectedAccount("");
-                } else {
-                  alert(result.error || "Erro ao pagar fatura");
+                try {
+                  const result = await payFullInvoice(
+                    invoiceToPay.creditCardId,
+                    invoiceToPay.competencyMonth,
+                    invoiceSelectedAccount,
+                  );
+                  if (result.success) {
+                    toast.success("Fatura paga com sucesso!");
+                    setInvoiceToPay(null);
+                    setInvoiceSelectedAccount("");
+                  } else {
+                    toast.error(result.error || "Erro ao pagar fatura.");
+                  }
+                } catch {
+                  toast.error("Erro inesperado ao pagar fatura.");
+                } finally {
+                  setIsPayingInvoice(false);
                 }
               }}
               disabled={!invoiceSelectedAccount || isPayingInvoice || isLoadingAccounts}
             >
-              Confirmar Pagamento
+              {isPayingInvoice ? "Pagando..." : "Confirmar Pagamento"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

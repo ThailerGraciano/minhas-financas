@@ -2,24 +2,41 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+export type CardVariant = "base" | "glass" | "elevated" | "interactive";
+
+const CARD_VARIANT_CLASSES: Record<CardVariant, string> = {
+  base: "surface-base",
+  glass: "surface-glass",
+  elevated: "surface-glass-elevated",
+  interactive: "surface-glass-interactive cursor-pointer",
+};
+
 function Card({
   className,
   size = "default",
+  variant = "glass",
+  selected = false,
   children,
   ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+}: React.ComponentProps<"div"> & {
+  size?: "default" | "sm";
+  variant?: CardVariant;
+  selected?: boolean;
+}) {
   return (
     <div
       data-slot="card"
       data-size={size}
+      data-variant={variant}
+      data-selected={selected || undefined}
       className={cn(
-        "group/card relative flex flex-col gap-4 overflow-hidden rounded-[20px] bg-card/90 text-sm text-card-foreground border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] py-4 has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-[20px] *:[img:last-child]:rounded-b-[20px]",
+        "group/card relative flex flex-col gap-4 overflow-hidden rounded-[20px] text-sm text-card-foreground py-4 has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-[20px] *:[img:last-child]:rounded-b-[20px]",
+        CARD_VARIANT_CLASSES[variant],
         className,
       )}
       {...props}
     >
-      {/* Specular top rim highlight for Apple Liquid Glass */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/15 to-transparent" />
+      {variant !== "base" ? <div className="glass-rim-top" aria-hidden="true" /> : null}
       {children}
     </div>
   );
@@ -42,14 +59,14 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
-      className={cn("font-heading text-base leading-snug font-medium group-data-[size=sm]/card:text-sm", className)}
+      className={cn("font-heading text-base leading-snug font-semibold text-foreground group-data-[size=sm]/card:text-sm", className)}
       {...props}
     />
   );
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card-description" className={cn("text-sm text-muted-foreground", className)} {...props} />;
+  return <div data-slot="card-description" className={cn("text-sm text-text-secondary", className)} {...props} />;
 }
 
 function CardAction({ className, ...props }: React.ComponentProps<"div">) {
@@ -71,7 +88,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-footer"
       className={cn(
-        "flex items-center rounded-b-[20px] border-t border-white/5 bg-muted/50 p-4 group-data-[size=sm]/card:p-3",
+        "flex items-center rounded-b-[20px] border-t border-border/60 bg-surface-elevated/40 p-4 group-data-[size=sm]/card:p-3",
         className,
       )}
       {...props}

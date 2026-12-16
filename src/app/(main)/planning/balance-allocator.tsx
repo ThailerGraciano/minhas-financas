@@ -3,6 +3,9 @@
 import { AllocationConfigDialog } from "@/components/allocation-config-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { GlassCard } from "@/components/ui/glass-card";
+import { formatCurrency, formatPercentage } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -45,101 +48,99 @@ export function BalanceAllocator({
   const capitalizedMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
   return (
-    <Card className="rounded-[1.5rem] sm:rounded-[2rem] border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] overflow-hidden">
-      <CardHeader className="pb-3 pt-5 px-5 sm:px-6">
-        <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
-          <Wallet className="w-5 h-5 text-primary" />
+    <Card variant="glass">
+      <CardHeader className="pb-2 pt-1 px-5 sm:px-6">
+        <CardTitle className="text-section-title flex items-center gap-2 text-foreground">
+          <Wallet className="size-5 text-primary shrink-0" />
           Distribuição Sugerida para o Fim de {capitalizedMonth}
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="px-5 sm:px-6 pb-6 pt-0 space-y-4">
-        {/* Resumo Superior: 3 linhas de totalizadores textuais */}
-        <div className="space-y-2 py-3.5 px-4 sm:px-5 bg-muted/20 border border-white/5 rounded-2xl">
+      <CardContent className="px-5 sm:px-6 pb-2 pt-0 space-y-4">
+        <GlassCard level="base" padding="sm" className="space-y-2.5 sm:px-5">
           <div className="flex justify-between items-center gap-2 text-xs sm:text-sm flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-muted-foreground font-medium">Saldo Projetado:</span>
+              <span className="text-text-secondary font-medium">Saldo Projetado:</span>
               {overdueContext && overdueContext.count > 0 && (
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "text-[10px] font-medium px-2 py-0 rounded-full",
-                    overdueContext.included
-                      ? "bg-primary/10 text-primary border-primary/25"
-                      : "bg-white/5 text-muted-foreground border-white/10",
-                  )}
-                >
+                <Badge variant={overdueContext.included ? "lavender" : "outline"}>
                   {overdueContext.included ? "com atrasados" : "sem atrasados"}
                 </Badge>
               )}
             </div>
             <span
               className={cn(
-                "font-semibold tabular-nums",
-                projectedBalance < 0 ? "text-rose-400" : "text-foreground",
+                "font-semibold tabular-financial",
+                projectedBalance < 0 ? "text-expense" : "text-foreground",
               )}
             >
-              {formatBRL(projectedBalance)}
+              {formatCurrency(projectedBalance)}
             </span>
           </div>
           <div className="flex justify-between items-center text-xs sm:text-sm">
-            <span className="text-muted-foreground font-medium">Retido na Conta:</span>
-            <span className="font-semibold text-foreground tabular-nums">{formatBRL(baseKeepAmount)}</span>
+            <span className="text-text-secondary font-medium">Retido na Conta:</span>
+            <span className="font-semibold text-foreground tabular-financial">{formatCurrency(baseKeepAmount)}</span>
           </div>
-          <div className="flex justify-between items-center text-xs sm:text-sm border-t border-white/5 pt-2">
-            <span className="font-bold text-foreground">Disponível para distribuir:</span>
-            <span className="font-bold text-primary text-base sm:text-lg tabular-nums">
-              {formatBRL(Math.max(0, distributableAmount))}
+          <div className="flex justify-between items-center gap-2 text-xs sm:text-sm border-t border-border/60 pt-2.5 flex-wrap">
+            <span className="font-semibold text-foreground">Disponível para distribuir:</span>
+            <span className="font-bold text-primary text-metric-sm tabular-financial">
+              {formatCurrency(Math.max(0, distributableAmount))}
             </span>
           </div>
-        </div>
+        </GlassCard>
 
-        {/* Botão Configurar Distribuição ocupando a largura total (full width) */}
         <div>
           <AllocationConfigDialog initialData={{ baseKeepAmount, rules }} />
         </div>
 
-        {/* Grid de Metas em 2 colunas (grid-cols-2) */}
         {distributableAmount <= 0 ? (
-          <div className="bg-muted/15 border border-dashed border-white/10 rounded-2xl px-4 py-8 text-center text-muted-foreground text-xs sm:text-sm">
-            Não há saldo projetado suficiente para distribuição após reter o valor base de {formatBRL(baseKeepAmount)}.
-          </div>
+          <EmptyState
+            surface="transparent"
+            size="sm"
+            title="Sem saldo excedente para distribuir"
+            description={`Não há saldo projetado suficiente para distribuição após reter o valor base de ${formatCurrency(baseKeepAmount)}.`}
+          />
         ) : rules.length === 0 ? (
-          <div className="bg-muted/15 border border-dashed border-white/10 rounded-2xl px-4 py-8 text-center text-muted-foreground text-xs sm:text-sm">
-            Nenhuma regra configurada. O valor excedente permanecerá na conta.
-          </div>
+          <EmptyState
+            surface="transparent"
+            size="sm"
+            title="Nenhuma regra configurada"
+            description="O valor excedente permanecerá disponível na conta principal."
+          />
         ) : (
-          <div className="grid grid-cols-2 gap-3.5 sm:gap-4 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 pt-1">
             {rules.map((rule) => {
               const ruleAmount = distributableAmount * (rule.percentage / 100);
+              const decimals = Number.isInteger(rule.percentage) ? 0 : 1;
               return (
-                <div
+                <GlassCard
                   key={rule.id}
-                  className="bg-card/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-primary/40 hover:bg-card/95 transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] group"
+                  level="base"
+                  padding="default"
+                  className="flex flex-col justify-between hover:border-glass-border-interactive transition-colors duration-150 group"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <span
-                        className="font-bold text-sm sm:text-base text-foreground truncate group-hover:text-primary transition-colors"
+                        className="font-semibold text-sm sm:text-base text-foreground truncate group-hover:text-primary transition-colors"
                         title={rule.name}
                       >
                         {rule.name}
                       </span>
-                      <Badge className="bg-primary/20 text-primary hover:bg-primary/25 border-transparent font-bold text-xs shrink-0 px-2 py-0.5 rounded-full">
-                        {rule.percentage}%
+                      <Badge variant="lavender" className="tabular-financial shrink-0">
+                        {formatPercentage(rule.percentage, decimals)}
                       </Badge>
                     </div>
 
-                    <span className="text-[11px] text-muted-foreground block mt-1">Meta de Reserva</span>
+                    <span className="text-xs text-text-muted block mt-1">Meta de Reserva</span>
                   </div>
 
                   <div
-                    className="text-lg sm:text-xl font-black mt-3.5 text-foreground tabular-nums tracking-tight"
-                    title={formatBRL(ruleAmount)}
+                    className="text-metric mt-3.5 text-foreground tabular-financial"
+                    title={formatCurrency(ruleAmount)}
                   >
-                    {formatBRL(ruleAmount)}
+                    {formatCurrency(ruleAmount)}
                   </div>
-                </div>
+                </GlassCard>
               );
             })}
           </div>
@@ -147,8 +148,4 @@ export function BalanceAllocator({
       </CardContent>
     </Card>
   );
-}
-
-function formatBRL(value: number) {
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }

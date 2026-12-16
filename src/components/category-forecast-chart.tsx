@@ -1,7 +1,17 @@
 "use client";
 
+import {
+  CHART_AXIS_TICK_STYLE,
+  CHART_GRID_PROPS,
+  CHART_TOOLTIP_CURSOR,
+  ChartEmptyState,
+  getChartSeriesColor,
+} from "@/components/charts/chart-theme";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ChartConfig, ChartContainer } from "@/components/ui/chart";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { MASKED_CURRENCY, formatCompactCurrency, formatCurrency, formatPercentage } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -14,24 +24,7 @@ import {
   Minus,
 } from "lucide-react";
 import * as React from "react";
-import { Area, AreaChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
-
-const BASE_COLORS = [
-  "hsl(262, 83%, 58%)", // Violeta (Base)
-  "hsl(217, 91%, 60%)", // Azul Cobalto
-  "hsl(175, 77%, 41%)", // Turquesa
-  "hsl(142, 71%, 45%)", // Esmeralda
-  "hsl(24, 100%, 50%)", // Laranja
-  "hsl(346, 87%, 61%)", // Rosa Coral
-  "hsl(43, 100%, 50%)", // Âmbar
-  "hsl(199, 89%, 48%)", // Sky Blue
-  "hsl(283, 55%, 58%)", // Roxo
-  "hsl(0, 84%, 60%)", // Vermelho
-  "hsl(100, 60%, 50%)", // Verde Limão
-  "hsl(15, 85%, 55%)", // Coral Intenso
-  "hsl(230, 80%, 65%)", // Indigo
-  "hsl(320, 70%, 55%)", // Fuchsia
-];
+import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
 
 type ChartRowData = Record<string, string | number | boolean>;
 
@@ -72,10 +65,7 @@ function formatShortMonth(monthStr: string): string {
 }
 
 const CustomTooltip = ({ active, payload, label, hoveredKey, showBalance = true }: CustomTooltipProps) => {
-  const formatCurrency = (val: number) => {
-    if (!showBalance) return "••••••";
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
-  };
+  const displayAmount = (val: number) => (showBalance ? formatCurrency(val) : MASKED_CURRENCY);
 
   if (!active || !payload || payload.length === 0) {
     return null;
@@ -108,32 +98,30 @@ const CustomTooltip = ({ active, payload, label, hoveredKey, showBalance = true 
   const hoveredPct = totalVal > 0 ? (hoveredVal / totalVal) * 100 : 0;
 
   return (
-    <div className="bg-popover/95 border border-white/15 text-popover-foreground rounded-xl shadow-lg px-2.5 py-1.5 text-[11px] pointer-events-none space-y-1 z-40 max-w-[260px]">
+    <div className="surface-glass-elevated pointer-events-none z-40 max-w-[270px] space-y-1.5 rounded-2xl px-3 py-2 text-xs text-popover-foreground">
       <div className="flex items-center justify-between gap-2 whitespace-nowrap">
         <div className="flex items-center gap-1.5">
           <span className="font-semibold text-foreground">{fullMonthLabel}</span>
-          <span
-            className={`text-[9px] px-1.5 py-0.2 rounded-full font-medium ${
-              isFuture ? "bg-primary/15 text-primary border border-primary/25" : "bg-muted text-muted-foreground"
-            }`}
-          >
+          <Badge variant={isFuture ? "lavender" : "outline"} className="h-5 px-2 text-xs">
             {isFuture ? "Previsão" : "Realizado"}
-          </span>
+          </Badge>
         </div>
-        <span className="font-bold text-primary tabular-nums">{formatCurrency(totalVal)}</span>
+        <span className="tabular-financial font-bold text-primary">{displayAmount(totalVal)}</span>
       </div>
 
       {hoveredEntry && (
-        <div className="flex items-center justify-between gap-2 text-[10px] border-t border-white/10 pt-1">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <div
-              className="w-2 h-2 rounded-full shrink-0"
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-1.5 text-xs">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span
+              className="size-2 shrink-0 rounded-full"
               style={{ backgroundColor: hoveredEntry.color || hoveredEntry.fill }}
             />
             <span className="truncate font-medium text-foreground">{hoveredEntry.dataKey}</span>
-            <span className="text-[9px] font-mono text-muted-foreground shrink-0">{hoveredPct.toFixed(0)}%</span>
+            <span className="tabular-financial shrink-0 font-mono text-text-secondary">
+              {formatPercentage(hoveredPct, 0)}
+            </span>
           </div>
-          <span className="font-bold tabular-nums text-foreground shrink-0">{formatCurrency(hoveredVal)}</span>
+          <span className="tabular-financial shrink-0 font-bold text-foreground">{displayAmount(hoveredVal)}</span>
         </div>
       )}
     </div>
@@ -207,34 +195,34 @@ const CategoryForecastAreaChart = React.memo(function CategoryForecastAreaChart(
         <defs>
           {sortedKeyMetas.map((meta, index) => (
             <linearGradient key={meta.key} id={`fill-cat-${index}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={meta.color} stopOpacity={0.75} />
-              <stop offset="95%" stopColor={meta.color} stopOpacity={0.16} />
+              <stop offset="5%" stopColor={meta.color} stopOpacity={0.55} />
+              <stop offset="95%" stopColor={meta.color} stopOpacity={0.08} />
             </linearGradient>
           ))}
         </defs>
-        <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
+        <CartesianGrid {...CHART_GRID_PROPS} />
         <XAxis
           dataKey="shortMonth"
           tickLine={false}
           tickMargin={8}
           axisLine={false}
           minTickGap={16}
-          className="text-[10px] sm:text-xs"
+          tick={CHART_AXIS_TICK_STYLE}
         />
         <YAxis
           tickLine={false}
           axisLine={false}
           tickFormatter={formatCompact}
-          className="text-[10px] sm:text-xs"
-          width={56}
+          tick={CHART_AXIS_TICK_STYLE}
+          width={64}
         />
         {boundaryShortMonth && (
-          <ReferenceLine x={boundaryShortMonth} stroke="rgba(255,255,255,0.22)" strokeDasharray="3 3" />
+          <ReferenceLine x={boundaryShortMonth} stroke="var(--chart-axis)" strokeDasharray="3 3" />
         )}
-        <Tooltip
+        <ChartTooltip
           position={{ y: 2 }}
           wrapperStyle={{ pointerEvents: "none", zIndex: 40 }}
-          cursor={{ stroke: "rgba(255,255,255,0.22)", strokeWidth: 1 }}
+          cursor={CHART_TOOLTIP_CURSOR}
           content={<CustomTooltip hoveredKey={hoveredKey} showBalance={showBalance} />}
         />
 
@@ -306,31 +294,16 @@ export function CategoryForecastChart({
     setHoveredKey(key);
   }, []);
 
-  const formatCurrency = React.useCallback(
-    (val: number) => {
-      if (!showBalance) return "••••••";
-      return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
-    },
+  const displayAmount = React.useCallback(
+    (val: number) => (showBalance ? formatCurrency(val) : MASKED_CURRENCY),
     [showBalance],
   );
 
   const formatCompact = React.useCallback(
-    (val: number) => {
-      if (!showBalance) return "••••";
-      const absVal = Math.abs(val);
-      const sign = val < 0 ? "-" : "";
-      if (absVal === 0) return "R$ 0";
-      if (absVal >= 1000) {
-        return `${sign}R$ ${(absVal / 1000).toLocaleString("pt-BR", {
-          maximumFractionDigits: 1,
-        })}k`;
-      }
-      return `${sign}R$ ${absVal.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`;
-    },
+    (val: number) => (showBalance ? formatCompactCurrency(val) : "••••"),
     [showBalance],
   );
 
-  // Índice do mês atual (último mês onde !isFuture)
   const currentMonthIdx = React.useMemo(() => {
     let lastNonFuture = -1;
     data.forEach((d, idx) => {
@@ -341,9 +314,6 @@ export function CategoryForecastChart({
     return lastNonFuture === -1 ? 0 : lastNonFuture;
   }, [data]);
 
-  // Calcula metadados e ordena as categorias:
-  // As categorias mais recorrentes/duradouras e de maior volume ficam na base (primeiros índices)
-  // e as menores ou pontuais ficam no topo.
   const sortedKeyMetas = React.useMemo<CategoryKeyMeta[]>(() => {
     const pastMonthsCount = Math.max(1, currentMonthIdx + 1);
     const futureMonthsCount = Math.max(1, data.length - (currentMonthIdx + 1));
@@ -392,15 +362,12 @@ export function CategoryForecastChart({
     });
 
     rawMetas.sort((a, b) => {
-      // 1. Quem permanece ativa até mais longe no futuro fica na base
       if (a.lastActiveIdx !== b.lastActiveIdx) {
         return b.lastActiveIdx - a.lastActiveIdx;
       }
-      // 2. Maior média projetada nos próximos 6 meses fica mais na base (e no topo da lista)
       if (Math.abs(b.futureAvg - a.futureAvg) > 0.01) {
         return b.futureAvg - a.futureAvg;
       }
-      // 3. Maior volume total na janela fica na base
       if (Math.abs(b.totalInWindow - a.totalInWindow) > 0.01) {
         return b.totalInWindow - a.totalInWindow;
       }
@@ -411,7 +378,7 @@ export function CategoryForecastChart({
 
     return rawMetas.map((meta, sortedIdx) => ({
       key: meta.key,
-      color: BASE_COLORS[sortedIdx % BASE_COLORS.length],
+      color: getChartSeriesColor(sortedIdx),
       lastActiveIdx: meta.lastActiveIdx,
       activeMonthsCount: meta.activeMonthsCount,
       totalInWindow: meta.totalInWindow,
@@ -479,8 +446,6 @@ export function CategoryForecastChart({
     };
   }, [data, activeMonthIdx, currentMonthIdx, visibleKeyMetas]);
 
-  // Transforma os dados garantindo 0 nos meses sem gasto para não quebrar as faixas empilhadas
-  // e dividindo entre realizado (_past) e previsão (_future)
   const transformedData = React.useMemo(() => {
     return data.map((d, index) => {
       const isFuture = Boolean(d.isFuture);
@@ -511,7 +476,6 @@ export function CategoryForecastChart({
     });
   }, [data, sortedKeys, hiddenKeys, currentMonthIdx]);
 
-  // Métricas de Resumo Executivo (considerando categorias visíveis)
   const summaryStats = React.useMemo(() => {
     let currentMonthTotal = 0;
     let activeCategoriesInCurrent = 0;
@@ -576,9 +540,10 @@ export function CategoryForecastChart({
 
   if (data.length === 0 || keys.length === 0) {
     return (
-      <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground border border-dashed rounded-2xl p-4 text-center">
-        Nenhum dado disponível para previsão por categoria.
-      </div>
+      <ChartEmptyState
+        title="Sem previsão por categoria"
+        description="Nenhum dado disponível para previsão por categoria neste intervalo."
+      />
     );
   }
 
@@ -591,92 +556,86 @@ export function CategoryForecastChart({
 
   return (
     <div className="@container w-full min-w-0 space-y-5">
-      {/* 1. Cards de Resumo Executivo (Mobile-First) */}
+      {/* 1. Cards de Resumo Executivo */}
       <div className="grid grid-cols-2 @xl:grid-cols-3 gap-2.5 sm:gap-3">
-        {/* Card 1: Gasto no Mês Atual */}
-        <div className="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3 sm:p-3.5 flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
+        <div className="surface-base flex min-w-0 flex-col justify-between rounded-xl p-3.5">
+          <div className="flex items-center justify-between gap-1.5 text-xs text-text-secondary">
             <span className="truncate font-medium">Mês Atual ({boundaryShortMonth})</span>
-            <Grid3X3 className="w-3.5 h-3.5 text-primary shrink-0" />
+            <Grid3X3 className="size-3.5 shrink-0 text-primary" />
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between gap-1.5 flex-wrap">
-            <span className="text-sm sm:text-base font-extrabold text-foreground tabular-nums truncate">
-              {formatCurrency(summaryStats.currentMonthTotal)}
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-1.5">
+            <span className="text-metric-sm tabular-financial truncate text-foreground">
+              {displayAmount(summaryStats.currentMonthTotal)}
             </span>
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/15 text-primary shrink-0">
+            <Badge variant="lavender" className="tabular-financial">
               {summaryStats.activeCategoriesInCurrent} cat.
-            </span>
+            </Badge>
           </div>
         </div>
 
-        {/* Card 2: Média Mensal Prevista (Próx. 6 Meses) */}
-        <div className="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3 sm:p-3.5 flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
+        <div className="surface-base flex min-w-0 flex-col justify-between rounded-xl p-3.5">
+          <div className="flex items-center justify-between gap-1.5 text-xs text-text-secondary">
             <span className="truncate font-medium">Média Próx. 6 Meses</span>
-            <CalendarRange className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <CalendarRange className="size-3.5 shrink-0 text-info" />
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between gap-1.5 flex-wrap">
-            <span className="text-sm sm:text-base font-extrabold text-foreground tabular-nums truncate">
-              {formatCurrency(summaryStats.visibleFutureAvgSum)}
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-1.5">
+            <span className="text-metric-sm tabular-financial truncate text-foreground">
+              {displayAmount(summaryStats.visibleFutureAvgSum)}
             </span>
             {Math.abs(summaryStats.overallTrendPercent) >= 1 && (
-              <span
-                className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums shrink-0 ${
-                  summaryStats.overallTrendPercent < 0
-                    ? "bg-emerald-500/15 text-emerald-400"
-                    : "bg-rose-500/15 text-rose-400"
-                }`}
+              <Badge
+                variant={summaryStats.overallTrendPercent < 0 ? "success" : "expense"}
+                className="tabular-financial"
               >
                 {summaryStats.overallTrendPercent > 0 ? "+" : ""}
-                {summaryStats.overallTrendPercent.toFixed(0)}%
-              </span>
+                {formatPercentage(summaryStats.overallTrendPercent, 0)}
+              </Badge>
             )}
           </div>
         </div>
 
-        {/* Card 3: Categoria de Maior Peso na Projeção */}
-        <div className="col-span-2 @xl:col-span-1 rounded-2xl bg-primary/[0.08] border border-primary/20 p-3 sm:p-3.5 flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1.5 text-[11px] text-primary">
+        <div className="col-span-2 @xl:col-span-1 flex min-w-0 flex-col justify-between rounded-xl border border-primary/30 bg-primary/10 p-3.5">
+          <div className="flex items-center justify-between gap-1.5 text-xs text-primary">
             <span className="truncate font-semibold">Maior Peso nos Próx. 6 Meses</span>
-            <Award className="w-3.5 h-3.5 text-primary shrink-0" />
+            <Award className="size-3.5 shrink-0 text-primary" />
           </div>
           {summaryStats.topCategory ? (
-            <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  className="size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: summaryStats.topCategory.color }}
                 />
-                <span className="text-sm sm:text-base font-extrabold text-foreground truncate">
+                <span className="text-metric-sm truncate text-foreground">
                   {summaryStats.topCategory.key}
                 </span>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/25 tabular-nums shrink-0">
-                {formatCurrency(summaryStats.topCategory.futureAvg)}/mês ({summaryStats.topCategoryShare.toFixed(0)}%)
-              </span>
+              <Badge variant="lavender" className="tabular-financial">
+                {displayAmount(summaryStats.topCategory.futureAvg)}/mês ({formatPercentage(summaryStats.topCategoryShare, 0)})
+              </Badge>
             </div>
           ) : (
-            <span className="mt-1.5 text-xs text-muted-foreground">Nenhuma categoria selecionada</span>
+            <span className="mt-2 text-xs text-text-secondary">Nenhuma categoria selecionada</span>
           )}
         </div>
       </div>
 
-      {/* 2. Gráfico Empilhado de Categorias (Base = mais recorrentes/maiores → Topo = menores) */}
-      <div className="rounded-2xl bg-black/20 border border-white/[0.06] p-3 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+      {/* 2. Gráfico Empilhado de Categorias */}
+      <div className="surface-base space-y-3 rounded-2xl p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
           <div className="flex items-center gap-1.5">
-            <span className="inline-block w-2 h-2 rounded-full bg-primary" />
+            <span className="inline-block size-2 rounded-full bg-primary" />
             <span>
-              <strong>Base → Topo:</strong> categorias contínuas e maiores ficam na base
+              <strong className="text-foreground">Base → Topo:</strong> categorias contínuas e maiores ficam na base
             </span>
           </div>
-          <div className="flex items-center gap-3 text-[10px]">
-            <span className="flex items-center gap-1">
-              <span className="w-3.5 border-t border-dashed border-muted-foreground inline-block" />
+          <div className="flex items-center gap-3 text-xs">
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block w-3.5 border-t border-dashed border-text-muted" />
               Realizado
             </span>
-            <span className="flex items-center gap-1">
-              <span className="w-3.5 border-t-2 border-primary inline-block" />
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block w-3.5 border-t-2 border-primary" />
               Previsão (6m)
             </span>
           </div>
@@ -695,47 +654,43 @@ export function CategoryForecastChart({
           onHoverKeyChange={handleHoverKeyChange}
         />
 
-        {/* Painel de Detalhes do Mês (exibido abaixo do gráfico para não tampar as curvas) */}
+        {/* Painel de Detalhes do Mês */}
         {inspectedMonth && (
-          <div className="rounded-xl bg-white/[0.03] border border-white/[0.07] p-3 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
-              <div className="flex items-center gap-2 flex-wrap">
+          <div className="space-y-2.5 rounded-xl border border-border/70 bg-background/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold text-foreground">{inspectedMonth.month}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
-                    inspectedMonth.isFuture
-                      ? "bg-primary/15 text-primary border border-primary/25"
-                      : "bg-muted text-muted-foreground"
-                  }`}
-                >
+                <Badge variant={inspectedMonth.isFuture ? "lavender" : "outline"} className="h-5 px-2 text-xs">
                   {inspectedMonth.isFuture ? "Previsão" : "Realizado"}
-                </span>
+                </Badge>
                 {inspectedMonth.isCurrent && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/[0.06] text-muted-foreground">
+                  <Badge variant="ghost" className="h-5 px-2 text-xs">
                     Mês atual
-                  </span>
+                  </Badge>
                 )}
                 {pinnedMonthIdx !== null && (
                   <button
                     type="button"
                     onClick={() => setPinnedMonthIdx(null)}
-                    className="text-[10px] text-primary hover:underline cursor-pointer"
+                    className="cursor-pointer text-xs font-medium text-primary hover:underline"
                   >
                     Desafixar
                   </button>
                 )}
               </div>
               <div className="flex items-center gap-2 text-xs">
-                <span className="text-muted-foreground">
-                  Total ({inspectedMonth.items.length} {inspectedMonth.items.length === 1 ? "categoria" : "categorias"}
-                  ):
+                <span className="text-text-secondary">
+                  Total ({inspectedMonth.items.length}{" "}
+                  {inspectedMonth.items.length === 1 ? "categoria" : "categorias"}):
                 </span>
-                <span className="font-bold text-primary tabular-nums">{formatCurrency(inspectedMonth.total)}</span>
+                <span className="tabular-financial font-bold text-primary">
+                  {displayAmount(inspectedMonth.total)}
+                </span>
               </div>
             </div>
 
             {inspectedMonth.items.length > 0 ? (
-              <div className="grid grid-cols-1 @md:grid-cols-2 gap-x-4 gap-y-1.5 max-h-[160px] overflow-y-auto pr-1">
+              <div className="grid max-h-[160px] grid-cols-1 gap-x-4 gap-y-1.5 overflow-y-auto pr-1 @md:grid-cols-2">
                 {inspectedMonth.items.map((item) => {
                   const isItemHovered = hoveredKey === item.key;
                   const isItemDimmed = Boolean(hoveredKey && !isItemHovered);
@@ -745,41 +700,44 @@ export function CategoryForecastChart({
                       key={item.key}
                       onMouseEnter={() => setHoveredKey(item.key)}
                       onMouseLeave={() => setHoveredKey(null)}
-                      className={`flex items-center justify-between gap-2 text-xs py-0.5 px-1.5 rounded-lg transition-opacity duration-150 ${
-                        isItemHovered ? "bg-white/[0.06]" : ""
-                      } ${isItemDimmed ? "opacity-35" : "opacity-100"}`}
+                      className={cn(
+                        "flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-xs transition-opacity duration-150",
+                        isItemHovered && "bg-surface-interactive",
+                        isItemDimmed ? "opacity-35" : "opacity-100",
+                      )}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
                         <span
-                          className={`truncate ${
-                            isItemHovered ? "text-foreground font-semibold" : "text-muted-foreground font-medium"
-                          }`}
+                          className={cn(
+                            "truncate",
+                            isItemHovered ? "font-semibold text-foreground" : "font-medium text-text-secondary",
+                          )}
                         >
                           {item.key}
                         </span>
-                        <span className="text-[10px] font-mono text-muted-foreground/80 shrink-0">
-                          {item.pct.toFixed(0)}%
+                        <span className="tabular-financial shrink-0 font-mono text-xs text-text-muted">
+                          {formatPercentage(item.pct, 0)}
                         </span>
                       </div>
-                      <span className="font-bold tabular-nums text-foreground shrink-0">
-                        {formatCurrency(item.value)}
+                      <span className="tabular-financial shrink-0 font-bold text-foreground">
+                        {displayAmount(item.value)}
                       </span>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">Nenhuma categoria ativa neste mês com os filtros atuais.</p>
+              <p className="text-xs text-text-secondary">Nenhuma categoria ativa neste mês com os filtros atuais.</p>
             )}
           </div>
         )}
 
         {/* 3. Painel de Categorias & Filtros Interativos */}
-        <div className="pt-2.5 border-t border-white/[0.06] space-y-2.5">
+        <div className="space-y-2.5 border-t border-border/60 pt-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-medium">
-              <Filter className="w-3.5 h-3.5 text-primary shrink-0" />
+            <div className="flex items-center gap-1.5 text-xs font-medium text-text-secondary">
+              <Filter className="size-3.5 shrink-0 text-primary" />
               <span>
                 Categorias ({visibleKeyMetas.length}/{sortedKeyMetas.length} ativas) — toque para filtrar
               </span>
@@ -787,35 +745,17 @@ export function CategoryForecastChart({
 
             <div className="flex flex-wrap items-center gap-1">
               {sortedKeyMetas.length > 5 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={selectTop5}
-                  className="text-[11px] h-6 px-2 text-muted-foreground hover:text-foreground"
-                >
+                <Button type="button" variant="ghost" size="xs" onClick={selectTop5}>
                   Top 5
                 </Button>
               )}
               {hiddenKeys.size > 0 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={showAll}
-                  className="text-[11px] h-6 px-2 text-primary hover:text-primary"
-                >
+                <Button type="button" variant="ghost" size="xs" onClick={showAll} className="text-primary">
                   Mostrar todas
                 </Button>
               )}
               {hiddenKeys.size < sortedKeyMetas.length && sortedKeyMetas.length > 4 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={hideAll}
-                  className="text-[11px] h-6 px-2 text-muted-foreground hover:text-foreground"
-                >
+                <Button type="button" variant="ghost" size="xs" onClick={hideAll}>
                   Ocultar todas
                 </Button>
               )}
@@ -823,18 +763,17 @@ export function CategoryForecastChart({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="xs"
                   onClick={() => setShowAllLegend((prev) => !prev)}
-                  className="text-[11px] h-6 px-2 text-muted-foreground hover:text-foreground flex items-center gap-1"
                 >
                   <span>{showAllLegend ? "Recolher" : `Ver todas (${sortedKeyMetas.length})`}</span>
-                  {showAllLegend ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                  {showAllLegend ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
                 </Button>
               )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 @sm:grid-cols-2 @xl:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2 @xl:grid-cols-3">
             {displayedLegendMetas.map((meta, idx) => {
               const isHidden = hiddenKeys.has(meta.key);
               const isHovered = hoveredKey === meta.key;
@@ -849,67 +788,65 @@ export function CategoryForecastChart({
                   onMouseEnter={() => setHoveredKey(meta.key)}
                   onMouseLeave={() => setHoveredKey(null)}
                   title={isHidden ? "Toque para exibir no gráfico" : "Toque para ocultar do gráfico"}
-                  className={`group flex flex-col justify-between gap-2 p-2.5 sm:p-3 rounded-xl border text-left transition-colors cursor-pointer min-w-0 ${
+                  className={cn(
+                    "group flex min-w-0 cursor-pointer flex-col justify-between gap-2 rounded-xl border p-3 text-left transition-colors duration-150",
                     isHidden
-                      ? "bg-white/[0.01] border-white/[0.04] opacity-40"
+                      ? "border-border/40 bg-background/40 opacity-45"
                       : isHovered
-                        ? "bg-white/[0.08] border-white/20 shadow-sm"
-                        : "bg-white/[0.025] border-white/[0.06] hover:bg-white/[0.05]"
-                  }`}
+                        ? "border-glass-border-interactive bg-surface-interactive"
+                        : "border-border/70 bg-surface-elevated/45 hover:bg-surface-elevated/80",
+                  )}
                 >
-                  {/* Linha 1: Nome da Categoria + Tag Base */}
-                  <div className="flex items-center justify-between gap-1.5 min-w-0 w-full">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: meta.color }} />
+                  <div className="flex w-full min-w-0 items-center justify-between gap-1.5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: meta.color }} />
                       <span
-                        className={`text-xs font-semibold truncate ${
-                          isHidden ? "line-through text-muted-foreground" : "text-foreground"
-                        }`}
+                        className={cn(
+                          "truncate text-xs font-semibold",
+                          isHidden ? "line-through text-text-muted" : "text-foreground",
+                        )}
                       >
                         {meta.key}
                       </span>
                     </div>
 
                     {idx === 0 && (
-                      <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/[0.06] text-muted-foreground shrink-0">
+                      <Badge variant="outline" className="h-5 px-1.5 font-mono text-xs">
                         Base
-                      </span>
+                      </Badge>
                     )}
                   </div>
 
-                  {/* Linha 2: Tags acima do valor (% do total + Tendência) */}
-                  <div className="flex flex-wrap items-center gap-1.5 w-full">
-                    <span className="inline-flex items-center text-[10px] font-mono font-semibold text-muted-foreground bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 rounded-full tabular-nums">
-                      {meta.sharePercent.toFixed(0)}% do total
-                    </span>
+                  <div className="flex w-full flex-wrap items-center gap-1.5">
+                    <Badge variant="outline" className="h-5 px-2 tabular-financial text-xs">
+                      {formatPercentage(meta.sharePercent, 0)} do total
+                    </Badge>
 
                     {isFalling ? (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-400 bg-emerald-500/15 px-1.5 py-0.5 rounded-full tabular-nums">
-                        <ArrowDownRight className="w-2.5 h-2.5" />
-                        {Math.abs(meta.trendPercent).toFixed(0)}%
-                      </span>
+                      <Badge variant="success" className="h-5 px-2 tabular-financial text-xs">
+                        <ArrowDownRight className="size-3" />
+                        {formatPercentage(Math.abs(meta.trendPercent), 0)}
+                      </Badge>
                     ) : isRising ? (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded-full tabular-nums">
-                        <ArrowUpRight className="w-2.5 h-2.5" />+{meta.trendPercent.toFixed(0)}%
-                      </span>
+                      <Badge variant="expense" className="h-5 px-2 tabular-financial text-xs">
+                        <ArrowUpRight className="size-3" />+{formatPercentage(meta.trendPercent, 0)}
+                      </Badge>
                     ) : (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground bg-white/[0.04] px-1.5 py-0.5 rounded-full">
-                        <Minus className="w-2.5 h-2.5" />
+                      <Badge variant="ghost" className="h-5 px-2 text-xs">
+                        <Minus className="size-3" />
                         Estável
-                      </span>
+                      </Badge>
                     )}
                   </div>
 
-                  {/* Linha 3: Valor esticado de ponta a ponta sem cortar */}
-                  <div className="flex items-baseline justify-between gap-1.5 w-full pt-0.5">
-                    <span className="text-[11px] text-muted-foreground shrink-0">Média 6m:</span>
-                    <strong className="text-xs sm:text-sm font-extrabold text-foreground tabular-nums whitespace-nowrap">
-                      {formatCurrency(meta.futureAvg)}
+                  <div className="flex w-full items-baseline justify-between gap-1.5 pt-0.5">
+                    <span className="shrink-0 text-xs text-text-secondary">Média 6m:</span>
+                    <strong className="tabular-financial text-xs sm:text-sm font-bold text-foreground whitespace-nowrap">
+                      {displayAmount(meta.futureAvg)}
                     </strong>
                   </div>
 
-                  {/* Barra proporcional de participação no orçamento futuro */}
-                  <div className="w-full h-1 rounded-full bg-white/[0.06] overflow-hidden">
+                  <div className="h-1 w-full overflow-hidden rounded-full bg-surface-interactive">
                     <div
                       className="h-full rounded-full transition-[width] duration-300"
                       style={{

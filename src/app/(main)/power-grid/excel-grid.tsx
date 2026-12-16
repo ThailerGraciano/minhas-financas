@@ -3,6 +3,7 @@
 import type { GridTransaction } from "@/app/actions/power-grid";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import {
@@ -63,30 +64,25 @@ const COL_ACTIONS = 8;
 const TYPE_CONFIG: Record<string, { label: string; className: string; icon: React.ReactNode }> = {
   income: {
     label: "Receita",
-    className: "text-emerald-400",
-    icon: <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" />,
+    className: "text-income",
+    icon: <ArrowUpCircle className="size-3.5 shrink-0" />,
   },
   expense: {
     label: "Despesa",
-    className: "text-red-400",
-    icon: <ArrowDownCircle className="h-3.5 w-3.5 shrink-0" />,
+    className: "text-expense",
+    icon: <ArrowDownCircle className="size-3.5 shrink-0" />,
   },
   transfer: {
     label: "Transf.",
-    className: "text-blue-400",
-    icon: <ArrowRightLeft className="h-3.5 w-3.5 shrink-0" />,
+    className: "text-info",
+    icon: <ArrowRightLeft className="size-3.5 shrink-0" />,
   },
   credit_card_expense: {
     label: "Cartão",
-    className: "text-orange-400",
-    icon: <CreditCard className="h-3.5 w-3.5 shrink-0" />,
+    className: "text-primary",
+    icon: <CreditCard className="size-3.5 shrink-0" />,
   },
 };
-
-function formatCurrencyDisplay(amount: string | number): string {
-  const num = Number(amount || 0);
-  return num.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
 
 function formatDateDisplay(dateStr: string): string {
   if (!dateStr) return "";
@@ -98,7 +94,7 @@ function formatDateDisplay(dateStr: string): string {
 }
 
 const CELL_FOCUS_CLASS =
-  "focus:ring-2 focus:ring-inset focus:ring-primary focus:bg-primary/5 focus:z-10 focus:relative";
+  "focus:ring-2 focus:ring-inset focus:ring-ring focus:bg-primary/10 focus:z-10 focus:relative";
 
 interface ExcelGridRowProps {
   tx: GridTransaction;
@@ -184,7 +180,7 @@ const ExcelGridRow = memo(function ExcelGridRow({
       pending?.type === "edit" &&
       pending.changes?.[field] !== undefined &&
       pending.changes[field] !== tx[field];
-    return isChanged ? "bg-green-500/20 text-green-700 dark:text-green-400 font-medium" : "";
+    return isChanged ? "bg-income-soft text-income font-medium" : "";
   };
 
   const isEditing = (col: number) => editingCol === col;
@@ -192,21 +188,21 @@ const ExcelGridRow = memo(function ExcelGridRow({
   return (
     <tr
       className={cn(
-        "h-9",
+        "h-9 transition-colors duration-100",
         isDeleted
-          ? "bg-destructive/10 opacity-60"
+          ? "bg-expense-soft/60 opacity-65"
           : isEditedRow
-            ? "bg-green-500/[0.03] hover:bg-muted/40"
-            : "hover:bg-muted/30",
+            ? "bg-income/[0.04] hover:bg-surface-elevated/55"
+            : "hover:bg-surface-elevated/45",
       )}
     >
       {/* Row Header (#) */}
-      <td className="border-b border-r border-border/60 bg-muted/30 px-2 text-center font-mono text-[11px] text-muted-foreground">
+      <td className="border-b border-r border-border/70 bg-surface-elevated/60 px-2 text-center font-mono text-xs text-text-muted tabular-financial">
         {rowIdx + 1}
       </td>
 
       {/* Col 0: Tipo (Read-only) */}
-      <td className="border-b border-r border-border/60 p-0">
+      <td className="border-b border-r border-border/70 p-0">
         <div
           ref={(el) => setCellRef(rowIdx, COL_TIPO, el)}
           tabIndex={rowIdx === 0 ? 0 : -1}
@@ -224,7 +220,7 @@ const ExcelGridRow = memo(function ExcelGridRow({
       </td>
 
       {/* Col 1: Descrição */}
-      <td className="border-b border-r border-border/60 p-0">
+      <td className="border-b border-r border-border/70 p-0">
         <div
           ref={(el) => setCellRef(rowIdx, COL_DESC, el)}
           tabIndex={-1}
@@ -232,11 +228,11 @@ const ExcelGridRow = memo(function ExcelGridRow({
           onDoubleClick={() => onCellDoubleClick(rowIdx, COL_DESC)}
           onKeyDown={(e) => onCellKeyDown(e, rowIdx, COL_DESC)}
           className={cn(
-            "flex h-9 w-full items-center px-2.5 outline-none",
+            "flex h-9 w-full items-center px-2.5 text-foreground outline-none",
             changedCellClass("description"),
             isDeleted && "line-through",
             CELL_FOCUS_CLASS,
-            isEditing(COL_DESC) && "p-0 ring-2 ring-inset ring-primary bg-background z-20 relative",
+            isEditing(COL_DESC) && "p-0 ring-2 ring-inset ring-primary bg-surface-elevated z-20 relative",
           )}
         >
           {isEditing(COL_DESC) ? (
@@ -247,7 +243,7 @@ const ExcelGridRow = memo(function ExcelGridRow({
               onChange={(e) => onDraftChange(e.target.value)}
               onKeyDown={(e) => onInputKeyDown(e, rowIdx, COL_DESC)}
               onBlur={() => onInputBlur(rowIdx, COL_DESC)}
-              className="h-full w-full bg-background px-2.5 text-xs sm:text-sm font-medium outline-none"
+              className="h-full w-full bg-surface-elevated px-2.5 text-xs sm:text-sm font-medium text-foreground outline-none"
             />
           ) : (
             <span className="truncate w-full">{currentDesc}</span>
@@ -256,7 +252,7 @@ const ExcelGridRow = memo(function ExcelGridRow({
       </td>
 
       {/* Col 2: Valor */}
-      <td className="border-b border-r border-border/60 p-0">
+      <td className="border-b border-r border-border/70 p-0">
         <div
           ref={(el) => setCellRef(rowIdx, COL_AMOUNT, el)}
           tabIndex={-1}
@@ -264,12 +260,12 @@ const ExcelGridRow = memo(function ExcelGridRow({
           onDoubleClick={() => onCellDoubleClick(rowIdx, COL_AMOUNT)}
           onKeyDown={(e) => onCellKeyDown(e, rowIdx, COL_AMOUNT)}
           className={cn(
-            "flex h-9 w-full items-center justify-end px-2.5 font-mono font-semibold outline-none",
-            tx.type === "income" ? "text-emerald-500" : "text-red-500",
+            "tabular-financial flex h-9 w-full items-center justify-end px-2.5 font-semibold outline-none",
+            tx.type === "income" ? "text-income" : "text-expense",
             changedCellClass("amount"),
             isDeleted && "line-through",
             CELL_FOCUS_CLASS,
-            isEditing(COL_AMOUNT) && "p-0 ring-2 ring-inset ring-primary bg-background z-20 relative",
+            isEditing(COL_AMOUNT) && "p-0 ring-2 ring-inset ring-primary bg-surface-elevated z-20 relative",
           )}
         >
           {isEditing(COL_AMOUNT) ? (
@@ -281,16 +277,16 @@ const ExcelGridRow = memo(function ExcelGridRow({
               onChange={(e) => onDraftChange(e.target.value)}
               onKeyDown={(e) => onInputKeyDown(e, rowIdx, COL_AMOUNT)}
               onBlur={() => onInputBlur(rowIdx, COL_AMOUNT)}
-              className="h-full w-full bg-background px-2.5 text-right font-mono text-xs sm:text-sm font-semibold outline-none"
+              className="tabular-financial h-full w-full bg-surface-elevated px-2.5 text-right text-xs sm:text-sm font-semibold text-foreground outline-none"
             />
           ) : (
-            <span className="truncate">{formatCurrencyDisplay(currentAmount)}</span>
+            <span className="truncate">{formatCurrency(Number(currentAmount || 0))}</span>
           )}
         </div>
       </td>
 
       {/* Col 3: Vencimento */}
-      <td className="border-b border-r border-border/60 p-0">
+      <td className="border-b border-r border-border/70 p-0">
         <div
           ref={(el) => setCellRef(rowIdx, COL_DATE, el)}
           tabIndex={-1}
@@ -298,11 +294,11 @@ const ExcelGridRow = memo(function ExcelGridRow({
           onDoubleClick={() => onCellDoubleClick(rowIdx, COL_DATE)}
           onKeyDown={(e) => onCellKeyDown(e, rowIdx, COL_DATE)}
           className={cn(
-            "flex h-9 w-full items-center px-2.5 font-mono text-xs outline-none",
+            "tabular-financial flex h-9 w-full items-center px-2.5 text-xs text-foreground outline-none",
             changedCellClass("dueDate"),
             isDeleted && "line-through",
             CELL_FOCUS_CLASS,
-            isEditing(COL_DATE) && "p-0 ring-2 ring-inset ring-primary bg-background z-20 relative",
+            isEditing(COL_DATE) && "p-0 ring-2 ring-inset ring-primary bg-surface-elevated z-20 relative",
           )}
         >
           {isEditing(COL_DATE) ? (
@@ -313,7 +309,7 @@ const ExcelGridRow = memo(function ExcelGridRow({
               onChange={(e) => onDraftChange(e.target.value)}
               onKeyDown={(e) => onInputKeyDown(e, rowIdx, COL_DATE)}
               onBlur={() => onInputBlur(rowIdx, COL_DATE)}
-              className="h-full w-full bg-background px-2 font-mono text-xs outline-none"
+              className="tabular-financial h-full w-full bg-surface-elevated px-2 text-xs text-foreground outline-none"
             />
           ) : (
             <span>{formatDateDisplay(currentDueDate)}</span>
@@ -322,17 +318,17 @@ const ExcelGridRow = memo(function ExcelGridRow({
       </td>
 
       {/* Col 4: Categoria */}
-      <td className="border-b border-r border-border/60 p-0">
+      <td className="border-b border-r border-border/70 p-0">
         <div
           ref={(el) => setCellRef(rowIdx, COL_CAT, el)}
           tabIndex={-1}
           onClick={() => onCellClick(rowIdx, COL_CAT, !isDeleted)}
           onKeyDown={(e) => onCellKeyDown(e, rowIdx, COL_CAT)}
           className={cn(
-            "flex h-9 w-full items-center justify-between gap-1 px-2.5 outline-none",
+            "flex h-9 w-full items-center justify-between gap-1 px-2.5 text-foreground outline-none",
             changedCellClass("categoryId"),
             CELL_FOCUS_CLASS,
-            isEditing(COL_CAT) && "p-0 ring-2 ring-inset ring-primary bg-background z-20 relative",
+            isEditing(COL_CAT) && "p-0 ring-2 ring-inset ring-primary bg-surface-elevated z-20 relative",
           )}
         >
           {isEditing(COL_CAT) ? (
@@ -348,7 +344,7 @@ const ExcelGridRow = memo(function ExcelGridRow({
                 if (!open) onCloseSelect(rowIdx, COL_CAT);
               }}
             >
-              <SelectTrigger className="h-9 w-full rounded-none border-0 bg-background px-2.5 text-xs sm:text-sm shadow-none focus:ring-0">
+              <SelectTrigger className="h-9 w-full rounded-none border-0 bg-surface-elevated px-2.5 text-xs sm:text-sm shadow-none focus-visible:ring-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -362,25 +358,25 @@ const ExcelGridRow = memo(function ExcelGridRow({
           ) : (
             <>
               <span className="truncate">{selectedCat?.name ?? "—"}</span>
-              {!isDeleted && <ChevronDown className="h-3 w-3 shrink-0 opacity-40" />}
+              {!isDeleted && <ChevronDown className="size-3 shrink-0 text-text-muted" />}
             </>
           )}
         </div>
       </td>
 
       {/* Col 5: Subcategoria */}
-      <td className="border-b border-r border-border/60 p-0">
+      <td className="border-b border-r border-border/70 p-0">
         <div
           ref={(el) => setCellRef(rowIdx, COL_SUBCAT, el)}
           tabIndex={-1}
           onClick={() => onCellClick(rowIdx, COL_SUBCAT, !isDeleted && subcategories.length > 0)}
           onKeyDown={(e) => onCellKeyDown(e, rowIdx, COL_SUBCAT)}
           className={cn(
-            "flex h-9 w-full items-center justify-between gap-1 px-2.5 outline-none",
-            subcategories.length === 0 && "text-muted-foreground/50",
+            "flex h-9 w-full items-center justify-between gap-1 px-2.5 text-foreground outline-none",
+            subcategories.length === 0 && "text-text-muted",
             changedCellClass("subcategoryId"),
             CELL_FOCUS_CLASS,
-            isEditing(COL_SUBCAT) && "p-0 ring-2 ring-inset ring-primary bg-background z-20 relative",
+            isEditing(COL_SUBCAT) && "p-0 ring-2 ring-inset ring-primary bg-surface-elevated z-20 relative",
           )}
         >
           {isEditing(COL_SUBCAT) ? (
@@ -395,7 +391,7 @@ const ExcelGridRow = memo(function ExcelGridRow({
                 if (!open) onCloseSelect(rowIdx, COL_SUBCAT);
               }}
             >
-              <SelectTrigger className="h-9 w-full rounded-none border-0 bg-background px-2.5 text-xs sm:text-sm shadow-none focus:ring-0">
+              <SelectTrigger className="h-9 w-full rounded-none border-0 bg-surface-elevated px-2.5 text-xs sm:text-sm shadow-none focus-visible:ring-0">
                 <SelectValue placeholder="Geral" />
               </SelectTrigger>
               <SelectContent>
@@ -410,25 +406,25 @@ const ExcelGridRow = memo(function ExcelGridRow({
           ) : (
             <>
               <span className="truncate">{subcategories.length === 0 ? "—" : selectedSubcatName}</span>
-              {!isDeleted && subcategories.length > 0 && <ChevronDown className="h-3 w-3 shrink-0 opacity-40" />}
+              {!isDeleted && subcategories.length > 0 && <ChevronDown className="size-3 shrink-0 text-text-muted" />}
             </>
           )}
         </div>
       </td>
 
       {/* Col 6: Fatura */}
-      <td className="border-b border-r border-border/60 p-0">
+      <td className="border-b border-r border-border/70 p-0">
         <div
           ref={(el) => setCellRef(rowIdx, COL_INVOICE, el)}
           tabIndex={-1}
           onClick={() => onCellClick(rowIdx, COL_INVOICE, !isDeleted && tx.type === "credit_card_expense")}
           onKeyDown={(e) => onCellKeyDown(e, rowIdx, COL_INVOICE)}
           className={cn(
-            "flex h-9 w-full items-center justify-between gap-1 px-2.5 outline-none",
-            tx.type !== "credit_card_expense" && "text-muted-foreground/50",
+            "flex h-9 w-full items-center justify-between gap-1 px-2.5 text-foreground outline-none",
+            tx.type !== "credit_card_expense" && "text-text-muted",
             changedCellClass("invoiceMonth"),
             CELL_FOCUS_CLASS,
-            isEditing(COL_INVOICE) && "p-0 ring-2 ring-inset ring-primary bg-background z-20 relative",
+            isEditing(COL_INVOICE) && "p-0 ring-2 ring-inset ring-primary bg-surface-elevated z-20 relative",
           )}
         >
           {tx.type !== "credit_card_expense" ? (
@@ -445,7 +441,7 @@ const ExcelGridRow = memo(function ExcelGridRow({
                 if (!open) onCloseSelect(rowIdx, COL_INVOICE);
               }}
             >
-              <SelectTrigger className="h-9 w-full rounded-none border-0 bg-background px-2.5 text-xs sm:text-sm shadow-none focus:ring-0">
+              <SelectTrigger className="h-9 w-full rounded-none border-0 bg-surface-elevated px-2.5 text-xs sm:text-sm shadow-none focus-visible:ring-0">
                 <SelectValue placeholder="Sem Fatura" />
               </SelectTrigger>
               <SelectContent>
@@ -464,14 +460,14 @@ const ExcelGridRow = memo(function ExcelGridRow({
                   ? "Sem Fatura"
                   : invoiceLabelMap.get(currentInvoiceMonth) ?? currentInvoiceMonth}
               </span>
-              {!isDeleted && <ChevronDown className="h-3 w-3 shrink-0 opacity-40" />}
+              {!isDeleted && <ChevronDown className="size-3 shrink-0 text-text-muted" />}
             </>
           )}
         </div>
       </td>
 
       {/* Col 7: Status */}
-      <td className="border-b border-r border-border/60 p-0">
+      <td className="border-b border-r border-border/70 p-0">
         <div
           ref={(el) => setCellRef(rowIdx, COL_STATUS, el)}
           tabIndex={-1}
@@ -481,7 +477,7 @@ const ExcelGridRow = memo(function ExcelGridRow({
             "flex h-9 w-full items-center justify-between gap-1 px-2.5 outline-none",
             changedCellClass("status"),
             CELL_FOCUS_CLASS,
-            isEditing(COL_STATUS) && "p-0 ring-2 ring-inset ring-primary bg-background z-20 relative",
+            isEditing(COL_STATUS) && "p-0 ring-2 ring-inset ring-primary bg-surface-elevated z-20 relative",
           )}
         >
           {isEditing(COL_STATUS) ? (
@@ -496,7 +492,7 @@ const ExcelGridRow = memo(function ExcelGridRow({
                 if (!open) onCloseSelect(rowIdx, COL_STATUS);
               }}
             >
-              <SelectTrigger className="h-9 w-full rounded-none border-0 bg-background px-2.5 text-xs sm:text-sm shadow-none focus:ring-0">
+              <SelectTrigger className="h-9 w-full rounded-none border-0 bg-surface-elevated px-2.5 text-xs sm:text-sm shadow-none focus-visible:ring-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -508,22 +504,22 @@ const ExcelGridRow = memo(function ExcelGridRow({
             <>
               <span
                 className={cn(
-                  "inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium",
+                  "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium leading-none",
                   currentStatus === "paid"
-                    ? "bg-emerald-500/15 text-emerald-500"
-                    : "bg-amber-500/15 text-amber-500",
+                    ? "bg-income-soft text-income border-income-border"
+                    : "bg-warning-soft text-warning border-warning-border",
                 )}
               >
                 {currentStatus === "paid" ? "Pago" : "Pendente"}
               </span>
-              {!isDeleted && <ChevronDown className="h-3 w-3 shrink-0 opacity-40" />}
+              {!isDeleted && <ChevronDown className="size-3 shrink-0 text-text-muted" />}
             </>
           )}
         </div>
       </td>
 
       {/* Col 8: Ações */}
-      <td className="border-b border-border/60 p-0 text-center">
+      <td className="border-b border-border/70 p-0 text-center">
         <div
           ref={(el) => setCellRef(rowIdx, COL_ACTIONS, el)}
           tabIndex={-1}
@@ -533,17 +529,23 @@ const ExcelGridRow = memo(function ExcelGridRow({
         >
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-xs"
             tabIndex={-1}
+            aria-label={isDeleted ? "Desfazer exclusão" : "Excluir"}
             onClick={(e) => {
               e.stopPropagation();
               onCellClick(rowIdx, COL_ACTIONS);
               onToggleDelete(tx.id);
             }}
-            className="h-7 w-7 text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
+            className={cn(
+              "size-7 rounded-lg",
+              isDeleted
+                ? "text-primary hover:bg-primary/15 hover:text-primary"
+                : "text-text-secondary hover:bg-expense-soft hover:text-expense",
+            )}
             title={isDeleted ? "Desfazer exclusão" : "Excluir"}
           >
-            {isDeleted ? <Undo2 className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
+            {isDeleted ? <Undo2 className="size-4" /> : <Trash2 className="size-4" />}
           </Button>
         </div>
       </td>
@@ -857,39 +859,51 @@ export function ExcelGrid({
   return (
     <div className={cn("flex flex-col", isFullscreen && "h-full min-h-0")}>
       {/* Keyboard navigation hint bar */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-elevated/75 px-3 py-2 text-xs text-text-secondary">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>
-            <kbd className="rounded border border-border bg-background px-1 py-0.5 font-mono text-[10px]">↑↓←→</kbd>{" "}
+            <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-xs text-foreground">
+              ↑↓←→
+            </kbd>{" "}
             Navegar
           </span>
           <span>
-            <kbd className="rounded border border-border bg-background px-1 py-0.5 font-mono text-[10px]">Enter</kbd> /{" "}
-            <kbd className="rounded border border-border bg-background px-1 py-0.5 font-mono text-[10px]">F2</kbd>{" "}
+            <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-xs text-foreground">
+              Enter
+            </kbd>{" "}
+            /{" "}
+            <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-xs text-foreground">
+              F2
+            </kbd>{" "}
             Editar
           </span>
           <span>
-            <kbd className="rounded border border-border bg-background px-1 py-0.5 font-mono text-[10px]">Tab</kbd>{" "}
+            <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-xs text-foreground">
+              Tab
+            </kbd>{" "}
             Próxima célula
           </span>
           <span>
-            <kbd className="rounded border border-border bg-background px-1 py-0.5 font-mono text-[10px]">Esc</kbd>{" "}
+            <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-xs text-foreground">
+              Esc
+            </kbd>{" "}
             Cancelar edição
           </span>
         </div>
         <div className="flex items-center gap-3">
-          <span className="hidden md:inline text-muted-foreground/80">
-            Células alteradas ficam destacadas em verde
+          <span className="hidden md:inline-flex items-center gap-1.5 text-text-secondary">
+            <span className="inline-block size-2 rounded-full bg-income" aria-hidden="true" />
+            Células alteradas ficam destacadas
           </span>
           {!isFullscreen && onToggleFullscreen && (
             <Button
               type="button"
-              variant="outline"
-              size="sm"
+              variant="glass"
+              size="xs"
               onClick={onToggleFullscreen}
-              className="h-7 gap-1.5 px-2.5 text-xs"
+              className="gap-1.5 px-2.5"
             >
-              <Maximize2 className="h-3.5 w-3.5" />
+              <Maximize2 className="size-3.5" />
               Tela Cheia
             </Button>
           )}
@@ -899,18 +913,18 @@ export function ExcelGrid({
       {/* Spreadsheet container */}
       <div className={cn("overflow-auto", isFullscreen ? "flex-1 min-h-0" : "max-h-[calc(100vh-300px)] min-h-[360px]")}>
         <table className="w-full border-collapse text-xs sm:text-sm select-none">
-          <thead className="sticky top-0 z-20 bg-muted shadow-[0_1px_0_0_hsl(var(--border))]">
-            <tr className="h-9 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <th className="w-10 border-b border-r border-border/70 bg-muted/80 px-2 text-center">#</th>
-              <th className="w-24 border-b border-r border-border/70 px-2.5">Tipo</th>
-              <th className="min-w-[220px] border-b border-r border-border/70 px-2.5">Descrição</th>
-              <th className="w-32 border-b border-r border-border/70 px-2.5 text-right">Valor</th>
-              <th className="w-32 border-b border-r border-border/70 px-2.5">Vencimento</th>
-              <th className="w-44 border-b border-r border-border/70 px-2.5">Categoria</th>
-              <th className="w-44 border-b border-r border-border/70 px-2.5">Subcategoria</th>
-              <th className="w-40 border-b border-r border-border/70 px-2.5">Fatura</th>
-              <th className="w-28 border-b border-r border-border/70 px-2.5">Status</th>
-              <th className="w-14 border-b border-border/70 px-2 text-center">Ações</th>
+          <thead className="sticky top-0 z-20 bg-surface-elevated shadow-[0_1px_0_0_var(--border)]">
+            <tr className="h-9 text-left text-xs font-semibold uppercase tracking-wider text-text-secondary">
+              <th className="w-10 border-b border-r border-border bg-surface-interactive/60 px-2 text-center">#</th>
+              <th className="w-24 border-b border-r border-border px-2.5">Tipo</th>
+              <th className="min-w-[220px] border-b border-r border-border px-2.5">Descrição</th>
+              <th className="w-32 border-b border-r border-border px-2.5 text-right">Valor</th>
+              <th className="w-32 border-b border-r border-border px-2.5">Vencimento</th>
+              <th className="w-44 border-b border-r border-border px-2.5">Categoria</th>
+              <th className="w-44 border-b border-r border-border px-2.5">Subcategoria</th>
+              <th className="w-40 border-b border-r border-border px-2.5">Fatura</th>
+              <th className="w-28 border-b border-r border-border px-2.5">Status</th>
+              <th className="w-14 border-b border-border px-2 text-center">Ações</th>
             </tr>
           </thead>
           <tbody>

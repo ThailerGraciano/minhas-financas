@@ -1,6 +1,9 @@
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { ChartEmptyState } from '@/components/charts/chart-theme';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { formatCurrency } from '@/lib/format-currency';
 
 interface TopItem {
   description: string;
@@ -18,65 +21,60 @@ interface MarketTopCategoryItemsChartProps {
   data: CategoryTopItems[];
 }
 
-const formatCurrency = (value: number) =>
-  new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    maximumFractionDigits: 2,
-  }).format(value);
-
 export function MarketTopCategoryItemsChart({ data }: MarketTopCategoryItemsChartProps) {
   if (data.length === 0) {
     return (
-      <Card className="rounded-3xl sm:rounded-[2rem] border-transparent shadow-sm flex flex-col h-full md:col-span-2 w-full overflow-hidden">
+      <Card variant="glass" className="flex flex-col h-full w-full min-w-0">
         <CardHeader className="pb-2">
-          <CardTitle className="text-xl font-bold">Top 3 Produtos por Categoria</CardTitle>
+          <CardTitle className="text-section-title">Top 3 Produtos por Categoria</CardTitle>
           <CardDescription>Os itens mais caros de cada seção</CardDescription>
         </CardHeader>
         <CardContent className="flex-1 flex items-center justify-center min-h-[250px]">
-          <p className="text-sm text-muted-foreground">Nenhum dado disponível.</p>
+          <ChartEmptyState
+            title="Sem dados no período"
+            description="Nenhum item registrado por categoria neste mês."
+          />
         </CardContent>
       </Card>
     );
   }
 
-  // Show only top 4 categories with most spending to fit the layout nicely
   const displayData = data.slice(0, 4);
 
   return (
-    <Card className="rounded-3xl sm:rounded-[2rem] border-transparent shadow-sm flex flex-col h-full md:col-span-2 w-full min-w-0 overflow-hidden">
-      <CardHeader className="pb-4">
-        <CardTitle className="text-xl font-bold">Top 3 Produtos por Categoria</CardTitle>
+    <Card variant="glass" className="flex flex-col h-full w-full min-w-0">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-section-title">Top 3 Produtos por Categoria</CardTitle>
         <CardDescription>Os itens de maior valor em cada seção</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {displayData.map((catData) => (
-            <div key={catData.category} className="space-y-3">
-              <h4 className="font-semibold text-primary border-b pb-1">{catData.category}</h4>
-              <div className="space-y-2">
+            <div key={catData.category} className="surface-base rounded-2xl p-3.5 space-y-3 min-w-0">
+              <h4 className="text-sm font-semibold text-primary border-b border-border/70 pb-1.5 truncate">
+                {catData.category}
+              </h4>
+              <div className="space-y-3">
                 {catData.items.map((item, idx) => {
-                  // Calculate percentage relative to the most expensive item in THIS category
-                  const maxPrice = catData.items[0].netPrice;
-                  const percentage = maxPrice > 0 ? (item.netPrice / maxPrice) * 100 : 0;
+                  const maxPrice = catData.items[0]?.netPrice ?? 0;
+                  const percentage = maxPrice > 0 ? Math.min(100, (item.netPrice / maxPrice) * 100) : 0;
 
                   return (
-                    <div key={idx} className="flex flex-col gap-1">
-                      <div className="flex justify-between text-sm">
-                        <span className="truncate pr-2 font-medium" title={item.description}>
+                    <div key={`${item.description}-${idx}`} className="space-y-1.5 min-w-0">
+                      <div className="flex items-baseline justify-between gap-2 text-sm">
+                        <span className="truncate font-medium text-foreground" title={item.description}>
                           {item.description}
                         </span>
-                        <span className="font-bold shrink-0">{formatCurrency(item.netPrice)}</span>
+                        <span className="font-semibold text-foreground tabular-financial shrink-0">
+                          {formatCurrency(item.netPrice)}
+                        </span>
                       </div>
-                      <div className="flex justify-between items-center text-xs text-muted-foreground">
-                        <span>{item.quantity} {item.unitMeasure}</span>
+                      <div className="flex items-center justify-between text-xs text-text-secondary tabular-financial">
+                        <span>
+                          {item.quantity} {item.unitMeasure}
+                        </span>
                       </div>
-                      <div className="w-full bg-secondary h-2 rounded-full overflow-hidden mt-1">
-                        <div 
-                          className="bg-primary h-full rounded-full opacity-80" 
-                          style={{ width: `${percentage}%` }}
-                        />
-                      </div>
+                      <Progress value={percentage} className="h-1.5" />
                     </div>
                   );
                 })}

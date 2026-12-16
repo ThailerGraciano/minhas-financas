@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, History, Loader2, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, History, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -15,10 +15,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { GlassCard } from "@/components/ui/glass-card";
+import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
-
-const formatCurrency = (value: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 
 export type DeletableLoanInfo = {
   id: string;
@@ -72,13 +71,13 @@ export function LoanDeleteDialog({ open, onOpenChange, loan, onDeleted }: LoanDe
     <AlertDialog open={open} onOpenChange={(nextOpen) => !isDeleting && onOpenChange(nextOpen)}>
       <AlertDialogContent className="sm:max-w-lg">
         <AlertDialogHeader>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-red-500/15 border border-red-500/25 text-red-500 flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-5 h-5" />
+          <div className="flex items-center gap-3 text-left">
+            <div className="size-10 rounded-xl bg-expense-soft border border-expense-border text-expense flex items-center justify-center shrink-0">
+              <AlertTriangle className="size-5" />
             </div>
-            <div className="text-left">
-              <AlertDialogTitle className="text-lg font-bold">Excluir empréstimo?</AlertDialogTitle>
-              <AlertDialogDescription className="text-xs mt-0.5">
+            <div className="min-w-0">
+              <AlertDialogTitle>Excluir empréstimo?</AlertDialogTitle>
+              <AlertDialogDescription className="text-xs mt-0.5 truncate">
                 Contrato: <strong className="text-foreground">{loan.name}</strong>
               </AlertDialogDescription>
             </div>
@@ -86,11 +85,11 @@ export function LoanDeleteDialog({ open, onOpenChange, loan, onDeleted }: LoanDe
         </AlertDialogHeader>
 
         <div className="space-y-4 py-1 text-sm">
-          <div className="rounded-2xl bg-muted/40 border border-white/[0.08] p-3.5 text-muted-foreground text-xs leading-relaxed">
+          <GlassCard level="base" padding="sm" className="text-text-secondary text-xs leading-relaxed">
             {loan.pendingInstallmentsCount > 0 ? (
               <span>
                 O contrato e{" "}
-                <strong className="text-foreground">
+                <strong className="text-foreground tabular-financial">
                   {loan.pendingInstallmentsCount}{" "}
                   {loan.pendingInstallmentsCount === 1 ? "parcela não paga" : "parcelas não pagas"}
                 </strong>{" "}
@@ -99,22 +98,22 @@ export function LoanDeleteDialog({ open, onOpenChange, loan, onDeleted }: LoanDe
             ) : (
               <span>O contrato deste empréstimo não possui parcelas pendentes e será removido.</span>
             )}
-          </div>
+          </GlassCard>
 
           {loan.hasPaidTransactions && (
             <div className="space-y-3">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                   Transações já pagas encontradas
                 </p>
                 <div className="flex flex-wrap gap-1.5 text-xs">
                   {loan.hasInitialDisbursementPaid && (
-                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-medium">
+                    <span className="px-2.5 py-1 rounded-lg bg-income-soft border border-income-border text-income font-medium tabular-financial">
                       Entrada/Liberação inicial ({formatCurrency(loan.totalAmount)})
                     </span>
                   )}
                   {loan.paidInstallmentsCount > 0 && (
-                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-medium">
+                    <span className="px-2.5 py-1 rounded-lg bg-income-soft border border-income-border text-income font-medium tabular-financial">
                       {loan.paidInstallmentsCount}{" "}
                       {loan.paidInstallmentsCount === 1 ? "parcela paga" : "parcelas pagas"} (
                       {formatCurrency(loan.totalPaid)})
@@ -123,31 +122,33 @@ export function LoanDeleteDialog({ open, onOpenChange, loan, onDeleted }: LoanDe
                 </div>
               </div>
 
-              <p className="text-xs text-muted-foreground font-medium">
+              <p className="text-xs text-text-secondary font-medium">
                 O que você deseja fazer com os lançamentos já pagos?
               </p>
 
-              <div className="grid gap-2.5">
+              <div role="radiogroup" aria-label="Ação para lançamentos já pagos" className="grid gap-2.5">
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={paidAction === "revert_and_delete"}
                   onClick={() => setPaidAction("revert_and_delete")}
                   disabled={isDeleting}
                   className={cn(
-                    "w-full text-left rounded-2xl p-3.5 border transition-all flex items-start gap-3",
+                    "w-full text-left rounded-2xl p-3.5 border cursor-pointer transition-[background-color,border-color,box-shadow] duration-180 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 flex items-start gap-3",
                     paidAction === "revert_and_delete"
-                      ? "bg-red-500/10 border-red-500/40 shadow-[0_0_20px_rgba(239,68,68,0.12)]"
-                      : "bg-card/50 border-white/[0.08] hover:border-white/20",
+                      ? "bg-expense-soft border-expense-border ring-1 ring-expense/30"
+                      : "surface-base hover:border-glass-border-interactive hover:bg-surface-elevated/60",
                   )}
                 >
                   <div
                     className={cn(
-                      "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5",
+                      "size-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 border",
                       paidAction === "revert_and_delete"
-                        ? "bg-red-500/20 text-red-400"
-                        : "bg-muted text-muted-foreground",
+                        ? "bg-expense/20 border-expense-border text-expense"
+                        : "bg-surface-interactive border-glass-border text-text-secondary",
                     )}
                   >
-                    <RotateCcw className="w-4 h-4" />
+                    <RotateCcw className="size-4" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
@@ -155,10 +156,10 @@ export function LoanDeleteDialog({ open, onOpenChange, loan, onDeleted }: LoanDe
                         Estornar e excluir transações pagas
                       </span>
                       {paidAction === "revert_and_delete" && (
-                        <CheckCircle2 className="w-4 h-4 text-red-400 shrink-0" />
+                        <CheckCircle2 className="size-4 text-expense shrink-0" />
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    <p className="text-xs text-text-secondary mt-1 leading-relaxed">
                       Reverte o impacto financeiro no saldo das contas e apaga todos os lançamentos do empréstimo.
                     </p>
                   </div>
@@ -166,29 +167,33 @@ export function LoanDeleteDialog({ open, onOpenChange, loan, onDeleted }: LoanDe
 
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={paidAction === "keep"}
                   onClick={() => setPaidAction("keep")}
                   disabled={isDeleting}
                   className={cn(
-                    "w-full text-left rounded-2xl p-3.5 border transition-all flex items-start gap-3",
+                    "w-full text-left rounded-2xl p-3.5 border cursor-pointer transition-[background-color,border-color,box-shadow] duration-180 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 flex items-start gap-3",
                     paidAction === "keep"
-                      ? "bg-primary/10 border-primary/40 shadow-[0_0_20px_rgba(130,10,209,0.15)]"
-                      : "bg-card/50 border-white/[0.08] hover:border-white/20",
+                      ? "bg-primary/12 border-glass-border-selected shadow-[var(--shadow-aurora-glow)]"
+                      : "surface-base hover:border-glass-border-interactive hover:bg-surface-elevated/60",
                   )}
                 >
                   <div
                     className={cn(
-                      "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5",
-                      paidAction === "keep" ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground",
+                      "size-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 border",
+                      paidAction === "keep"
+                        ? "bg-primary/20 border-primary/35 text-primary"
+                        : "bg-surface-interactive border-glass-border text-text-secondary",
                     )}
                   >
-                    <History className="w-4 h-4" />
+                    <History className="size-4" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-sm text-foreground">Manter transações já pagas</span>
-                      {paidAction === "keep" && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
+                      {paidAction === "keep" && <CheckCircle2 className="size-4 text-primary shrink-0" />}
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    <p className="text-xs text-text-secondary mt-1 leading-relaxed">
                       Preserva os lançamentos pagos no extrato e mantém o saldo atual das contas, excluindo apenas o
                       contrato e as parcelas pendentes.
                     </p>
@@ -201,8 +206,14 @@ export function LoanDeleteDialog({ open, onOpenChange, loan, onDeleted }: LoanDe
 
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
-          <Button variant="destructive" onClick={handleConfirmDelete} disabled={isDeleting} className="gap-2">
-            {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+          <Button
+            variant="destructive"
+            onClick={handleConfirmDelete}
+            isLoading={isDeleting}
+            disabled={isDeleting}
+            className="gap-2"
+          >
+            {!isDeleting && <Trash2 className="size-4" />}
             {loan.hasPaidTransactions
               ? paidAction === "revert_and_delete"
                 ? "Estornar e Excluir Tudo"
@@ -214,3 +225,4 @@ export function LoanDeleteDialog({ open, onOpenChange, loan, onDeleted }: LoanDe
     </AlertDialog>
   );
 }
+

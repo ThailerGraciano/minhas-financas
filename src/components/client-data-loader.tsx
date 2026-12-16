@@ -1,9 +1,10 @@
 "use client";
 
 import { CompetencyFilter } from "@/components/competency-filter";
+import { GlassCard } from "@/components/ui/glass-card";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { getDefaultCompetencyMonth } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
-import { Loader2 } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 
 interface ClientDataLoaderProps<T> {
@@ -76,7 +77,7 @@ export function ClientDataLoader<T>({
     <>
       <div
         className={cn(
-          "flex flex-col justify-between gap-3 md:gap-4 mb-4 md:mb-6",
+          "flex flex-col justify-between gap-3 md:gap-4 mb-5 md:mb-6",
           hasActions ? "xl:flex-row xl:items-center" : "md:flex-row md:items-center",
         )}
       >
@@ -101,11 +102,13 @@ export function ClientDataLoader<T>({
               : "md:w-auto md:justify-end",
           )}
         >
-          <div
+          <GlassCard
+            level="glass"
+            padding="none"
             role="group"
             aria-label="Período de competência"
             className={cn(
-              "order-1 h-10 rounded-full bg-card/90 px-1.5 sm:px-2.5 flex items-center gap-1 border border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.22),0_4px_16px_rgba(0,0,0,0.4)]",
+              "order-1 h-10 rounded-full px-1.5 sm:px-2.5 flex items-center gap-1",
               hasActions ? "flex-1 min-w-0 lg:flex-none" : "w-full md:w-auto",
             )}
           >
@@ -118,10 +121,8 @@ export function ClientDataLoader<T>({
                 hasActions ? "lg:flex-none lg:w-auto lg:justify-center" : "md:flex-none md:w-auto md:justify-center",
               )}
             />
-            {isLoading && (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground shrink-0" aria-hidden="true" />
-            )}
-          </div>
+            {isLoading && <LoadingSpinner size={14} className="shrink-0 mr-1" aria-hidden="true" />}
+          </GlassCard>
           {typeof headerActions === "function" ? headerActions(data, selectedMonth, isLoading) : headerActions}
         </div>
       </div>
@@ -129,7 +130,7 @@ export function ClientDataLoader<T>({
       <div
         className={
           isLoading
-            ? "opacity-50 pointer-events-none transition-opacity duration-200"
+            ? "opacity-55 pointer-events-none transition-opacity duration-200"
             : "transition-opacity duration-200"
         }
       >

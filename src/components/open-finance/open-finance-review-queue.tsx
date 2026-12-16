@@ -13,6 +13,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -21,10 +23,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { generateInvoiceOptions } from "@/lib/competency-utils";
+import { formatCurrency as formatBrlCurrency } from "@/lib/format-currency";
 import {
   filterAndSortStagedTransactions,
   REVIEW_DATE_PRESETS,
@@ -33,6 +37,7 @@ import {
   type ReviewSortOption,
   type ReviewStatusFilter,
 } from "@/lib/open-finance/review-utils";
+import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
@@ -113,17 +118,10 @@ function formatCurrency(value: string | number | null | undefined, currencyCode:
   if (value === null || value === undefined || value === "") return "—";
   const num = Number(value);
   if (!Number.isFinite(num)) return "—";
-  try {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: currencyCode || "BRL",
-    }).format(num);
-  } catch {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-    }).format(num);
+  if (!currencyCode || currencyCode.toUpperCase() === "BRL") {
+    return formatBrlCurrency(num);
   }
+  return `${currencyCode.toUpperCase()} ${formatBrlCurrency(num, { hideSymbol: true })}`;
 }
 
 function formatDateBr(dateOnly: string | null | undefined): string {
@@ -682,7 +680,7 @@ export function OpenFinanceReviewQueue({
   return (
     <div className="space-y-4">
       {/* Toolbar: Fetch + Date Cut + Status Sub-tabs + Quick Date Presets + Sort */}
-      <Card className="bg-card/90 border border-white/[0.08] rounded-3xl p-4 sm:p-5 space-y-3.5">
+      <Card variant="glass" className="p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="w-28">
@@ -691,7 +689,7 @@ export function OpenFinanceReviewQueue({
                 onValueChange={(v) => setFetchDaysBack(Number.parseInt(v, 10))}
                 disabled={isBusy}
               >
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger size="sm" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -708,28 +706,30 @@ export function OpenFinanceReviewQueue({
 
             <Button
               type="button"
+              size="sm"
+              variant="default"
               onClick={() => void handleSyncClick()}
+              isLoading={isSyncing}
               disabled={!isConfigured || !tablesReady || !hasSyncableLinks || isBusy}
-              className="bg-primary hover:bg-primary/90 text-white rounded-xl h-9 text-xs sm:text-sm font-semibold cursor-pointer"
             >
-              {isSyncing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
+              {!isSyncing && <RefreshCw className="size-3.5" />}
               Buscar da Pluggy
             </Button>
 
             <Button
               type="button"
-              variant="outline"
+              size="sm"
+              variant="glass"
               onClick={() => setCutoffDialogOpen(true)}
               disabled={!tablesReady || stagedCounts.pending === 0 || isBusy}
-              className="rounded-xl h-9 text-xs sm:text-sm border-white/10 bg-white/[0.03] hover:bg-white/[0.08]"
             >
-              <CalendarX className="w-4 h-4 mr-1.5 text-amber-400" />
+              <CalendarX className="size-3.5 text-warning" />
               Ignorar anteriores...
             </Button>
           </div>
 
           {/* Status sub-tabs */}
-          <div className="flex flex-wrap items-center gap-1 rounded-2xl bg-black/30 p-1 border border-white/[0.06] w-full xl:w-auto">
+          <div className="surface-base flex flex-wrap items-center gap-1 rounded-xl p-1 w-full xl:w-auto">
             {(
               [
                 { key: "pending", label: "Pendentes", count: stagedCounts.pending },
@@ -746,20 +746,20 @@ export function OpenFinanceReviewQueue({
                     setReviewStatusFilter(item.key);
                     setSelectedStagedIds([]);
                   }}
-                  className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-xl text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={cn(
+                    "flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-medium border transition-[color,background-color,border-color,box-shadow] duration-180 flex items-center justify-center gap-1.5 cursor-pointer",
                     active
-                      ? "bg-primary text-white shadow-sm"
-                      : "text-muted-foreground hover:text-foreground hover:bg-white/5"
-                  }`}
+                      ? "bg-surface-interactive text-foreground border-glass-border-interactive shadow-[var(--shadow-aurora-glow)]"
+                      : "border-transparent text-text-secondary hover:text-foreground hover:bg-surface-interactive/50",
+                  )}
                 >
                   <span>{item.label}</span>
-                  <span
-                    className={`text-[10px] px-1.5 rounded-full ${
-                      active ? "bg-white/20 text-white" : "bg-white/10 text-muted-foreground"
-                    }`}
+                  <Badge
+                    variant={active ? "lavender" : "secondary"}
+                    className="h-5 px-1.5 text-xs tabular-financial"
                   >
                     {item.count}
-                  </span>
+                  </Badge>
                 </button>
               );
             })}
@@ -767,8 +767,8 @@ export function OpenFinanceReviewQueue({
         </div>
 
         {/* Date Quick Filter Pills + Sort + Search */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-1 border-t border-white/[0.06]">
-          <div className="flex overflow-x-auto gap-1.5 pb-1 lg:pb-0 no-scrollbar [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5 border-t border-border/60">
+          <div className="flex overflow-x-auto gap-1.5 pb-1 lg:pb-0 scrollbar-hide">
             {REVIEW_DATE_PRESETS.map((preset) => {
               const active = datePreset === preset.value;
               return (
@@ -779,11 +779,12 @@ export function OpenFinanceReviewQueue({
                     setDatePreset(preset.value);
                     setSelectedStagedIds([]);
                   }}
-                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+                  className={cn(
+                    "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium border transition-[color,background-color,border-color] duration-150 cursor-pointer",
                     active
-                      ? "bg-primary/20 text-primary border-primary/50"
-                      : "bg-black/30 text-muted-foreground border-white/10 hover:text-foreground hover:bg-white/5"
-                  }`}
+                      ? "bg-primary/15 text-primary border-primary/40 shadow-[var(--shadow-aurora-glow)]"
+                      : "surface-base text-text-secondary hover:text-foreground hover:border-glass-border-interactive",
+                  )}
                 >
                   <span className="sm:hidden">{preset.shortLabel}</span>
                   <span className="hidden sm:inline">{preset.label}</span>
@@ -794,20 +795,21 @@ export function OpenFinanceReviewQueue({
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 lg:max-w-2xl lg:justify-end">
             <div className="relative flex-1 min-w-0">
-              <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="size-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <Input
+                inputSize="sm"
                 placeholder="Buscar descrição, banco, categoria..."
                 value={reviewSearch}
                 onChange={(e) => setReviewSearch(e.target.value)}
-                className="pl-8 h-9 text-xs"
+                className="pl-8"
               />
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="flex-1 sm:w-44">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-[140px] flex-1 sm:flex-initial sm:w-44">
                 <Select value={sortBy} onValueChange={(v) => setSortBy(v as ReviewSortOption)}>
-                  <SelectTrigger className="h-9 text-xs gap-1.5">
-                    <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <SelectTrigger size="sm" className="w-full gap-1.5">
+                    <ArrowUpDown className="size-3.5 text-text-secondary shrink-0" />
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -821,9 +823,9 @@ export function OpenFinanceReviewQueue({
               </div>
 
               {!scopedTarget && connections.length > 1 && (
-                <div className="w-40">
+                <div className="min-w-[140px] flex-1 sm:flex-initial sm:w-44">
                   <Select value={reviewConnectionFilter} onValueChange={setReviewConnectionFilter}>
-                    <SelectTrigger className="h-9 text-xs">
+                    <SelectTrigger size="sm" className="w-full">
                       <SelectValue placeholder="Instituição" />
                     </SelectTrigger>
                     <SelectContent>
@@ -838,12 +840,11 @@ export function OpenFinanceReviewQueue({
                 </div>
               )}
 
-              <label className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-black/25 px-2.5 h-9 text-xs text-muted-foreground cursor-pointer select-none shrink-0">
-                <input
-                  type="checkbox"
+              <label className="surface-base flex items-center gap-2 rounded-lg px-3 h-8 text-xs text-text-secondary hover:text-foreground cursor-pointer select-none shrink-0">
+                <Checkbox
                   checked={reviewDuplicatesOnly}
-                  onChange={(e) => setReviewDuplicatesOnly(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-white/30 bg-black/50 accent-amber-500 cursor-pointer"
+                  onCheckedChange={(checked) => setReviewDuplicatesOnly(checked === true)}
+                  aria-label="Filtrar apenas possíveis duplicatas"
                 />
                 <span>Duplicatas</span>
               </label>
@@ -854,20 +855,23 @@ export function OpenFinanceReviewQueue({
 
       {/* Bulk Selection & Actions Bar */}
       {filteredStaged.length > 0 && reviewStatusFilter !== "approved" && (
-        <Card className="bg-card/80 border border-white/[0.08] rounded-2xl px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <Card
+          variant="glass"
+          size="sm"
+          className="px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        >
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer select-none">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={allVisibleSelected}
-                onChange={toggleSelectAllVisible}
-                className="h-4 w-4 rounded border-white/30 bg-black/50 accent-primary cursor-pointer"
+                onCheckedChange={toggleSelectAllVisible}
+                aria-label="Selecionar todos os lançamentos visíveis"
               />
-              <span>Selecionar todos ({selectableFilteredIds.length})</span>
+              <span className="tabular-financial">Selecionar todos ({selectableFilteredIds.length})</span>
             </label>
 
             {validSelectedIds.length > 0 && (
-              <Badge className="bg-primary/20 text-primary border-primary/30 text-xs">
+              <Badge variant="lavender" className="tabular-financial">
                 {validSelectedIds.length} selecionado{validSelectedIds.length === 1 ? "" : "s"}
               </Badge>
             )}
@@ -879,7 +883,7 @@ export function OpenFinanceReviewQueue({
                 <>
                   <div className="flex items-center gap-1.5">
                     <Select value={bulkCategoryValue} onValueChange={setBulkCategoryValue}>
-                      <SelectTrigger className="h-8 w-44 text-xs">
+                      <SelectTrigger size="sm" className="w-44">
                         <SelectValue placeholder="Categorizar lote..." />
                       </SelectTrigger>
                       <SelectContent>
@@ -897,7 +901,6 @@ export function OpenFinanceReviewQueue({
                         size="sm"
                         variant="outline"
                         onClick={() => void handleApplyBulkCategory()}
-                        className="h-8 text-xs border-white/15"
                       >
                         Aplicar
                       </Button>
@@ -907,15 +910,12 @@ export function OpenFinanceReviewQueue({
                   <Button
                     type="button"
                     size="sm"
+                    variant="success"
                     onClick={() => void handleApproveSelected()}
+                    isLoading={isApprovingBatch}
                     disabled={isBusy}
-                    className="h-8 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold cursor-pointer"
                   >
-                    {isApprovingBatch ? (
-                      <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                    ) : (
-                      <Check className="w-3.5 h-3.5 mr-1.5" />
-                    )}
+                    {!isApprovingBatch && <Check className="size-3.5" />}
                     Aprovar ({validSelectedIds.length})
                   </Button>
 
@@ -925,9 +925,8 @@ export function OpenFinanceReviewQueue({
                     variant="outline"
                     onClick={() => void handleIgnoreIds(validSelectedIds)}
                     disabled={isBusy}
-                    className="h-8 rounded-xl text-xs border-white/15 hover:bg-white/10 cursor-pointer"
                   >
-                    <Ban className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
+                    <Ban className="size-3.5 text-warning" />
                     Ignorar
                   </Button>
                 </>
@@ -937,11 +936,11 @@ export function OpenFinanceReviewQueue({
                 <Button
                   type="button"
                   size="sm"
+                  variant="default"
                   onClick={() => void handleRestoreIds(validSelectedIds)}
                   disabled={isBusy}
-                  className="h-8 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-semibold cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+                  <RotateCcw className="size-3.5" />
                   Restaurar para Pendentes ({validSelectedIds.length})
                 </Button>
               )}
@@ -952,71 +951,59 @@ export function OpenFinanceReviewQueue({
 
       {/* Empty / Setup States */}
       {!tablesReady ? (
-        <Card className="bg-card/60 border border-dashed border-white/10 rounded-3xl p-8 text-center text-xs text-muted-foreground">
-          Atualize as tabelas do Open Finance em <strong>/import</strong> para habilitar a fila de revisão.
-        </Card>
+        <EmptyState
+          surface="glass"
+          icon={<PlugZap className="size-5 text-text-secondary" />}
+          title="Tabelas do Open Finance pendentes"
+          description="Atualize as tabelas do Open Finance em /import para habilitar a fila de revisão."
+        />
       ) : !hasSyncableLinks && !scopedTarget ? (
-        <Card className="bg-card/60 border border-dashed border-white/15 rounded-3xl p-8 sm:p-12 text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 border border-primary/30 text-primary">
-            <PlugZap className="h-7 w-7" />
-          </div>
-          <div className="max-w-md mx-auto space-y-1.5">
-            <h2 className="text-lg font-semibold text-foreground">Nenhuma instituição conectada</h2>
-            <p className="text-sm text-muted-foreground">
-              Conecte sua conta bancária ou cartão via <strong>Conectar Banco</strong> (ou{" "}
-              <strong>Vincular Item ID</strong>). As transações virão para esta grade para você aprovar antes de entrar no
-              orçamento.
-            </p>
-          </div>
-          {(onConnectBank || onManualConnect) && (
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              {onConnectBank && (
-                <Button
-                  type="button"
-                  onClick={onConnectBank}
-                  disabled={!isConfigured || isBusy}
-                  className="bg-primary hover:bg-primary/90 text-white rounded-xl cursor-pointer"
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  Conectar Primeiro Banco
-                </Button>
-              )}
-              {onManualConnect && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={onManualConnect}
-                  disabled={!isConfigured || isBusy}
-                  className="rounded-xl border-white/10"
-                >
-                  <KeyRound className="w-4 h-4 mr-2" />
-                  Vincular Item ID
-                </Button>
-              )}
-            </div>
-          )}
-        </Card>
+        <EmptyState
+          surface="glass"
+          icon={<PlugZap className="size-5 text-primary" />}
+          title="Nenhuma instituição conectada"
+          description="Conecte sua conta bancária ou cartão via Conectar Banco (ou Vincular Item ID). As transações virão para esta grade para você aprovar antes de entrar no orçamento."
+          action={
+            onConnectBank ? (
+              <Button type="button" variant="default" onClick={onConnectBank} disabled={!isConfigured || isBusy}>
+                <Plus className="size-4" />
+                Conectar Primeiro Banco
+              </Button>
+            ) : undefined
+          }
+          secondaryAction={
+            onManualConnect ? (
+              <Button type="button" variant="outline" onClick={onManualConnect} disabled={!isConfigured || isBusy}>
+                <KeyRound className="size-4" />
+                Vincular Item ID
+              </Button>
+            ) : undefined
+          }
+        />
       ) : filteredStaged.length === 0 ? (
-        <Card className="bg-card/60 border border-dashed border-white/10 rounded-3xl p-8 text-center space-y-2">
-          <p className="text-sm font-medium text-foreground">
-            {reviewStatusFilter === "pending"
+        <EmptyState
+          surface="glass"
+          size="sm"
+          icon={<Search className="size-5 text-text-secondary" />}
+          title={
+            reviewStatusFilter === "pending"
               ? datePreset === "all"
                 ? "Nenhum lançamento pendente na fila"
                 : "Nenhum lançamento pendente neste período"
               : reviewStatusFilter === "ignored"
                 ? "Nenhum lançamento ignorado"
-                : "Nenhum lançamento aprovado nesta visualização"}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {datePreset !== "all"
+                : "Nenhum lançamento aprovado nesta visualização"
+          }
+          description={
+            datePreset !== "all"
               ? 'Tente mudar o filtro de data para "Todas" ou clique em "Buscar da Pluggy" acima.'
               : reviewStatusFilter === "pending"
                 ? 'Clique em "Buscar da Pluggy" acima para verificar novos lançamentos do banco.'
-                : "Ajuste os filtros ou alterne entre Pendentes / Ignorados / Aprovados."}
-          </p>
-        </Card>
+                : "Ajuste os filtros ou alterne entre Pendentes / Ignorados / Aprovados."
+          }
+        />
       ) : (
-        /* Mobile-First Responsive Grid */
+        /* Mobile-First Responsive Grid (surface-base para zero blur em grade densa) */
         <div className={gridClass}>
           {filteredStaged.map((tx) => {
             const draft = resolveStagedDraft(tx, draftOverrides);
@@ -1041,47 +1028,49 @@ export function OpenFinanceReviewQueue({
             return (
               <Card
                 key={tx.id}
-                className={`bg-card/80 border rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 transition-colors ${
+                variant="base"
+                size="sm"
+                className={cn(
+                  "rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 transition-[border-color,background-color] duration-150",
                   tx.possibleDuplicate && tx.reviewStatus === "pending"
-                    ? "border-amber-500/45 bg-amber-500/[0.03]"
+                    ? "border-warning-border bg-warning-soft/25"
                     : isSelected
-                      ? "border-primary/50 bg-primary/[0.05]"
-                      : "border-white/[0.08]"
-                }`}
+                      ? "border-glass-border-selected bg-primary/8 shadow-[var(--shadow-aurora-glow)]"
+                      : "hover:border-glass-border-interactive",
+                )}
               >
                 <div className="space-y-2.5">
                   {/* Card Row 1: Checkbox + Date + Installment + Bold Amount */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0 flex-wrap">
                       {isEditable ? (
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={isSelected}
-                          onChange={() => toggleSelectOne(tx.id)}
+                          onCheckedChange={() => toggleSelectOne(tx.id)}
                           aria-label={`Selecionar ${draft.description}`}
-                          className="h-4 w-4 rounded border-white/30 bg-black/50 accent-primary cursor-pointer shrink-0"
                         />
                       ) : (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <CheckCircle2 className="size-4 text-income shrink-0" />
                       )}
 
-                      <Badge variant="outline" className="font-mono text-[11px] px-2 py-0 border-white/15 bg-black/30">
+                      <Badge variant="outline" className="font-mono text-xs h-5 px-2 bg-background/50 tabular-financial">
                         {formatDateBr(tx.launchDate)}
                       </Badge>
 
                       {tx.installmentCurrent && tx.installmentTotal && (
-                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-primary/30 text-primary">
+                        <Badge variant="lavender" className="h-5 px-1.5 text-xs tabular-financial">
                           {tx.installmentCurrent}/{tx.installmentTotal}
                         </Badge>
                       )}
 
-                      {isSavingThis && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+                      {isSavingThis && <Loader2 className="size-3.5 animate-spin text-text-secondary" />}
                     </div>
 
                     <span
-                      className={`text-base font-bold tabular-nums whitespace-nowrap shrink-0 ${
-                        isIncome ? "text-emerald-400" : "text-rose-400"
-                      }`}
+                      className={cn(
+                        "text-base font-bold tabular-financial whitespace-nowrap shrink-0",
+                        isIncome ? "text-income" : "text-expense",
+                      )}
                     >
                       {isIncome ? "+ " : "- "}
                       {formatCurrency(tx.amount)}
@@ -1089,32 +1078,32 @@ export function OpenFinanceReviewQueue({
                   </div>
 
                   {/* Card Row 2: Compact Source / Target */}
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="truncate font-medium text-foreground/85">{tx.institutionName}</span>
-                    <span>·</span>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+                    <span className="truncate font-medium text-foreground/90">{tx.institutionName}</span>
+                    <span aria-hidden="true">·</span>
                     <span className="truncate">{tx.externalAccountName}</span>
 
                     {!scopedTarget && (
                       <>
-                        <ArrowRight className="w-3 h-3 shrink-0 opacity-60" />
+                        <ArrowRight className="size-3 shrink-0 text-text-muted" />
                         {targetMapped && tx.localTargetName ? (
-                          <span className="text-emerald-400 font-semibold truncate">{tx.localTargetName}</span>
+                          <span className="text-income font-semibold truncate">{tx.localTargetName}</span>
                         ) : onNavigateToMapping ? (
                           <button
                             type="button"
                             onClick={onNavigateToMapping}
-                            className="text-rose-400 hover:underline font-semibold cursor-pointer"
+                            className="text-expense hover:underline font-semibold cursor-pointer"
                           >
                             Vincular local
                           </button>
                         ) : (
-                          <span className="text-rose-400 font-semibold">Sem vínculo</span>
+                          <span className="text-expense font-semibold">Sem vínculo</span>
                         )}
                       </>
                     )}
 
                     {tx.pluggyCategory && (
-                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-white/10 text-muted-foreground">
+                      <Badge variant="outline" className="h-5 px-1.5 text-xs text-text-secondary">
                         {tx.pluggyCategory}
                       </Badge>
                     )}
@@ -1122,9 +1111,9 @@ export function OpenFinanceReviewQueue({
 
                   {/* Duplicate Warning Banner */}
                   {tx.possibleDuplicate && (
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-warning-border bg-warning-soft px-2.5 py-1.5 text-xs text-foreground">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <ShieldAlert className="size-3.5 text-warning shrink-0" />
                         <span className="truncate">
                           Duplicata ({tx.possibleDuplicate.confidence === "high" ? "Alta" : "Média"}): &ldquo;
                           {tx.possibleDuplicate.description}&rdquo; ({formatShortDateBr(tx.possibleDuplicate.date)})
@@ -1135,7 +1124,7 @@ export function OpenFinanceReviewQueue({
                           type="button"
                           onClick={() => void handleIgnoreIds([tx.id])}
                           disabled={isBusy}
-                          className="text-amber-300 hover:text-amber-100 font-semibold shrink-0 cursor-pointer"
+                          className="text-warning hover:underline font-semibold shrink-0 cursor-pointer"
                         >
                           Ignorar
                         </button>
@@ -1145,8 +1134,8 @@ export function OpenFinanceReviewQueue({
 
                   {/* Card Row 3: Editable Description */}
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">Descrição</Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs font-medium text-text-secondary">Descrição</Label>
                       {isEditable && isModifiedDesc && (
                         <button
                           type="button"
@@ -1154,30 +1143,30 @@ export function OpenFinanceReviewQueue({
                             patchStagedDraft(tx.id, { editedDescription: tx.rawDescription });
                             void persistStagedDraft(tx.id, { editedDescription: tx.rawDescription });
                           }}
-                          className="text-[10px] text-primary hover:underline cursor-pointer"
+                          className="text-xs text-primary hover:underline cursor-pointer"
                         >
                           Restaurar original
                         </button>
                       )}
                     </div>
                     <Input
+                      inputSize="sm"
                       value={draft.description}
                       disabled={!isEditable}
                       onChange={(e) => patchStagedDraft(tx.id, { editedDescription: e.target.value })}
                       onBlur={() => handleDescriptionBlur(tx)}
-                      className="h-8 text-xs"
                       placeholder="Descrição do lançamento"
                     />
                     {isModifiedDesc && (
-                      <p className="text-[10px] text-muted-foreground truncate">Orig: {tx.rawDescription}</p>
+                      <p className="text-xs text-text-muted truncate">Orig: {tx.rawDescription}</p>
                     )}
                   </div>
 
                   {/* Card Row 4: 2x2 Mini Grid (Category / Subcategory / Type / Invoice or Status) */}
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1 min-w-0">
-                      <Label className="text-[10px] text-muted-foreground">
-                        Categoria {draft.categoryId === null && isEditable && <span className="text-amber-400">*</span>}
+                      <Label className="text-xs text-text-secondary">
+                        Categoria {draft.categoryId === null && isEditable && <span className="text-warning">*</span>}
                       </Label>
                       <Select
                         value={draft.categoryId !== null ? String(draft.categoryId) : "none"}
@@ -1185,9 +1174,11 @@ export function OpenFinanceReviewQueue({
                         onValueChange={(v) => handleCategoryChange(tx, v)}
                       >
                         <SelectTrigger
-                          className={`w-full h-8 text-xs ${
-                            draft.categoryId === null && isEditable ? "border-amber-500/50" : ""
-                          }`}
+                          size="sm"
+                          className={cn(
+                            "w-full",
+                            draft.categoryId === null && isEditable && "border-warning-border",
+                          )}
                         >
                           <SelectValue placeholder="Categorizar..." />
                         </SelectTrigger>
@@ -1203,13 +1194,13 @@ export function OpenFinanceReviewQueue({
                     </div>
 
                     <div className="space-y-1 min-w-0">
-                      <Label className="text-[10px] text-muted-foreground">Subcategoria</Label>
+                      <Label className="text-xs text-text-secondary">Subcategoria</Label>
                       <Select
                         value={draft.subcategoryId !== null ? String(draft.subcategoryId) : "none"}
                         disabled={!isEditable || availableSubcategories.length === 0}
                         onValueChange={(v) => handleSubcategoryChange(tx, v)}
                       >
-                        <SelectTrigger className="w-full h-8 text-xs">
+                        <SelectTrigger size="sm" className="w-full">
                           <SelectValue placeholder={availableSubcategories.length === 0 ? "—" : "Opcional"} />
                         </SelectTrigger>
                         <SelectContent>
@@ -1224,13 +1215,13 @@ export function OpenFinanceReviewQueue({
                     </div>
 
                     <div className="space-y-1 min-w-0">
-                      <Label className="text-[10px] text-muted-foreground">Tipo</Label>
+                      <Label className="text-xs text-text-secondary">Tipo</Label>
                       <Select
                         value={draft.type}
                         disabled={!isEditable}
                         onValueChange={(v) => handleTypeChange(tx, v as StagedTxType)}
                       >
-                        <SelectTrigger className="w-full h-8 text-xs">
+                        <SelectTrigger size="sm" className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1255,13 +1246,13 @@ export function OpenFinanceReviewQueue({
                     <div className="space-y-1 min-w-0">
                       {isCredit ? (
                         <>
-                          <Label className="text-[10px] text-muted-foreground">Fatura</Label>
+                          <Label className="text-xs text-text-secondary">Fatura</Label>
                           <Select
                             value={draft.invoiceMonth ?? invoiceOptions[0]?.value ?? ""}
                             disabled={!isEditable}
                             onValueChange={(v) => handleInvoiceMonthChange(tx, v)}
                           >
-                            <SelectTrigger className="w-full h-8 text-xs">
+                            <SelectTrigger size="sm" className="w-full">
                               <SelectValue placeholder="Fatura..." />
                             </SelectTrigger>
                             <SelectContent>
@@ -1275,13 +1266,13 @@ export function OpenFinanceReviewQueue({
                         </>
                       ) : (
                         <>
-                          <Label className="text-[10px] text-muted-foreground">Situação</Label>
+                          <Label className="text-xs text-text-secondary">Situação</Label>
                           <Select
                             value={draft.txStatus}
                             disabled={!isEditable}
                             onValueChange={(v) => handleTxStatusToggle(tx, v as "paid" | "pending")}
                           >
-                            <SelectTrigger className="w-full h-8 text-xs">
+                            <SelectTrigger size="sm" className="w-full">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -1296,9 +1287,9 @@ export function OpenFinanceReviewQueue({
                 </div>
 
                 {/* Card Row 5: Footer meta + Thumb-friendly Action Buttons */}
-                <div className="space-y-2 pt-1.5 border-t border-white/[0.06]">
-                  <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-                    <span className="font-mono">
+                <div className="space-y-2 pt-2 border-t border-border/60">
+                  <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
+                    <span className="font-mono tabular-financial truncate">
                       Comp: {tx.competencyMonth} · Venc: {formatShortDateBr(tx.dueDate)}
                     </span>
                     {isCredit && (
@@ -1306,11 +1297,12 @@ export function OpenFinanceReviewQueue({
                         type="button"
                         disabled={!isEditable}
                         onClick={() => handleTxStatusToggle(tx, draft.txStatus === "paid" ? "pending" : "paid")}
-                        className={`rounded-md border px-1.5 py-0.5 text-[10px] transition-colors cursor-pointer ${
+                        className={cn(
+                          "rounded-md border px-2 py-0.5 text-xs font-medium transition-colors cursor-pointer shrink-0",
                           draft.txStatus === "paid"
-                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                            : "border-white/15 bg-white/[0.03] text-muted-foreground"
-                        }`}
+                            ? "border-income-border bg-income-soft text-income"
+                            : "border-border bg-surface-elevated text-text-secondary hover:text-foreground",
+                        )}
                       >
                         {draft.txStatus === "paid" ? "Pago" : "Pendente"}
                       </button>
@@ -1325,24 +1317,20 @@ export function OpenFinanceReviewQueue({
                         variant="outline"
                         onClick={() => void handleIgnoreIds([tx.id])}
                         disabled={isBusy}
-                        className="h-8 rounded-xl text-xs border-white/10 hover:bg-white/10 cursor-pointer"
                       >
-                        <Ban className="w-3.5 h-3.5 mr-1 text-amber-400" />
+                        <Ban className="size-3.5 text-warning" />
                         Ignorar
                       </Button>
 
                       <Button
                         type="button"
                         size="sm"
+                        variant="success"
                         onClick={() => void handleApproveSingle(tx)}
+                        isLoading={isApprovingThis}
                         disabled={isBusy}
-                        className="h-8 rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
                       >
-                        {isApprovingThis ? (
-                          <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
-                        ) : (
-                          <Check className="w-3.5 h-3.5 mr-1" />
-                        )}
+                        {!isApprovingThis && <Check className="size-3.5" />}
                         Aprovar
                       </Button>
                     </div>
@@ -1355,17 +1343,17 @@ export function OpenFinanceReviewQueue({
                       variant="outline"
                       onClick={() => void handleRestoreIds([tx.id])}
                       disabled={isBusy}
-                      className="w-full h-8 rounded-xl text-xs border-white/15 hover:bg-white/10 cursor-pointer"
+                      className="w-full"
                     >
-                      <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+                      <RotateCcw className="size-3.5" />
                       Restaurar para Pendentes
                     </Button>
                   )}
 
                   {tx.reviewStatus === "approved" && (
                     <div className="flex justify-end">
-                      <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-xs">
-                        <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                      <Badge variant="success" className="tabular-financial">
+                        <CheckCircle2 className="size-3.5" />
                         Importado {tx.approvedTransactionId ? `(#${tx.approvedTransactionId})` : ""}
                       </Badge>
                     </div>
@@ -1379,10 +1367,10 @@ export function OpenFinanceReviewQueue({
 
       {/* Ignore Before Cutoff Date Dialog */}
       <Dialog open={cutoffDialogOpen} onOpenChange={setCutoffDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl border-white/[0.12] bg-card/95">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <CalendarX className="w-5 h-5 text-amber-400" />
+              <CalendarX className="size-5 text-warning" />
               Ignorar lançamentos antigos
             </DialogTitle>
             <DialogDescription>
@@ -1394,19 +1382,20 @@ export function OpenFinanceReviewQueue({
 
           <div className="space-y-4 py-1">
             <div className="space-y-1.5">
-              <Label htmlFor="queue-cutoff-date">Ignorar lançamentos anteriores a:</Label>
-              <Input
+              <Label htmlFor="queue-cutoff-date" className="text-field-label">
+                Ignorar lançamentos anteriores a:
+              </Label>
+              <DatePicker
                 id="queue-cutoff-date"
-                type="date"
                 value={cutoffDate}
-                onChange={(e) => setCutoffDate(e.target.value)}
+                onChange={setCutoffDate}
                 disabled={isIgnoringBeforeDate}
               />
             </div>
 
             {!scopedTarget && connections.length > 0 && (
               <div className="space-y-1.5">
-                <Label>Instituição</Label>
+                <Label className="text-field-label">Instituição</Label>
                 <Select
                   value={cutoffConnectionId}
                   onValueChange={setCutoffConnectionId}
@@ -1427,7 +1416,7 @@ export function OpenFinanceReviewQueue({
               </div>
             )}
 
-            <div className="rounded-2xl border border-white/10 bg-black/30 p-3 text-xs text-muted-foreground">
+            <div className="surface-base rounded-2xl p-3 text-xs text-text-secondary tabular-financial">
               Serão ignorados <strong className="text-foreground">{cutoffMatchingItems.length}</strong>{" "}
               {cutoffMatchingItems.length === 1 ? "lançamento pendente" : "lançamentos pendentes"} com data {"<"}{" "}
               <span className="font-mono text-foreground">{formatDateBr(cutoffDate)}</span>.
@@ -1437,7 +1426,7 @@ export function OpenFinanceReviewQueue({
           <DialogFooter>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               onClick={() => setCutoffDialogOpen(false)}
               disabled={isIgnoringBeforeDate}
             >
@@ -1446,17 +1435,11 @@ export function OpenFinanceReviewQueue({
             <Button
               type="button"
               onClick={() => void handleConfirmIgnoreBeforeDate()}
+              isLoading={isIgnoringBeforeDate}
               disabled={isIgnoringBeforeDate || !cutoffDate || cutoffMatchingItems.length === 0}
-              className="bg-amber-600 hover:bg-amber-500 text-white font-semibold"
+              className="bg-warning text-warning-foreground hover:brightness-110 font-semibold"
             >
-              {isIgnoringBeforeDate ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Ignorando...
-                </>
-              ) : (
-                `Ignorar (${cutoffMatchingItems.length})`
-              )}
+              {isIgnoringBeforeDate ? "Ignorando..." : `Ignorar (${cutoffMatchingItems.length})`}
             </Button>
           </DialogFooter>
         </DialogContent>

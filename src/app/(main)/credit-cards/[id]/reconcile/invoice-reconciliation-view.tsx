@@ -10,12 +10,19 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import { DatePicker } from "@/components/ui/date-picker";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LoadingState } from "@/components/ui/loading-spinner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatCurrency } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -23,7 +30,6 @@ import {
   FileText,
   FileUp,
   Link2Off,
-  Loader2,
   Plus,
   Sparkles,
   Trash2,
@@ -62,8 +68,15 @@ interface InvoiceReconciliationViewProps {
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
 
-const formatCurrency = (value: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+function normalizeIsoDate(raw: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const parsed = new Date(`${raw}T00:00:00`);
+    if (!Number.isNaN(parsed.getTime())) {
+      return raw;
+    }
+  }
+  return "";
+}
 
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -325,15 +338,18 @@ export function InvoiceReconciliationView({
 
   if (step === "upload") {
     return (
-      <Card>
+      <Card variant="glass">
         <CardHeader>
-          <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-purple-400" />
+          <CardTitle className="text-section-title flex items-center gap-2">
+            <Sparkles className="size-5 text-primary" />
             Importar Fatura (CSV ou PDF)
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
           <div
+            role="button"
+            tabIndex={0}
+            aria-label="Área para envio de fatura em CSV ou PDF"
             onDragOver={(e) => {
               e.preventDefault();
               setIsDragging(true);
@@ -345,11 +361,18 @@ export function InvoiceReconciliationView({
               handleFileSelect(e.dataTransfer.files?.[0]);
             }}
             onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-xl p-10 sm:p-14 text-center cursor-pointer transition-colors ${
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+            className={cn(
+              "rounded-2xl border-2 border-dashed p-10 sm:p-14 text-center cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-200 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35",
               isDragging
-                ? "border-purple-500 bg-purple-500/10"
-                : "border-white/15 hover:border-purple-400/60 hover:bg-muted/30"
-            }`}
+                ? "border-primary bg-primary/10 shadow-[var(--shadow-aurora-glow)]"
+                : "surface-base border-border hover:border-primary/50 hover:bg-surface-elevated/45",
+            )}
           >
             <input
               ref={fileInputRef}
@@ -358,21 +381,24 @@ export function InvoiceReconciliationView({
               className="hidden"
               onChange={(e) => handleFileSelect(e.target.files?.[0])}
             />
-            <UploadCloud className="w-12 h-12 mx-auto mb-3 text-purple-400" />
-            <p className="font-medium text-base">Arraste sua fatura aqui ou clique para selecionar</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              Suporta arquivos <strong>.PDF</strong> ou <strong>.CSV</strong> de qualquer banco (máx. 10 MB)
+            <UploadCloud className="size-12 mx-auto mb-3 text-primary" />
+            <p className="font-medium text-base text-foreground">
+              Arraste sua fatura aqui ou clique para selecionar
+            </p>
+            <p className="text-subtitle mt-1">
+              Suporta arquivos <strong className="text-foreground">.PDF</strong> ou{" "}
+              <strong className="text-foreground">.CSV</strong> de qualquer banco (máx. 10 MB)
             </p>
 
             {selectedFile && (
-              <div className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-500/15 border border-purple-500/30 text-sm">
+              <div className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary/15 border border-primary/30 text-sm">
                 {selectedFile.name.toLowerCase().endsWith(".pdf") ? (
-                  <FileText className="w-4 h-4 text-purple-400" />
+                  <FileText className="size-4 text-primary shrink-0" />
                 ) : (
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+                  <FileSpreadsheet className="size-4 text-income shrink-0" />
                 )}
-                <span className="font-medium truncate max-w-[320px]">{selectedFile.name}</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="font-medium text-foreground truncate max-w-[320px]">{selectedFile.name}</span>
+                <span className="text-xs text-text-secondary tabular-financial">
                   ({(selectedFile.size / 1024).toFixed(0)} KB)
                 </span>
               </div>
@@ -382,19 +408,20 @@ export function InvoiceReconciliationView({
           {errorMessage && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              className="flex items-start gap-2.5 rounded-xl border border-expense-border bg-expense-soft px-4 py-3 text-sm text-expense"
             >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <AlertTriangle className="size-4 shrink-0 mt-0.5" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-            <p className="text-xs text-muted-foreground">
-              Total atual cadastrado nesta fatura no app: <strong>{formatCurrency(currentTotal)}</strong>
+            <p className="text-xs text-text-secondary tabular-financial">
+              Total atual cadastrado nesta fatura no app:{" "}
+              <strong className="text-foreground">{formatCurrency(currentTotal)}</strong>
             </p>
             <Button onClick={handleAnalyze} disabled={!selectedFile} size="lg" className="w-full sm:w-auto gap-2">
-              <FileUp className="w-4 h-4" />
+              <FileUp className="size-4" />
               Analisar Fatura com IA
             </Button>
           </div>
@@ -405,65 +432,76 @@ export function InvoiceReconciliationView({
 
   if (step === "analyzing") {
     return (
-      <Card>
-        <CardContent className="py-24 flex flex-col items-center justify-center text-center space-y-4">
-          <Loader2 className="w-12 h-12 animate-spin text-purple-400" />
-          <div>
-            <p className="text-lg font-semibold">Analisando fatura com IA...</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              Extraindo lançamentos e cruzando por valor e descrição com as despesas do app.
-            </p>
-          </div>
+      <Card variant="glass">
+        <CardContent className="py-16">
+          <LoadingState
+            variant="spinner"
+            size={36}
+            label="Analisando fatura com IA..."
+            description="Extraindo lançamentos e cruzando por valor e descrição com as despesas do app."
+          />
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-6">
       {/* Resumo Matemático em Tempo Real */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
+        <Card variant="glass" className="py-0">
           <CardContent className="p-4 space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Total na Fatura (Banco)</Label>
+            <Label htmlFor="reconcile-bank-total" className="text-field-label">
+              Total na Fatura (Banco)
+            </Label>
             <CurrencyInput
+              id="reconcile-bank-total"
               name="bankTotal"
               value={bankTotal}
               onValueChange={setBankTotal}
-              className="h-9 text-base font-bold"
+              className="text-base font-bold"
             />
           </CardContent>
         </Card>
 
-        <Card>
+        <Card variant="glass" className="py-0">
           <CardContent className="p-4 space-y-1.5">
-            <p className="text-xs text-muted-foreground">Total Atual no App</p>
-            <p className="text-xl font-bold pt-1">{formatCurrency(appTotal)}</p>
+            <p className="text-field-label">Total Atual no App</p>
+            <p className="text-metric-sm text-foreground tabular-financial pt-1">{formatCurrency(appTotal)}</p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card variant="glass" className="py-0">
           <CardContent className="p-4 space-y-1.5">
-            <p className="text-xs text-muted-foreground">Total Pós-Conciliação</p>
-            <p className="text-xl font-bold pt-0.5">{formatCurrency(projectedAppTotal)}</p>
-            <p className="text-xs text-muted-foreground">
-              +{formatCurrency(selectedAddTotal)} / -{formatCurrency(selectedRemoveTotal)}
+            <p className="text-field-label">Total Pós-Conciliação</p>
+            <p className="text-metric-sm text-foreground tabular-financial pt-0.5">
+              {formatCurrency(projectedAppTotal)}
+            </p>
+            <p className="text-xs text-text-secondary tabular-financial">
+              <span className="text-income">+{formatCurrency(selectedAddTotal)}</span> /{" "}
+              <span className="text-expense">-{formatCurrency(selectedRemoveTotal)}</span>
             </p>
           </CardContent>
         </Card>
 
-        <Card className={isBalanced ? "border-emerald-500/40 bg-emerald-500/5" : "border-amber-500/40 bg-amber-500/5"}>
+        <Card
+          variant="glass"
+          className={cn(
+            "py-0",
+            isBalanced ? "border-income-border bg-income-soft" : "border-warning-border bg-warning-soft",
+          )}
+        >
           <CardContent className="p-4 space-y-2">
-            <p className="text-xs text-muted-foreground">Diferença Restante</p>
+            <p className="text-field-label">Diferença Restante</p>
             <div>
               {isBalanced ? (
-                <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 gap-1.5 text-sm py-1 px-2.5">
-                  <CheckCircle2 className="w-4 h-4" />
+                <Badge variant="success" className="tabular-financial h-auto py-1 px-2.5 text-sm gap-1.5">
+                  <CheckCircle2 className="size-4" />
                   R$ 0,00 — Batendo!
                 </Badge>
               ) : (
-                <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/30 gap-1.5 text-sm py-1 px-2.5">
-                  <AlertTriangle className="w-4 h-4" />
+                <Badge variant="warning" className="tabular-financial h-auto py-1 px-2.5 text-sm gap-1.5">
+                  <AlertTriangle className="size-4" />
                   {remainingDiff > 0 ? `+${formatCurrency(remainingDiff)}` : formatCurrency(remainingDiff)}
                 </Badge>
               )}
@@ -474,35 +512,39 @@ export function InvoiceReconciliationView({
 
       {/* Abas do Grid */}
       <Tabs defaultValue="adjustments" className="space-y-4">
-        <TabsList className="grid w-full max-w-md grid-cols-2">
-          <TabsTrigger value="adjustments">
+        <TabsList variant="glass" className="grid w-full max-w-md grid-cols-2">
+          <TabsTrigger value="adjustments" className="tabular-financial">
             Sugestões de Ajuste ({addRows.length + removeRows.length})
           </TabsTrigger>
-          <TabsTrigger value="matched">Conciliados pela IA ({matchedRows.length})</TabsTrigger>
+          <TabsTrigger value="matched" className="tabular-financial">
+            Conciliados pela IA ({matchedRows.length})
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="adjustments" className="space-y-6">
           {/* Faltam no App (Adições) */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-              <CardTitle className="text-base text-emerald-400">
+          <Card variant="glass">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3 flex-wrap">
+              <CardTitle className="text-section-title text-income tabular-financial">
                 Faltam no App — Sugestões de Adição ({addRows.length})
               </CardTitle>
-              <Button variant="outline" size="sm" onClick={handleAddManualRow} className="gap-1.5">
-                <Plus className="w-4 h-4" />
+              <Button type="button" variant="outline" size="sm" onClick={handleAddManualRow} className="gap-1.5">
+                <Plus className="size-4" />
                 Adicionar linha
               </Button>
             </CardHeader>
             <CardContent>
               {addRows.length === 0 ? (
-                <p className="text-sm text-muted-foreground p-6 border border-dashed rounded-lg text-center">
-                  Nenhuma despesa faltando no app.
-                </p>
+                <EmptyState
+                  title="Nenhuma despesa faltando no app."
+                  surface="transparent"
+                  size="sm"
+                />
               ) : (
-                <div className="border rounded-lg overflow-x-auto">
+                <div className="surface-base rounded-2xl overflow-hidden">
                   <Table>
-                    <TableHeader>
-                      <TableRow>
+                    <TableHeader className="bg-surface-elevated/55">
+                      <TableRow className="hover:bg-transparent">
                         <TableHead className="w-10"></TableHead>
                         <TableHead className="min-w-[240px]">Descrição</TableHead>
                         <TableHead className="w-[155px]">Data</TableHead>
@@ -517,39 +559,37 @@ export function InvoiceReconciliationView({
                         const selectedCat = expenseCategories.find((c) => c.id === row.suggestedCategoryId);
                         const subs = selectedCat?.subcategories ?? [];
                         return (
-                          <TableRow key={row.tempId} className={!row.selected ? "opacity-50" : undefined}>
+                          <TableRow key={row.tempId} className={cn(!row.selected && "opacity-55")}>
                             <TableCell>
-                              <input
-                                type="checkbox"
+                              <Checkbox
                                 checked={row.selected}
-                                onChange={(e) => handleUpdateAddRow(row.tempId, "selected", e.target.checked)}
-                                className="h-4 w-4 accent-purple-500 cursor-pointer"
+                                onCheckedChange={(checked) => handleUpdateAddRow(row.tempId, "selected", checked === true)}
+                                aria-label={`Selecionar ${row.description}`}
                               />
                             </TableCell>
-                            <TableCell className="space-y-1">
+                            <TableCell className="space-y-1 whitespace-normal">
                               <Input
                                 value={row.description}
+                                inputSize="sm"
                                 onChange={(e) => handleUpdateAddRow(row.tempId, "description", e.target.value)}
-                                className="h-9 text-sm"
                               />
-                              <p className="text-xs text-muted-foreground" title={row.reason}>
+                              <p className="text-xs text-text-secondary line-clamp-2" title={row.reason}>
                                 {row.reason}
                               </p>
                             </TableCell>
                             <TableCell>
-                              <Input
-                                type="date"
-                                value={row.date}
-                                onChange={(e) => handleUpdateAddRow(row.tempId, "date", e.target.value)}
-                                className="h-9 text-sm"
+                              <DatePicker
+                                value={normalizeIsoDate(row.date)}
+                                onChange={(val) => handleUpdateAddRow(row.tempId, "date", val)}
+                                className="h-8 rounded-lg px-2.5 text-xs w-[142px]"
                               />
                             </TableCell>
                             <TableCell>
                               <CurrencyInput
                                 name={`amount-${row.tempId}`}
                                 value={row.amount}
+                                inputSize="sm"
                                 onValueChange={(val) => handleUpdateAddRow(row.tempId, "amount", val)}
-                                className="h-9 text-sm"
                               />
                             </TableCell>
                             <TableCell>
@@ -563,7 +603,7 @@ export function InvoiceReconciliationView({
                                   )
                                 }
                               >
-                                <SelectTrigger className="h-9 text-sm">
+                                <SelectTrigger size="sm" className="w-full">
                                   <SelectValue placeholder="Categoria" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -588,7 +628,7 @@ export function InvoiceReconciliationView({
                                 }
                                 disabled={subs.length === 0}
                               >
-                                <SelectTrigger className="h-9 text-sm">
+                                <SelectTrigger size="sm" className="w-full">
                                   <SelectValue placeholder="Subcategoria" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -602,14 +642,17 @@ export function InvoiceReconciliationView({
                               </Select>
                             </TableCell>
                             <TableCell>
-                              <Button
+                              <IconButton
+                                type="button"
                                 variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-muted-foreground hover:text-red-400"
+                                size="sm"
+                                aria-label={`Remover linha ${row.description}`}
+                                tooltip="Remover linha"
+                                className="text-text-secondary hover:text-expense hover:bg-expense-soft"
                                 onClick={() => handleDeleteAddRow(row.tempId)}
                               >
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
+                                <Trash2 className="size-4" />
+                              </IconButton>
                             </TableCell>
                           </TableRow>
                         );
@@ -622,22 +665,24 @@ export function InvoiceReconciliationView({
           </Card>
 
           {/* Sobrando no App (Remoções) */}
-          <Card>
+          <Card variant="glass">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base text-rose-400">
+              <CardTitle className="text-section-title text-expense tabular-financial">
                 Sobrando no App — Sugestões de Remoção ({removeRows.length})
               </CardTitle>
             </CardHeader>
             <CardContent>
               {removeRows.length === 0 ? (
-                <p className="text-sm text-muted-foreground p-6 border border-dashed rounded-lg text-center">
-                  Nenhuma despesa extra identificada no app.
-                </p>
+                <EmptyState
+                  title="Nenhuma despesa extra identificada no app."
+                  surface="transparent"
+                  size="sm"
+                />
               ) : (
-                <div className="border rounded-lg overflow-x-auto">
+                <div className="surface-base rounded-2xl overflow-hidden">
                   <Table>
-                    <TableHeader>
-                      <TableRow>
+                    <TableHeader className="bg-surface-elevated/55">
+                      <TableRow className="hover:bg-transparent">
                         <TableHead className="w-10"></TableHead>
                         <TableHead className="min-w-[220px]">Descrição no App</TableHead>
                         <TableHead className="w-[120px]">Data</TableHead>
@@ -647,38 +692,37 @@ export function InvoiceReconciliationView({
                     </TableHeader>
                     <TableBody>
                       {removeRows.map((row) => (
-                        <TableRow key={row.appTransactionId} className={!row.selected ? "opacity-50" : undefined}>
+                        <TableRow key={row.appTransactionId} className={cn(!row.selected && "opacity-55")}>
                           <TableCell>
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               checked={row.selected}
-                              onChange={(e) =>
+                              onCheckedChange={(checked) =>
                                 setRemoveRows((prev) =>
                                   prev.map((r) =>
                                     r.appTransactionId === row.appTransactionId
-                                      ? { ...r, selected: e.target.checked }
+                                      ? { ...r, selected: checked === true }
                                       : r,
                                   ),
                                 )
                               }
-                              className="h-4 w-4 accent-rose-500 cursor-pointer"
+                              aria-label={`Selecionar remoção de ${row.appDescription}`}
                             />
                           </TableCell>
-                          <TableCell className="text-sm font-medium">
-                            <div className="flex items-center gap-2">
-                              <span>{row.appDescription}</span>
+                          <TableCell className="text-sm font-medium whitespace-normal">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-foreground">{row.appDescription}</span>
                               {row.installmentInfo && (
-                                <Badge variant="outline" className="text-xs">
+                                <Badge variant="secondary" className="tabular-financial">
                                   Parc. {row.installmentInfo}
                                 </Badge>
                               )}
                             </div>
                           </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">{row.appDate}</TableCell>
-                          <TableCell className="text-sm font-semibold text-rose-400">
+                          <TableCell className="tabular-financial text-sm text-text-secondary">{row.appDate}</TableCell>
+                          <TableCell className="tabular-financial text-sm font-semibold text-expense">
                             {formatCurrency(row.appAmount)}
                           </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">{row.reason}</TableCell>
+                          <TableCell className="text-sm text-text-secondary whitespace-normal">{row.reason}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -690,17 +734,19 @@ export function InvoiceReconciliationView({
         </TabsContent>
 
         <TabsContent value="matched">
-          <Card>
+          <Card variant="glass">
             <CardContent className="pt-6">
               {matchedRows.length === 0 ? (
-                <p className="text-sm text-muted-foreground p-8 border border-dashed rounded-lg text-center">
-                  Nenhum lançamento conciliado automaticamente.
-                </p>
+                <EmptyState
+                  title="Nenhum lançamento conciliado automaticamente."
+                  surface="transparent"
+                  size="sm"
+                />
               ) : (
-                <div className="border rounded-lg overflow-x-auto">
+                <div className="surface-base rounded-2xl overflow-hidden">
                   <Table>
-                    <TableHeader>
-                      <TableRow>
+                    <TableHeader className="bg-surface-elevated/55">
+                      <TableRow className="hover:bg-transparent">
                         <TableHead>Lançamento no Banco</TableHead>
                         <TableHead>Lançamento no App</TableHead>
                         <TableHead>Valor</TableHead>
@@ -711,29 +757,30 @@ export function InvoiceReconciliationView({
                     <TableBody>
                       {matchedRows.map((item) => (
                         <TableRow key={item.appTransactionId}>
-                          <TableCell className="text-sm">
-                            <div className="font-medium">{item.bankDescription}</div>
-                            <div className="text-xs text-muted-foreground">{item.bankDate}</div>
+                          <TableCell className="text-sm whitespace-normal">
+                            <div className="font-medium text-foreground">{item.bankDescription}</div>
+                            <div className="text-xs text-text-secondary tabular-financial">{item.bankDate}</div>
                           </TableCell>
-                          <TableCell className="text-sm">
-                            <div className="font-medium">{item.appDescription}</div>
-                            <div className="text-xs text-muted-foreground">{item.appDate}</div>
+                          <TableCell className="text-sm whitespace-normal">
+                            <div className="font-medium text-foreground">{item.appDescription}</div>
+                            <div className="text-xs text-text-secondary tabular-financial">{item.appDate}</div>
                           </TableCell>
-                          <TableCell className="text-sm font-semibold">
+                          <TableCell className="tabular-financial text-sm font-semibold text-foreground">
                             {formatCurrency(item.bankAmount)}
                             {Math.abs(item.bankAmount - item.appAmount) >= 0.01 && (
-                              <div className="text-xs text-amber-400">App: {formatCurrency(item.appAmount)}</div>
+                              <div className="text-xs text-warning tabular-financial">
+                                App: {formatCurrency(item.appAmount)}
+                              </div>
                             )}
                           </TableCell>
-                          <TableCell className="text-sm space-y-1">
+                          <TableCell className="text-sm space-y-1 whitespace-normal">
                             <Badge
-                              variant="outline"
-                              className={
+                              variant={
                                 item.confidence === "high"
-                                  ? "border-emerald-500/40 text-emerald-400"
+                                  ? "success"
                                   : item.confidence === "medium"
-                                    ? "border-amber-500/40 text-amber-300"
-                                    : "border-rose-500/40 text-rose-400"
+                                    ? "warning"
+                                    : "expense"
                               }
                             >
                               {item.confidence === "high"
@@ -742,16 +789,17 @@ export function InvoiceReconciliationView({
                                   ? "Média"
                                   : "Baixa"}
                             </Badge>
-                            <p className="text-xs text-muted-foreground">{item.reason}</p>
+                            <p className="text-xs text-text-secondary">{item.reason}</p>
                           </TableCell>
                           <TableCell>
                             <Button
+                              type="button"
                               variant="ghost"
                               size="sm"
-                              className="gap-1.5 text-muted-foreground hover:text-amber-400"
+                              className="gap-1.5 text-text-secondary hover:text-warning hover:bg-warning-soft"
                               onClick={() => handleUnlinkMatched(item)}
                             >
-                              <Link2Off className="w-4 h-4" />
+                              <Link2Off className="size-4" />
                               Desvincular
                             </Button>
                           </TableCell>
@@ -767,15 +815,17 @@ export function InvoiceReconciliationView({
       </Tabs>
 
       {/* Barra de Ação */}
-      <Card>
+      <Card variant="glass" className="py-0">
         <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3 text-sm">
-            <Label className="text-muted-foreground whitespace-nowrap">Status das novas despesas:</Label>
+            <Label htmlFor="reconcile-default-status" className="text-field-label whitespace-nowrap">
+              Status das novas despesas:
+            </Label>
             <Select
               value={defaultStatus}
               onValueChange={(val) => setDefaultStatus(val === "paid" ? "paid" : "pending")}
             >
-              <SelectTrigger className="h-9 w-[140px]">
+              <SelectTrigger id="reconcile-default-status" size="sm" className="w-[140px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -786,16 +836,19 @@ export function InvoiceReconciliationView({
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <Button variant="outline" onClick={() => setStep("upload")} disabled={isApplying}>
+            <Button type="button" variant="outline" onClick={() => setStep("upload")} disabled={isApplying}>
               Trocar Arquivo
             </Button>
             <Button
+              type="button"
               onClick={handleApply}
+              isLoading={isApplying}
               disabled={isApplying || (selectedAddCount === 0 && selectedRemoveCount === 0)}
-              className="gap-2"
+              className="gap-2 tabular-financial"
             >
-              {isApplying && <Loader2 className="w-4 h-4 animate-spin" />}
-              Aplicar Conciliação ({selectedAddCount} + / {selectedRemoveCount} -)
+              {isApplying
+                ? "Aplicando..."
+                : `Aplicar Conciliação (${selectedAddCount} + / ${selectedRemoveCount} -)`}
             </Button>
           </div>
         </CardContent>

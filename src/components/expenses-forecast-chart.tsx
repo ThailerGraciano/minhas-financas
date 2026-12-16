@@ -1,24 +1,32 @@
 "use client";
 
+import {
+  CHART_AXIS_TICK_STYLE,
+  CHART_GRID_PROPS,
+  CHART_SEMANTIC_COLORS,
+  CHART_TOOLTIP_CURSOR,
+  ChartEmptyState,
+} from "@/components/charts/chart-theme";
 import { Badge } from "@/components/ui/badge";
-import { ChartConfig, ChartContainer } from "@/components/ui/chart";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MASKED_CURRENCY, formatCompactCurrency, formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import * as React from "react";
-import { Area, AreaChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
 
 const chartConfig = {
   Parcelas: {
     label: "Parcelas",
-    color: "#3b82f6", // blue
+    color: CHART_SEMANTIC_COLORS.installment,
   },
   Fixas: {
     label: "Fixas",
-    color: "#eab308", // yellow
+    color: CHART_SEMANTIC_COLORS.fixed,
   },
   Variáveis: {
     label: "Variáveis",
-    color: "#22c55e", // green
+    color: CHART_SEMANTIC_COLORS.variable,
   },
 } satisfies ChartConfig;
 
@@ -42,26 +50,14 @@ type CustomTooltipProps = {
 const CustomTooltip = ({ active, payload, label, hoveredKey, showBalance = true }: CustomTooltipProps) => {
   if (active && payload && payload.length) {
     const isFuture = Boolean(payload[0]?.payload?.isFuture);
-    const formatCurrency = (val: number) => {
-      if (!showBalance) return "••••••";
-      return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
-    };
-
+    const displayAmount = (val: number) => (showBalance ? formatCurrency(val) : MASKED_CURRENCY);
     const totalVal = payload.reduce((acc, curr) => acc + (Number(curr.value) || 0), 0);
 
     return (
-      <div className="bg-popover border border-white/10 text-popover-foreground rounded-2xl shadow-xl p-3 min-w-[210px] space-y-2">
-        <div className="font-semibold text-xs border-b border-white/5 pb-1.5 flex justify-between items-center">
-          <span>{label}</span>
-          <Badge
-            variant="outline"
-            className={cn(
-              "text-[10px] font-semibold px-2 py-0.5 rounded-full border",
-              isFuture
-                ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
-                : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-            )}
-          >
+      <div className="surface-glass-elevated min-w-[215px] space-y-2 rounded-2xl p-3 text-xs text-popover-foreground">
+        <div className="flex items-center justify-between border-b border-border/60 pb-1.5 font-semibold">
+          <span className="text-foreground">{label}</span>
+          <Badge variant={isFuture ? "info" : "success"} className="h-5 px-2 text-xs">
             {isFuture ? "Previsão" : "Realizado"}
           </Badge>
         </div>
@@ -70,26 +66,27 @@ const CustomTooltip = ({ active, payload, label, hoveredKey, showBalance = true 
           {payload.map((entry: TooltipPayload, index: number) => {
             const isHovered = hoveredKey === entry.dataKey;
             const isDimmed = hoveredKey && !isHovered;
-            const percent = totalVal > 0 ? ((Number(entry.value) / totalVal) * 100).toFixed(0) : 0;
+            const percent = totalVal > 0 ? Math.round((Number(entry.value) / totalVal) * 100) : 0;
 
             return (
               <div
                 key={index}
-                className={`flex items-center justify-between text-xs transition-opacity duration-200 ${
-                  isDimmed ? "opacity-30" : "opacity-100"
-                }`}
+                className={cn(
+                  "flex items-center justify-between gap-3 text-xs transition-opacity duration-150",
+                  isDimmed ? "opacity-35" : "opacity-100",
+                )}
               >
                 <div className="flex items-center gap-2">
-                  <div
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                  <span
+                    className="size-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: entry.color || entry.fill }}
                   />
-                  <span className={`font-medium ${isHovered ? "text-foreground" : "text-muted-foreground"}`}>
+                  <span className={cn("font-medium", isHovered ? "text-foreground" : "text-text-secondary")}>
                     {entry.dataKey}:
                   </span>
                 </div>
-                <span className="font-bold ml-2">
-                  {formatCurrency(Number(entry.value))} {payload.length > 1 ? `(${percent}%)` : ""}
+                <span className="tabular-financial font-bold text-foreground">
+                  {displayAmount(Number(entry.value))} {payload.length > 1 ? `(${percent}%)` : ""}
                 </span>
               </div>
             );
@@ -97,9 +94,9 @@ const CustomTooltip = ({ active, payload, label, hoveredKey, showBalance = true 
         </div>
 
         {payload.length > 1 && (
-          <div className="border-t border-white/5 pt-1.5 flex justify-between text-xs font-bold">
+          <div className="flex justify-between border-t border-border/60 pt-1.5 text-xs font-bold">
             <span>Total:</span>
-            <span className="text-primary">{formatCurrency(totalVal)}</span>
+            <span className="tabular-financial text-primary">{displayAmount(totalVal)}</span>
           </div>
         )}
       </div>
@@ -120,9 +117,10 @@ export function ExpensesForecastChart({
 
   if (data.length === 0) {
     return (
-      <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground border border-dashed rounded-lg">
-        Nenhum dado disponível.
-      </div>
+      <ChartEmptyState
+        title="Sem previsão de gastos"
+        description="Não há despesas lançadas ou projetadas no intervalo."
+      />
     );
   }
 
@@ -130,7 +128,6 @@ export function ExpensesForecastChart({
   const keys = activeTab === "todas" ? allKeys : [activeTab];
   const isStacked = activeTab === "todas";
 
-  // Identifica o ponto de junção "Hoje" (último mês não futuro)
   const currentMonthPoint = data.find((d, idx) => {
     const next = data[idx + 1];
     return !d.isFuture && (next ? Boolean(next.isFuture) : true);
@@ -139,87 +136,80 @@ export function ExpensesForecastChart({
 
   const formatCompact = (val: number) => {
     if (!showBalance) return "••••";
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(val);
+    return formatCompactCurrency(val);
   };
 
   return (
-    <div className="flex flex-col space-y-6">
+    <div className="flex flex-col space-y-5">
       <Tabs defaultValue="todas" value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-4 rounded-full p-1 bg-white/5">
-          <TabsTrigger
-            value="todas"
-            className="rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-xs"
-          >
+        <TabsList variant="pills" className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
+          <TabsTrigger value="todas" className="text-xs">
             Todas
           </TabsTrigger>
-          <TabsTrigger
-            value="Fixas"
-            className="rounded-full data-[state=active]:bg-[#eab308] data-[state=active]:text-white text-xs"
-          >
+          <TabsTrigger value="Fixas" className="text-xs">
+            <span className="size-2 rounded-full bg-warning" />
             Fixas
           </TabsTrigger>
-          <TabsTrigger
-            value="Parcelas"
-            className="rounded-full data-[state=active]:bg-[#3b82f6] data-[state=active]:text-white text-xs"
-          >
+          <TabsTrigger value="Parcelas" className="text-xs">
+            <span className="size-2 rounded-full bg-info" />
             Parcelas
           </TabsTrigger>
-          <TabsTrigger
-            value="Variáveis"
-            className="rounded-full data-[state=active]:bg-[#22c55e] data-[state=active]:text-white text-xs"
-          >
+          <TabsTrigger value="Variáveis" className="text-xs">
+            <span className="size-2 rounded-full bg-income" />
             Variáveis
           </TabsTrigger>
         </TabsList>
       </Tabs>
 
-      <ChartContainer config={chartConfig} className="min-h-[350px] w-full">
-        <AreaChart accessibilityLayer data={data} margin={{ top: 20, right: 16, left: -16, bottom: 0 }}>
+      <ChartContainer config={chartConfig} className="h-[280px] sm:h-[320px] w-full aspect-auto">
+        <AreaChart accessibilityLayer data={data} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
           <defs>
             {keys.map((key, index) => {
               const color = chartConfig[key as keyof typeof chartConfig]?.color;
               return (
                 <linearGradient key={key} id={`fill-forecast-${index}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={color} stopOpacity={0.6} />
-                  <stop offset="95%" stopColor={color} stopOpacity={0.05} />
+                  <stop offset="5%" stopColor={color} stopOpacity={0.35} />
+                  <stop offset="95%" stopColor={color} stopOpacity={0.02} />
                 </linearGradient>
               );
             })}
           </defs>
 
-          <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
+          <CartesianGrid {...CHART_GRID_PROPS} />
 
-          <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} className="text-xs" />
+          <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} tick={CHART_AXIS_TICK_STYLE} />
 
-          <YAxis tickLine={false} axisLine={false} tickFormatter={formatCompact} className="text-xs" width={75} />
+          <YAxis
+            tickLine={false}
+            axisLine={false}
+            tickFormatter={formatCompact}
+            tick={CHART_AXIS_TICK_STYLE}
+            width={74}
+          />
 
-          {/* Marcação "Hoje" separando histórico e projeção */}
           {currentMonthLabel && (
             <ReferenceLine
               x={currentMonthLabel}
-              stroke="var(--muted-foreground)"
+              stroke="var(--chart-axis)"
               strokeDasharray="4 4"
               strokeWidth={1}
               label={{
                 value: "Hoje",
                 position: "insideTopRight",
-                fontSize: 11,
-                fill: "var(--muted-foreground)",
+                fontSize: 12,
+                fill: "var(--chart-label)",
                 dy: -4,
               }}
             />
           )}
 
-          <Tooltip content={<CustomTooltip hoveredKey={hoveredKey} showBalance={showBalance} />} />
+          <ChartTooltip
+            cursor={CHART_TOOLTIP_CURSOR}
+            content={<CustomTooltip hoveredKey={hoveredKey} showBalance={showBalance} />}
+          />
 
           {isStacked
-            ? // Composição Empilhada quando "Todas" selecionado
-              keys.map((key, index) => {
+            ? keys.map((key, index) => {
                 const color = chartConfig[key as keyof typeof chartConfig]?.color;
                 return (
                   <Area
@@ -238,8 +228,7 @@ export function ExpensesForecastChart({
                   />
                 );
               })
-            : // Evolução destacada quando categoria individual selecionada
-              keys.map((key, index) => {
+            : keys.map((key, index) => {
                 const color = chartConfig[key as keyof typeof chartConfig]?.color;
                 return (
                   <Area
@@ -247,7 +236,7 @@ export function ExpensesForecastChart({
                     type="monotone"
                     dataKey={key}
                     stroke={color}
-                    strokeWidth={3.5}
+                    strokeWidth={3}
                     fill={`url(#fill-forecast-${index})`}
                     dot={{ r: 3, fill: color }}
                     activeDot={{ r: 6, fill: color, stroke: "var(--background)", strokeWidth: 2 }}
@@ -258,17 +247,17 @@ export function ExpensesForecastChart({
         </AreaChart>
       </ChartContainer>
 
-      <div className="flex items-center justify-center gap-6 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-text-secondary">
         <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-[#eab308]" />
+          <span className="size-2.5 rounded-full bg-warning" />
           <span>Fixas</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-[#22c55e]" />
+          <span className="size-2.5 rounded-full bg-income" />
           <span>Variáveis</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-[#3b82f6]" />
+          <span className="size-2.5 rounded-full bg-info" />
           <span>Parceladas</span>
         </div>
       </div>

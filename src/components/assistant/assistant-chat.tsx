@@ -1,7 +1,12 @@
 "use client";
 
 import { useAssistant } from "@/components/assistant/assistant-context";
-import { Bot, Loader2, Send, Sparkles, User, Wrench } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { GlassCard } from "@/components/ui/glass-card";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { Bot, Send, Sparkles, User, Wrench } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 
 const QUICK_PROMPTS = [
@@ -40,22 +45,23 @@ export function AssistantChat({ compact = false }: AssistantChatProps) {
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center py-8 px-2">
-            <div className="w-12 h-12 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center mb-4">
-              <Sparkles className="w-6 h-6 text-primary" />
+            <div className="size-12 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center mb-4 shadow-[var(--shadow-aurora-glow)]">
+              <Sparkles className="size-6 text-primary" />
             </div>
-            <h3 className="text-base font-semibold mb-1">Assistente Minhas Finanças</h3>
-            <p className="text-xs text-muted-foreground max-w-xs mb-6">
+            <h3 className="text-section-title text-foreground mb-1">Assistente Minhas Finanças</h3>
+            <p className="text-xs text-text-secondary max-w-xs mb-6 leading-relaxed">
               Pergunte sobre saldos, faturas de cartão, competência atual ou busque lançamentos reais do seu banco.
             </p>
-            <div className={`grid gap-2 w-full ${compact ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2 max-w-lg"}`}>
+            <div className={`grid gap-2.5 w-full ${compact ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2 max-w-lg"}`}>
               {QUICK_PROMPTS.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
                   onClick={() => void sendMessage(prompt)}
-                  className="text-left text-xs p-3 rounded-xl border border-border/60 bg-card/50 hover:bg-accent/50 hover:border-primary/40 transition-colors"
+                  className="surface-glass-interactive relative overflow-hidden rounded-2xl p-3.5 sm:p-4 w-full text-left text-xs text-foreground cursor-pointer transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/35"
                 >
-                  {prompt}
+                  <div className="glass-rim-top" aria-hidden="true" />
+                  <span className="relative z-10">{prompt}</span>
                 </button>
               ))}
             </div>
@@ -69,37 +75,38 @@ export function AssistantChat({ compact = false }: AssistantChatProps) {
                 className={`flex gap-3 ${isUser ? "justify-end" : "justify-start"}`}
               >
                 {!isUser && (
-                  <div className="w-7 h-7 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0 mt-0.5">
-                    <Bot className="w-4 h-4 text-primary" />
+                  <div className="size-7 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0 mt-0.5">
+                    <Bot className="size-4 text-primary" />
                   </div>
                 )}
                 <div
                   className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap leading-relaxed ${
                     isUser
-                      ? "bg-primary text-primary-foreground rounded-tr-sm"
+                      ? "bg-primary/18 border border-glass-border-interactive text-foreground rounded-tr-sm shadow-[var(--shadow-elevation-1)]"
                       : msg.isError
-                        ? "bg-destructive/10 border border-destructive/40 text-destructive rounded-tl-sm"
-                        : "bg-card border border-border/60 text-foreground rounded-tl-sm"
+                        ? "bg-expense-soft border border-expense-border text-expense rounded-tl-sm"
+                        : "surface-base text-foreground rounded-tl-sm"
                   }`}
                 >
                   {msg.text}
                   {msg.toolsUsed && msg.toolsUsed.length > 0 && (
-                    <div className="mt-2 pt-2 border-t border-border/40 flex flex-wrap gap-1.5">
+                    <div className="mt-2.5 pt-2 border-t border-glass-border flex flex-wrap gap-1.5">
                       {msg.toolsUsed.map((tool) => (
-                        <span
+                        <Badge
                           key={tool}
-                          className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground"
+                          variant="glass"
+                          className="h-5 px-2 text-xs font-mono gap-1 text-text-secondary"
                         >
-                          <Wrench className="w-2.5 h-2.5" />
+                          <Wrench className="size-2.5 text-aurora-mint" />
                           {tool}
-                        </span>
+                        </Badge>
                       ))}
                     </div>
                   )}
                 </div>
                 {isUser && (
-                  <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center shrink-0 mt-0.5">
-                    <User className="w-4 h-4 text-muted-foreground" />
+                  <div className="size-7 rounded-lg surface-base flex items-center justify-center shrink-0 mt-0.5">
+                    <User className="size-4 text-text-secondary" />
                   </div>
                 )}
               </div>
@@ -109,13 +116,13 @@ export function AssistantChat({ compact = false }: AssistantChatProps) {
 
         {isLoading && (
           <div className="flex gap-3 justify-start">
-            <div className="w-7 h-7 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0">
-              <Bot className="w-4 h-4 text-primary" />
+            <div className="size-7 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0">
+              <Bot className="size-4 text-primary" />
             </div>
-            <div className="rounded-2xl rounded-tl-sm px-4 py-3 bg-card border border-border/60 flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
-              Consultando seus dados...
-            </div>
+            <GlassCard level="base" padding="none" className="rounded-2xl rounded-tl-sm px-4 py-3 flex items-center gap-2 text-xs text-text-secondary">
+              <LoadingSpinner size={14} />
+              <span>Consultando seus dados...</span>
+            </GlassCard>
           </div>
         )}
         <div ref={messagesEndRef} />
@@ -124,24 +131,25 @@ export function AssistantChat({ compact = false }: AssistantChatProps) {
       {/* Input */}
       <form
         onSubmit={handleSubmit}
-        className="p-3 border-t border-border/60 bg-background/95 flex items-center gap-2"
+        className="p-3 border-t border-glass-border bg-surface/80 flex items-center gap-2"
       >
-        <input
+        <Input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Pergunte sobre suas finanças..."
           disabled={isLoading}
-          className="flex-1 bg-muted/50 border border-border/60 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50"
+          className="flex-1"
         />
-        <button
+        <IconButton
           type="submit"
+          variant="default"
           disabled={!input.trim() || isLoading}
-          className="p-2.5 rounded-xl bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40 transition-opacity shrink-0"
           aria-label="Enviar mensagem"
+          tooltip="Enviar"
         >
-          <Send className="w-4 h-4" />
-        </button>
+          <Send className="size-4" />
+        </IconButton>
       </form>
     </div>
   );

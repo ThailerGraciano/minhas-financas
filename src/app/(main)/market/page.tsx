@@ -13,9 +13,5 @@ export default async function MarketPage() {
 
   const initialData = await getMarketFullData(currentMonth);
 
-  return (
-    <div className="container mx-auto px-0 py-4 md:p-8 space-y-6">
-      <MarketClientPage closingDay={settingsData.closingDay} initialData={initialData} />
-    </div>
-  );
+  return <MarketClientPage closingDay={settingsData.closingDay} initialData={initialData} />;
 }

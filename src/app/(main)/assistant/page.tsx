@@ -2,6 +2,12 @@
 
 import { AssistantChat } from "@/components/assistant/assistant-chat";
 import { useAssistant } from "@/components/assistant/assistant-context";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { GlassCard } from "@/components/ui/glass-card";
+import { IconButton } from "@/components/ui/icon-button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { Bot, MessageSquare, MessageSquarePlus, Trash2 } from "lucide-react";
 
 export default function AssistantPage() {
@@ -14,100 +20,139 @@ export default function AssistantPage() {
   } = useAssistant();
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8rem)] md:h-[calc(100vh-5rem)] border border-border/60 rounded-2xl overflow-hidden bg-background/90">
-      {/* Topbar */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border/60 bg-card/40">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center">
-            <Bot className="w-4 h-4 text-primary" />
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/14 text-primary shadow-[var(--shadow-aurora-glow)]">
+            <Bot className="size-5" />
           </div>
-          <div>
-            <h1 className="text-sm font-semibold">Assistente Financeiro</h1>
-            <p className="text-[11px] text-muted-foreground">
-              Conectado aos seus dados reais via Gemini
-            </p>
+          <div className="min-w-0">
+            <h1 className="text-page-title text-foreground truncate">Assistente Financeiro</h1>
+            <p className="text-subtitle truncate">Conectado aos seus dados reais via Gemini</p>
           </div>
         </div>
-        <button
+
+        <Button
           type="button"
+          variant="default"
+          size="sm"
           onClick={createNewConversation}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-medium hover:opacity-90 transition-opacity"
+          className="w-full sm:w-auto"
         >
-          <MessageSquarePlus className="w-3.5 h-3.5" />
+          <MessageSquarePlus className="size-4" />
           Nova conversa
-        </button>
+        </Button>
       </div>
 
-      {/* Corpo: Sidebar de histórico + Chat */}
-      <div className="flex flex-1 min-h-0">
-        {/* Lista de conversas (desktop) */}
-        <aside className="hidden md:flex w-64 flex-col border-r border-border/60 bg-card/20">
-          <div className="p-3 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            Histórico
-          </div>
-          <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-1">
-            {conversations.length === 0 ? (
-              <p className="text-xs text-muted-foreground px-2 py-4 text-center">
-                Nenhuma conversa ainda.
-              </p>
-            ) : (
-              conversations.map((conv) => {
-                const isActive = conv.id === activeConversationId;
-                return (
-                  <div
-                    key={conv.id}
-                    className={`group flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs cursor-pointer transition-colors ${
-                      isActive
-                        ? "bg-primary/15 text-foreground border border-primary/30"
-                        : "hover:bg-muted/50 text-muted-foreground"
-                    }`}
-                    onClick={() => selectConversation(conv.id)}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{conv.title}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        deleteConversation(conv.id);
-                      }}
-                      className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-destructive/20 hover:text-destructive transition-all"
-                      aria-label="Excluir conversa"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </aside>
-
-        {/* Área do chat */}
-        <div className="flex-1 min-w-0 flex flex-col">
-          {/* Seletor mobile */}
-          {conversations.length > 0 && (
-            <div className="md:hidden px-3 py-2 border-b border-border/40 bg-muted/20">
-              <select
-                value={activeConversationId ?? ""}
-                onChange={(e) => selectConversation(e.target.value)}
-                className="w-full bg-background border border-border/60 rounded-lg px-2.5 py-1.5 text-xs"
-              >
-                {conversations.map((conv) => (
-                  <option key={conv.id} value={conv.id}>
-                    {conv.title} ({conv.messages.length} msgs)
-                  </option>
-                ))}
-              </select>
+      <GlassCard
+        level="glass"
+        padding="none"
+        className="flex flex-col h-[calc(100dvh-15.5rem)] min-h-[420px] md:h-[calc(100dvh-13.5rem)]"
+      >
+        {/* Corpo: Sidebar de histórico + Chat */}
+        <div className="flex flex-1 min-h-0">
+          {/* Lista de conversas (desktop) */}
+          <aside className="hidden md:flex w-68 flex-col border-r border-glass-border bg-surface/65 shrink-0">
+            <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-border/60">
+              <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
+                Histórico
+              </span>
+              <Badge variant="secondary" className="h-5 px-2 text-xs tabular-financial">
+                {conversations.length}
+              </Badge>
             </div>
-          )}
-          <div className="flex-1 min-h-0">
-            <AssistantChat />
+
+            <div className="flex-1 overflow-y-auto p-2 space-y-1" role="list">
+              {conversations.length === 0 ? (
+                <p className="text-xs text-text-muted px-2 py-6 text-center">
+                  Nenhuma conversa ainda.
+                </p>
+              ) : (
+                conversations.map((conv) => {
+                  const isActive = conv.id === activeConversationId;
+                  return (
+                    <div
+                      key={conv.id}
+                      role="listitem"
+                      className={cn(
+                        "group flex items-center justify-between gap-1.5 rounded-xl border px-2 py-1.5 text-xs transition-[background-color,border-color,color] duration-180",
+                        isActive
+                          ? "bg-primary/14 text-foreground border-glass-border-interactive shadow-[var(--shadow-aurora-glow)]"
+                          : "border-transparent text-text-secondary hover:bg-surface-interactive/60 hover:text-foreground",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => selectConversation(conv.id)}
+                        aria-current={isActive ? "true" : undefined}
+                        className="flex flex-1 items-center gap-2 min-w-0 py-0.5 pl-1 text-left cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                      >
+                        <MessageSquare
+                          className={cn(
+                            "size-3.5 shrink-0",
+                            isActive ? "text-primary" : "text-text-muted group-hover:text-text-secondary",
+                          )}
+                        />
+                        <span className="truncate font-medium">{conv.title}</span>
+                      </button>
+
+                      <IconButton
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => deleteConversation(conv.id)}
+                        aria-label={`Excluir conversa ${conv.title}`}
+                        tooltip="Excluir conversa"
+                        className="text-text-muted hover:bg-expense-soft hover:text-expense"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </IconButton>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+
+          {/* Área do chat */}
+          <div className="flex-1 min-w-0 flex flex-col">
+            {/* Seletor mobile com Select Midnight Aurora */}
+            {conversations.length > 0 && (
+              <div className="md:hidden flex items-center gap-2 px-3 py-2.5 border-b border-glass-border bg-surface/60">
+                <Select value={activeConversationId ?? undefined} onValueChange={selectConversation}>
+                  <SelectTrigger size="sm" className="flex-1 min-w-0" aria-label="Selecionar conversa">
+                    <SelectValue placeholder="Selecionar conversa" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {conversations.map((conv) => (
+                      <SelectItem key={conv.id} value={conv.id}>
+                        {conv.title} ({conv.messages.length} msgs)
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {activeConversationId && (
+                  <IconButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => deleteConversation(activeConversationId)}
+                    aria-label="Excluir conversa atual"
+                    className="text-text-secondary hover:bg-expense-soft hover:text-expense"
+                  >
+                    <Trash2 className="size-4" />
+                  </IconButton>
+                )}
+              </div>
+            )}
+
+            <div className="flex-1 min-h-0">
+              <AssistantChat />
+            </div>
           </div>
         </div>
-      </div>
+      </GlassCard>
     </div>
   );
 }

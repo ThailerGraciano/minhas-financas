@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { payFullInvoice } from "@/app/actions/credit-cards";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,17 +10,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Label } from '@/components/ui/label';
-import { payFullInvoice } from '@/app/actions/credit-cards';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatCurrency } from "@/lib/format-currency";
+import { CheckCircle2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
 interface Account {
   id: number;
@@ -38,30 +34,28 @@ interface PayInvoiceDialogProps {
 
 export function PayInvoiceDialog({ creditCardId, competencyMonth, pendingAmount, accounts }: PayInvoiceDialogProps) {
   const [open, setOpen] = useState(false);
-  const [selectedAccountId, setSelectedAccountId] = useState<string>('');
+  const [selectedAccountId, setSelectedAccountId] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
-  };
 
   const handlePay = async () => {
     if (!selectedAccountId) return;
     setIsSubmitting(true);
     const result = await payFullInvoice(creditCardId, competencyMonth, selectedAccountId);
     setIsSubmitting(false);
-    
+
     if (result.success) {
+      toast.success("Fatura paga com sucesso!");
       setOpen(false);
+      setSelectedAccountId("");
     } else {
-      alert(result.error || 'Erro ao pagar fatura');
+      toast.error(result.error || "Erro ao pagar fatura.");
     }
   };
 
   if (pendingAmount <= 0) {
     return (
-      <Button disabled className="w-full sm:w-auto gap-2">
-        <CheckCircle2 className="w-4 h-4" />
+      <Button variant="success" disabled className="w-full sm:w-auto gap-2">
+        <CheckCircle2 className="size-4" />
         Fatura Paga
       </Button>
     );
@@ -72,25 +66,32 @@ export function PayInvoiceDialog({ creditCardId, competencyMonth, pendingAmount,
       <DialogTrigger asChild>
         <Button className="w-full sm:w-auto">Pagar Fatura Completa</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[440px]">
         <DialogHeader>
           <DialogTitle>Pagar Fatura</DialogTitle>
           <DialogDescription>
-            Confirme o pagamento da fatura de {competencyMonth}. O valor de <strong className="text-foreground">{formatCurrency(pendingAmount)}</strong> será debitado da conta selecionada.
+            Confirme o pagamento da fatura de {competencyMonth}. O valor de{" "}
+            <strong className="text-foreground tabular-financial">{formatCurrency(pendingAmount)}</strong> será debitado
+            da conta selecionada.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label htmlFor="account">Conta Bancária de Origem</Label>
+            <Label htmlFor="account" className="text-field-label">
+              Conta Bancária de Origem
+            </Label>
             <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
-              <SelectTrigger id="account">
+              <SelectTrigger id="account" className="w-full">
                 <SelectValue placeholder="Selecione uma conta" />
               </SelectTrigger>
               <SelectContent>
                 {accounts.map((acc) => (
                   <SelectItem key={acc.id} value={acc.id.toString()}>
-                    {acc.name} ({formatCurrency(Number(acc.currentBalance))})
+                    <span className="truncate">{acc.name}</span>
+                    <span className="text-text-secondary tabular-financial">
+                      ({formatCurrency(Number(acc.currentBalance))})
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -99,12 +100,16 @@ export function PayInvoiceDialog({ creditCardId, competencyMonth, pendingAmount,
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)} disabled={isSubmitting}>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isSubmitting}>
             Cancelar
           </Button>
-          <Button onClick={handlePay} isLoading={isSubmitting} disabled={!selectedAccountId || isSubmitting}>
-            
-            Confirmar Pagamento
+          <Button
+            type="button"
+            onClick={handlePay}
+            isLoading={isSubmitting}
+            disabled={!selectedAccountId || isSubmitting}
+          >
+            {isSubmitting ? "Processando..." : "Confirmar Pagamento"}
           </Button>
         </DialogFooter>
       </DialogContent>

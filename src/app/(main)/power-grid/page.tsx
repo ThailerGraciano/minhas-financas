@@ -9,9 +9,5 @@ export const metadata = {
 export default async function PowerGridPage() {
   const filterOptions = await getGridFilterOptions();
 
-  return (
-    <div className="container mx-auto px-0 py-2 sm:py-4 md:p-8">
-      <PowerGridClientPage filterOptions={filterOptions} />
-    </div>
-  );
+  return <PowerGridClientPage filterOptions={filterOptions} />;
 }

@@ -5,6 +5,7 @@ export interface AccentColorConfig {
   primary: string;
   hover: string;
   active: string;
+  foreground: string;
   softBg: string;
   elevatedBg: string;
   border: string;
@@ -36,19 +37,112 @@ export interface ThemePreset {
   accents: Record<TransactionTab, AccentColorConfig>;
 }
 
+/**
+ * Tokens oficiais do Design System Midnight Aurora (referência tipada em TS).
+ * Valores correspondentes ficam centralizados como CSS Custom Properties em src/app/globals.css.
+ */
+export const MIDNIGHT_AURORA_TOKENS = {
+  structure: {
+    background: "#08090D",
+    surface: "#11131A",
+    surfaceElevated: "#191C26",
+    surfaceInteractive: "#202431",
+    border: "#292D3A",
+    textPrimary: "#F1F2F7",
+    textSecondary: "#9298AA",
+    textMuted: "#666D80",
+  },
+  identity: {
+    lavender: "#A78BFA",
+    periwinkle: "#8298FF",
+    mint: "#75D6C0",
+  },
+  semantic: {
+    income: "#48C99A",
+    expense: "#F07885",
+    warning: "#F0B95C",
+    info: "#8298FF",
+  },
+} as const;
+
 /* ==========================================================================
    PALETAS / PRESETS DE CORES PRÉ-CONFIGURADOS
    ========================================================================== */
 
 export const THEME_PRESETS: Record<string, ThemePreset> = {
   /**
-   * 1. MIDNIGHT + ELECTRIC BLUE (Padrão Atual)
+   * 0. MIDNIGHT AURORA (Padrão Oficial do Redesign — Dark Premium + Liquid Glass)
+   * Inspirado em Apple visionOS, Linear, Revolut e Raycast com acentos Lavanda, Periwinkle e Menta.
+   */
+  midnight_aurora: {
+    id: "midnight_aurora",
+    name: "Midnight Aurora",
+    description: "Dark Premium + Liquid Glass com acentos discretos em Lavanda, Periwinkle e Menta",
+    midnight: {
+      bgPrincipal: "#08090D",
+      bgSecundario: "#0D0F15",
+      surface: "#11131A",
+      surfaceElevated: "#191C26",
+      hover: "#202431",
+      active: "#272C3C",
+      input: "#11131A",
+      border: "#292D3A",
+      textPrincipal: "#F1F2F7",
+      textSecundario: "#9298AA",
+      textAuxiliar: "#666D80",
+      textDesabilitado: "#4B5163",
+    },
+    accents: {
+      expense: {
+        name: "Despesa",
+        primary: "#F07885",
+        hover: "#F48F9A",
+        active: "#DC6371",
+        foreground: "#08090D",
+        softBg: "rgba(240, 120, 133, 0.14)",
+        elevatedBg: "rgba(240, 120, 133, 0.22)",
+        border: "rgba(240, 120, 133, 0.34)",
+        rgb: "240, 120, 133",
+        glow: "rgba(240, 120, 133, 0.22)",
+        subtleGlow: "rgba(240, 120, 133, 0.08)",
+      },
+      income: {
+        name: "Receita",
+        primary: "#48C99A",
+        hover: "#62D4AA",
+        active: "#36B385",
+        foreground: "#08090D",
+        softBg: "rgba(72, 201, 154, 0.14)",
+        elevatedBg: "rgba(72, 201, 154, 0.22)",
+        border: "rgba(72, 201, 154, 0.34)",
+        rgb: "72, 201, 154",
+        glow: "rgba(72, 201, 154, 0.22)",
+        subtleGlow: "rgba(72, 201, 154, 0.08)",
+      },
+      transfer: {
+        name: "Transferência",
+        primary: "#8298FF",
+        hover: "#99ACFF",
+        active: "#6982F0",
+        foreground: "#08090D",
+        softBg: "rgba(130, 152, 255, 0.14)",
+        elevatedBg: "rgba(130, 152, 255, 0.22)",
+        border: "rgba(130, 152, 255, 0.34)",
+        rgb: "130, 152, 255",
+        glow: "rgba(130, 152, 255, 0.22)",
+        subtleGlow: "rgba(130, 152, 255, 0.08)",
+      },
+    },
+  },
+
+  /**
+   * 1. MIDNIGHT + ELECTRIC BLUE
    * Base azul-escura profunda com Rosa Coral, Verde Menta e Azul Cobalto.
    */
   midnight_electric: {
     id: "midnight_electric",
     name: "Midnight + Electric Blue",
-    description: "Visual padrão atual inspirado no C6 Bank com Apple Liquid Glass",
+    description: "Visual Midnight com acentos Coral, Menta e Azul Cobalto",
     midnight: {
       bgPrincipal: "#0B1220",
       bgSecundario: "#0E1726",
@@ -69,6 +163,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#FF7185",
         hover: "#FF8999",
         active: "#E85C72",
+        foreground: "#0B1220",
         softBg: "#2A1924",
         elevatedBg: "#351D2B",
         border: "#713747",
@@ -81,6 +176,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#42D6A0",
         hover: "#62E2B3",
         active: "#2DB98A",
+        foreground: "#0B1220",
         softBg: "#132A28",
         elevatedBg: "#17382F",
         border: "#28634F",
@@ -93,6 +189,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#639BFF",
         hover: "#80ADFF",
         active: "#477FE0",
+        foreground: "#0B1220",
         softBg: "#18263A",
         elevatedBg: "#1C304B",
         border: "#304E78",
@@ -105,7 +202,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
 
   /**
    * 2. CARBON & GOLD (C6 Bank Black Edition)
-   * Base chumbo-escura com detalhes em Dourado, Rubro e Verde.
+   * Base chumbo-escura com detalhes em Dourado, Rubro e Azul.
    */
   carbon_gold: {
     id: "carbon_gold",
@@ -131,6 +228,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#F87171",
         hover: "#EF4444",
         active: "#DC2626",
+        foreground: "#0A0A0C",
         softBg: "#2B1A1E",
         elevatedBg: "#381C23",
         border: "#6E2D38",
@@ -143,6 +241,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#FBBF24",
         hover: "#F59E0B",
         active: "#D97706",
+        foreground: "#0A0A0C",
         softBg: "#2B2416",
         elevatedBg: "#3B2E15",
         border: "#6E521D",
@@ -155,6 +254,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#93C5FD",
         hover: "#60A5FA",
         active: "#3B82F6",
+        foreground: "#0A0A0C",
         softBg: "#172338",
         elevatedBg: "#1B2C47",
         border: "#294D7D",
@@ -193,6 +293,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#FB7185",
         hover: "#F43F5E",
         active: "#E11D48",
+        foreground: "#061311",
         softBg: "#29171C",
         elevatedBg: "#381B23",
         border: "#6E2A3A",
@@ -205,6 +306,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#10B981",
         hover: "#059669",
         active: "#047857",
+        foreground: "#061311",
         softBg: "#102922",
         elevatedBg: "#16382E",
         border: "#236352",
@@ -217,6 +319,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#38BDF8",
         hover: "#0EA5E9",
         active: "#0284C7",
+        foreground: "#061311",
         softBg: "#122736",
         elevatedBg: "#16364D",
         border: "#215B80",
@@ -234,7 +337,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
   midnight_orange: {
     id: "midnight_orange",
     name: "Midnight Orange",
-    description: "Visual original Minhas Finanças com Laranja Neon clássico",
+    description: "Visual clássico Minhas Finanças com Laranja vibrante",
     midnight: {
       bgPrincipal: "#0B101B",
       bgSecundario: "#0F1624",
@@ -255,6 +358,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#F43F5E",
         hover: "#FB7185",
         active: "#E11D48",
+        foreground: "#FFFFFF",
         softBg: "#2B161E",
         elevatedBg: "#3A1B27",
         border: "#6E283A",
@@ -267,6 +371,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#10B981",
         hover: "#34D399",
         active: "#059669",
+        foreground: "#0B101B",
         softBg: "#112922",
         elevatedBg: "#16382E",
         border: "#226352",
@@ -279,6 +384,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#F97316",
         hover: "#FB923C",
         active: "#EA580C",
+        foreground: "#0B101B",
         softBg: "#2B1C13",
         elevatedBg: "#3B2416",
         border: "#6E381C",
@@ -290,13 +396,13 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
   },
 
   /**
-   * 5. OBSIDIAN ULTRAVIOLET (Nubank Ultravioleta Black + Apple Liquid Glass)
-   * Fundo preto absoluto (#000000), detalhes roxos Ultravioleta e vidro líquido.
+   * 5. OBSIDIAN ULTRAVIOLET (Legado OLED)
+   * Fundo preto absoluto (#000000) com detalhes roxos Ultravioleta.
    */
   obsidian_ultraviolet: {
     id: "obsidian_ultraviolet",
     name: "Obsidian Ultraviolet",
-    description: "Preto absoluto OLED com detalhes roxos Nubank Ultravioleta e Apple Liquid Glass",
+    description: "Preto absoluto OLED com detalhes roxos Ultravioleta",
     midnight: {
       bgPrincipal: "#000000",
       bgSecundario: "#050508",
@@ -317,6 +423,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#FF4D6D",
         hover: "#FF6B85",
         active: "#E63956",
+        foreground: "#FFFFFF",
         softBg: "#250E15",
         elevatedBg: "#36141F",
         border: "#5C1D2A",
@@ -329,6 +436,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#00D287",
         hover: "#1BE39B",
         active: "#00B875",
+        foreground: "#000000",
         softBg: "#082319",
         elevatedBg: "#0D3525",
         border: "#155A3E",
@@ -341,6 +449,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
         primary: "#820AD1",
         hover: "#9B2CE8",
         active: "#6E08B3",
+        foreground: "#FFFFFF",
         softBg: "#1C0A2E",
         elevatedBg: "#290F43",
         border: "#4E157D",
@@ -353,6 +462,7 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
 };
 
 export type ThemeId =
+  | "midnight_aurora"
   | "midnight_electric"
   | "carbon_gold"
   | "emerald_banking"
@@ -362,9 +472,9 @@ export type ThemeId =
 /* ==========================================================================
    CONFIGURAÇÃO ATIVA DO SISTEMA
    Para mudar a paleta inteira, altere apenas o ID do tema abaixo!
-   Opções: "midnight_electric" | "carbon_gold" | "emerald_banking" | "midnight_orange" | "obsidian_ultraviolet"
+   Opções: "midnight_aurora" | "midnight_electric" | "carbon_gold" | "emerald_banking" | "midnight_orange" | "obsidian_ultraviolet"
    ========================================================================== */
-export const ACTIVE_THEME_ID: ThemeId = "obsidian_ultraviolet";
+export const ACTIVE_THEME_ID: ThemeId = "midnight_aurora";
 export const ACTIVE_THEME: ThemePreset = THEME_PRESETS[ACTIVE_THEME_ID];
 
 export const MIDNIGHT_TOKENS: MidnightBaseTokens = ACTIVE_THEME.midnight;

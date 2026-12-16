@@ -1,10 +1,20 @@
 "use client";
 
+import {
+  CHART_AXIS_TICK_STYLE,
+  CHART_BAR_CURSOR,
+  CHART_GRID_PROPS,
+  CHART_SEMANTIC_COLORS,
+  ChartEmptyState,
+} from "@/components/charts/chart-theme";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MASKED_CURRENCY, formatCompactCurrency, formatCurrency, formatPercentage } from "@/lib/format-currency";
 import { CreditCard, Landmark } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 export interface PaymentMethodMonthItem {
   month: string;
@@ -21,29 +31,25 @@ interface PaymentMethodComparisonProps {
   showBalance?: boolean;
 }
 
-const COLOR_CARD = "var(--primary)";
-const COLOR_ACCOUNT = "#38bdf8";
+const COLOR_CARD = CHART_SEMANTIC_COLORS.lavender;
+const COLOR_ACCOUNT = CHART_SEMANTIC_COLORS.mint;
+
+const paymentMethodConfig = {
+  Conta: {
+    label: "Conta",
+    color: COLOR_ACCOUNT,
+  },
+  Cartão: {
+    label: "Cartão de Crédito",
+    color: COLOR_CARD,
+  },
+} satisfies ChartConfig;
 
 export function PaymentMethodComparison({ data, selectedMonth, showBalance = true }: PaymentMethodComparisonProps) {
   const [viewMode, setViewMode] = useState<"past" | "future" | "all">("past");
 
-  const formatCurrency = (value: number) => {
-    if (!showBalance) return "••••••";
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-    }).format(value);
-  };
-
-  const formatCompact = (value: number) => {
-    if (!showBalance) return "••••";
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(value);
-  };
+  const displayAmount = (value: number) => (showBalance ? formatCurrency(value) : MASKED_CURRENCY);
+  const formatCompact = (value: number) => (showBalance ? formatCompactCurrency(value) : "••••");
 
   const currentMonthData = useMemo(() => {
     if (!data || data.length === 0) return null;
@@ -64,156 +70,150 @@ export function PaymentMethodComparison({ data, selectedMonth, showBalance = tru
 
   const filteredData = useMemo(() => {
     if (!data) return [];
-    if (viewMode === "past") {
-      return data.filter((d) => !d.isFuture);
-    }
-    if (viewMode === "future") {
-      return data.filter((d) => d.isFuture);
-    }
+    if (viewMode === "past") return data.filter((d) => !d.isFuture);
+    if (viewMode === "future") return data.filter((d) => d.isFuture);
     return data;
   }, [data, viewMode]);
 
   if (!data || data.length === 0) {
     return (
-      <div className="bg-card/90 rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] p-6 text-center text-sm text-muted-foreground">
-        Nenhum dado de gastos por meio de pagamento disponível.
-      </div>
+      <Card variant="glass" className="p-5 sm:p-6">
+        <ChartEmptyState
+          title="Sem gastos por meio de pagamento"
+          description="Nenhum dado de despesas entre cartão de crédito e conta disponível."
+        />
+      </Card>
     );
   }
 
   return (
-    <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-6 w-full min-w-0 relative overflow-hidden">
-      {/* Specular top highlight */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-
-      {/* Header com Tabs de período */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-            <CreditCard className="w-4 h-4" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-foreground">Gastos: Cartão vs. Conta</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Comparação mensal entre despesas no cartão de crédito e em conta
-            </p>
-          </div>
-        </div>
-
-        <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as "past" | "future" | "all")}>
-          <TabsList className="bg-white/5 p-1 rounded-full text-xs">
-            <TabsTrigger value="past" className="rounded-full text-xs px-3">
-              Últimos 6m
-            </TabsTrigger>
-            <TabsTrigger value="future" className="rounded-full text-xs px-3">
-              Próximos 6m
-            </TabsTrigger>
-            <TabsTrigger value="all" className="rounded-full text-xs px-3">
-              12 Meses
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-
-      {/* Cards de Resumo do Mês Focado */}
-      {currentMonthData && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-            <span>
-              Mês: <strong className="text-foreground">{currentMonthData.month}</strong>
-            </span>
-            <span>
-              Total: <strong className="text-foreground">{formatCurrency(totalCurrent)}</strong>
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Cartão de Crédito */}
-            <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 flex flex-col justify-between hover:border-primary/40 transition-colors">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full" style={{ backgroundColor: COLOR_CARD }} />
-                  <CreditCard className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span className="text-xs font-semibold text-foreground">Cartão de Crédito</span>
-                </div>
-                <Badge
-                  variant="outline"
-                  className="text-xs font-bold text-primary border-primary/30 bg-primary/10"
-                >
-                  {cardPercent.toFixed(1)}%
-                </Badge>
-              </div>
-              <div className="text-xl sm:text-2xl font-black text-foreground mt-2">{formatCurrency(cardTotal)}</div>
+    <Card variant="glass" className="w-full min-w-0 justify-between gap-5 p-5 sm:p-6">
+      <CardHeader className="p-0 gap-0">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/12 text-primary">
+              <CreditCard className="size-4" />
             </div>
-
-            {/* Conta */}
-            <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 flex flex-col justify-between hover:border-[#38bdf8]/40 transition-colors">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-[#38bdf8]" />
-                  <Landmark className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span className="text-xs font-semibold text-foreground">Conta</span>
-                </div>
-                <Badge
-                  variant="outline"
-                  className="text-xs font-bold text-[#38bdf8] border-[#38bdf8]/30 bg-[#38bdf8]/10"
-                >
-                  {accountPercent.toFixed(1)}%
-                </Badge>
-              </div>
-              <div className="text-xl sm:text-2xl font-black text-foreground mt-2">{formatCurrency(accountTotal)}</div>
+            <div>
+              <h2 className="text-section-title text-foreground">Gastos: Cartão vs. Conta</h2>
+              <p className="text-xs text-text-secondary">
+                Comparação mensal entre despesas no cartão de crédito e em conta
+              </p>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* Gráfico de Barras Empilhadas */}
-      <div className="h-[280px] sm:h-[320px] w-full min-w-0 pt-2">
-        <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 280 }}>
-          <BarChart data={filteredData} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
-            <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} className="text-xs" />
-            <YAxis tickLine={false} axisLine={false} tickFormatter={formatCompact} className="text-xs" width={70} />
-            <Tooltip
+          <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as "past" | "future" | "all")}>
+            <TabsList variant="pills">
+              <TabsTrigger value="past" className="text-xs">
+                Últimos 6m
+              </TabsTrigger>
+              <TabsTrigger value="future" className="text-xs">
+                Próximos 6m
+              </TabsTrigger>
+              <TabsTrigger value="all" className="text-xs">
+                12 Meses
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-5 p-0">
+        {currentMonthData && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between px-1 text-xs text-text-secondary">
+              <span>
+                Mês: <strong className="font-semibold text-foreground">{currentMonthData.month}</strong>
+              </span>
+              <span>
+                Total: <strong className="tabular-financial font-semibold text-foreground">{displayAmount(totalCurrent)}</strong>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="surface-base flex flex-col justify-between rounded-xl p-4 transition-colors duration-150 hover:border-primary/40">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full bg-primary" />
+                    <CreditCard className="size-3.5 text-text-secondary" />
+                    <span className="text-xs font-semibold text-foreground">Cartão de Crédito</span>
+                  </div>
+                  <Badge variant="lavender" className="tabular-financial">
+                    {formatPercentage(cardPercent)}
+                  </Badge>
+                </div>
+                <div className="text-metric tabular-financial mt-2 text-foreground">{displayAmount(cardTotal)}</div>
+              </div>
+
+              <div className="surface-base flex flex-col justify-between rounded-xl p-4 transition-colors duration-150 hover:border-aurora-mint/40">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full bg-aurora-mint" />
+                    <Landmark className="size-3.5 text-text-secondary" />
+                    <span className="text-xs font-semibold text-foreground">Conta</span>
+                  </div>
+                  <Badge variant="mint" className="tabular-financial">
+                    {formatPercentage(accountPercent)}
+                  </Badge>
+                </div>
+                <div className="text-metric tabular-financial mt-2 text-foreground">{displayAmount(accountTotal)}</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <ChartContainer config={paymentMethodConfig} className="h-[280px] sm:h-[320px] w-full aspect-auto">
+          <BarChart data={filteredData} margin={{ top: 12, right: 8, left: -12, bottom: 0 }}>
+            <CartesianGrid {...CHART_GRID_PROPS} />
+            <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tick={CHART_AXIS_TICK_STYLE} />
+            <YAxis
+              tickLine={false}
+              axisLine={false}
+              tickFormatter={formatCompact}
+              tick={CHART_AXIS_TICK_STYLE}
+              width={70}
+            />
+            <ChartTooltip
+              cursor={CHART_BAR_CURSOR}
               content={({ active, payload, label }) => {
                 if (active && payload && payload.length) {
                   const item = payload[0].payload as PaymentMethodMonthItem;
                   const total = item.Cartão + item.Conta;
                   return (
-                    <div className="bg-popover border border-white/10 text-popover-foreground rounded-2xl shadow-xl p-3 min-w-[220px] space-y-2">
-                      <div className="flex items-center justify-between border-b border-white/5 pb-1.5">
-                        <span className="font-bold text-xs">{label}</span>
+                    <div className="surface-glass-elevated min-w-[220px] space-y-2 rounded-2xl p-3 text-xs text-popover-foreground">
+                      <div className="flex items-center justify-between border-b border-border/60 pb-1.5">
+                        <span className="font-semibold text-foreground">{label}</span>
                         {item.isFuture && (
-                          <span className="text-[10px] bg-white/5 px-2 py-0.5 rounded text-muted-foreground uppercase font-medium">
+                          <Badge variant="info" className="h-5 px-2 text-xs">
                             Projeção
-                          </span>
+                          </Badge>
                         )}
                       </div>
 
-                      <div className="space-y-1.5 text-xs">
+                      <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLOR_CARD }} />
-                            <span className="text-muted-foreground">Cartão de Crédito:</span>
+                            <span className="size-2.5 rounded-full bg-primary" />
+                            <span className="text-text-secondary">Cartão de Crédito:</span>
                           </div>
-                          <span className="font-semibold">
-                            {formatCurrency(item.Cartão)} ({total > 0 ? ((item.Cartão / total) * 100).toFixed(0) : 0}%)
+                          <span className="tabular-financial font-semibold text-foreground">
+                            {displayAmount(item.Cartão)} ({total > 0 ? Math.round((item.Cartão / total) * 100) : 0}%)
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-full bg-[#38bdf8]" />
-                            <span className="text-muted-foreground">Conta:</span>
+                            <span className="size-2.5 rounded-full bg-aurora-mint" />
+                            <span className="text-text-secondary">Conta:</span>
                           </div>
-                          <span className="font-semibold">
-                            {formatCurrency(item.Conta)} ({total > 0 ? ((item.Conta / total) * 100).toFixed(0) : 0}%)
+                          <span className="tabular-financial font-semibold text-foreground">
+                            {displayAmount(item.Conta)} ({total > 0 ? Math.round((item.Conta / total) * 100) : 0}%)
                           </span>
                         </div>
                       </div>
 
-                      <div className="border-t border-white/5 pt-1.5 flex justify-between font-bold text-xs">
+                      <div className="flex justify-between border-t border-border/60 pt-1.5 font-bold">
                         <span>Total:</span>
-                        <span className="text-primary">{formatCurrency(total)}</span>
+                        <span className="tabular-financial text-primary">{displayAmount(total)}</span>
                       </div>
                     </div>
                   );
@@ -224,20 +224,19 @@ export function PaymentMethodComparison({ data, selectedMonth, showBalance = tru
             <Bar dataKey="Conta" stackId="a" fill={COLOR_ACCOUNT} radius={[0, 0, 0, 0]} isAnimationActive={false} />
             <Bar dataKey="Cartão" stackId="a" fill={COLOR_CARD} radius={[4, 4, 0, 0]} isAnimationActive={false} />
           </BarChart>
-        </ResponsiveContainer>
-      </div>
+        </ChartContainer>
 
-      {/* Legenda */}
-      <div className="flex items-center justify-center gap-6 pt-2 text-xs text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full" style={{ backgroundColor: COLOR_CARD }} />
-          <span>Cartão de Crédito</span>
+        <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-text-secondary">
+          <div className="flex items-center gap-2">
+            <span className="size-2.5 rounded-full bg-primary" />
+            <span>Cartão de Crédito</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="size-2.5 rounded-full bg-aurora-mint" />
+            <span>Conta</span>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-[#38bdf8]" />
-          <span>Conta</span>
-        </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }

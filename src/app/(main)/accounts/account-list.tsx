@@ -2,7 +2,7 @@
 
 import type { LinkedTargetSummary } from "@/app/actions/open-finance";
 import { ScopedOpenFinanceTrigger } from "@/components/open-finance/scoped-open-finance-modal";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -10,7 +10,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { Progress } from "@/components/ui/progress";
+import { formatCurrency, formatPercentage, MASKED_CURRENCY } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import {
   Archive,
   Coffee,
@@ -37,20 +41,38 @@ export type Account = {
   targetAmount?: string | null;
 };
 
-const getTypeIcon = (type: string) => {
+const getTypeIconMeta = (type: string) => {
   switch (type) {
     case "savings":
-      return <PiggyBank className="w-5 h-5 text-blue-400" />;
+      return {
+        icon: <PiggyBank className="size-5 text-info" />,
+        containerClass: "bg-info-soft border-info-border",
+      };
     case "wallet":
-      return <Wallet className="w-5 h-5 text-emerald-400" />;
+      return {
+        icon: <Wallet className="size-5 text-income" />,
+        containerClass: "bg-income-soft border-income-border",
+      };
     case "stash":
-      return <Archive className="w-5 h-5 text-amber-400" />;
+      return {
+        icon: <Archive className="size-5 text-warning" />,
+        containerClass: "bg-warning-soft border-warning-border",
+      };
     case "food":
-      return <Utensils className="w-5 h-5 text-orange-400" />;
+      return {
+        icon: <Utensils className="size-5 text-aurora-mint" />,
+        containerClass: "bg-aurora-mint/15 border-aurora-mint/30",
+      };
     case "meal":
-      return <Coffee className="w-5 h-5 text-red-400" />;
+      return {
+        icon: <Coffee className="size-5 text-aurora-mint" />,
+        containerClass: "bg-aurora-mint/15 border-aurora-mint/30",
+      };
     default:
-      return <Landmark className="w-5 h-5 text-purple-400" />;
+      return {
+        icon: <Landmark className="size-5 text-primary" />,
+        containerClass: "bg-primary/15 border-primary/30",
+      };
   }
 };
 
@@ -75,17 +97,12 @@ const getSubtitle = (account: Account) => {
 
 const getBalanceLabel = (type: string) => {
   switch (type) {
-    case "checking":
-      return "Saldo disponível";
     case "savings":
-      return "Acumulado";
     case "stash":
       return "Acumulado";
     case "food":
     case "meal":
       return "Saldo do vale";
-    case "wallet":
-      return "Saldo disponível";
     default:
       return "Saldo disponível";
   }
@@ -93,7 +110,7 @@ const getBalanceLabel = (type: string) => {
 
 const getGoalData = (account: Account) => {
   const targetNum = Number(account.targetAmount);
-  if (!account.targetAmount || isNaN(targetNum) || targetNum <= 0) {
+  if (!account.targetAmount || Number.isNaN(targetNum) || targetNum <= 0) {
     return null;
   }
 
@@ -115,67 +132,36 @@ const getGoalData = (account: Account) => {
 
 const renderBadge = (account: Account, goalData: ReturnType<typeof getGoalData>) => {
   if (goalData) {
-    if (goalData.isReached) {
-      return (
-        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
-          {goalData.percent}% da Meta
-        </span>
-      );
-    }
     return (
-      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20 whitespace-nowrap">
-        {goalData.displayPercent}% da Meta
-      </span>
+      <Badge variant={goalData.isReached ? "success" : "warning"} className="tabular-financial">
+        {formatPercentage(goalData.isReached ? goalData.percent : goalData.displayPercent, 0)} da Meta
+      </Badge>
     );
   }
 
   const balance = Number(account.currentBalance || 0);
 
   if (balance === 0) {
-    return (
-      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20 whitespace-nowrap">
-        Zerado
-      </span>
-    );
+    return <Badge variant="expense">Zerado</Badge>;
   }
 
   if (account.type === "checking") {
-    return (
-      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/5 text-muted-foreground border border-white/10 whitespace-nowrap">
-        Principal
-      </span>
-    );
+    return <Badge variant="secondary">Principal</Badge>;
   }
 
   if (account.type === "savings") {
-    return (
-      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
-        100% CDI
-      </span>
-    );
+    return <Badge variant="info">Poupança</Badge>;
   }
 
   if (account.type === "stash") {
-    return (
-      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 whitespace-nowrap">
-        Caixinha
-      </span>
-    );
+    return <Badge variant="warning">Caixinha</Badge>;
   }
 
   if (account.type === "food" || account.type === "meal") {
-    return (
-      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-400 border border-orange-500/20 whitespace-nowrap">
-        Benefício
-      </span>
-    );
+    return <Badge variant="mint">Benefício</Badge>;
   }
 
-  return (
-    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
-      Dinheiro
-    </span>
-  );
+  return <Badge variant="success">Carteira</Badge>;
 };
 
 function AccountCard({
@@ -193,37 +179,32 @@ function AccountCard({
 
   const balanceNum = Number(account.currentBalance || 0);
   const isNegative = balanceNum < 0;
-  const absValue = Math.abs(balanceNum);
-  const rawFormatted = new Intl.NumberFormat("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(absValue);
-  const displaySymbol = isNegative ? "-R$" : "R$";
-
   const goalData = getGoalData(account);
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-  };
+  const iconMeta = getTypeIconMeta(account.type);
 
   return (
-    <Card className="bg-card/90 border border-white/[0.08] rounded-2xl p-4 flex flex-col gap-3 relative transition-colors duration-200 hover:bg-card/95 hover:border-white/20 group shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)]">
+    <Card variant="interactive" className="p-4 sm:p-5 gap-3">
       {/* Background link to make the whole card clickable except the actions */}
       <Link
         href={`/transactions?accountId=${account.id}`}
-        className="absolute inset-0 z-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset rounded-2xl"
+        className="absolute inset-0 z-0 rounded-[20px] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/35"
         aria-label={`Ver extrato de ${account.name}`}
       />
 
-      <div className="relative z-10 flex flex-col gap-3 pointer-events-none">
+      <div className="relative z-10 flex flex-col gap-3 pointer-events-none flex-1">
         {/* Linha 1 (Cabeçalho do Card) */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center shrink-0 pointer-events-none">
-              {getTypeIcon(account.type)}
+            <div
+              className={cn(
+                "size-10 rounded-xl border flex items-center justify-center shrink-0",
+                iconMeta.containerClass,
+              )}
+            >
+              {iconMeta.icon}
             </div>
             <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <span className="font-bold text-lg text-foreground truncate max-w-[140px] sm:max-w-[180px]">
+              <span className="text-section-title text-foreground truncate max-w-[150px] sm:max-w-[190px]">
                 {account.name}
               </span>
               {renderBadge(account, goalData)}
@@ -233,14 +214,14 @@ function AccountCard({
           <div className="pointer-events-auto shrink-0">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
+                <IconButton
                   variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                  size="sm"
                   aria-label={`Ações para ${account.name}`}
+                  className="text-text-secondary hover:text-foreground"
                 >
-                  <MoreHorizontal className="h-5 w-5" />
-                </Button>
+                  <MoreHorizontal className="size-4" />
+                </IconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem asChild>
@@ -248,7 +229,7 @@ function AccountCard({
                     href={`/transactions?accountId=${account.id}`}
                     className="cursor-pointer flex items-center w-full"
                   >
-                    <List className="mr-2 h-4 w-4" />
+                    <List className="mr-2 size-4" />
                     Ver Extrato
                   </Link>
                 </DropdownMenuItem>
@@ -261,7 +242,7 @@ function AccountCard({
                     }}
                     className="cursor-pointer"
                   >
-                    <RefreshCw className="mr-2 h-4 w-4 text-primary" />
+                    <RefreshCw className="mr-2 size-4 text-primary" />
                     Importar Open Finance
                   </DropdownMenuItem>
                 )}
@@ -273,7 +254,7 @@ function AccountCard({
                   }}
                   className="cursor-pointer"
                 >
-                  <Pencil className="mr-2 h-4 w-4" />
+                  <Pencil className="mr-2 size-4" />
                   Editar Conta
                 </DropdownMenuItem>
 
@@ -284,7 +265,7 @@ function AccountCard({
                   }}
                   className="cursor-pointer"
                 >
-                  <SlidersHorizontal className="mr-2 h-4 w-4" />
+                  <SlidersHorizontal className="mr-2 size-4" />
                   Reajustar Saldo
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -293,41 +274,40 @@ function AccountCard({
         </div>
 
         {/* Linha 2 (Subtítulo) */}
-        <div className="text-xs text-muted-foreground pointer-events-none">{getSubtitle(account)}</div>
+        <p className="text-xs text-text-secondary">{getSubtitle(account)}</p>
 
         {/* Linha Intermediária (Progresso de Meta) */}
         {goalData && (
-          <div className="space-y-1.5 pt-1 pointer-events-none">
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>Meta: R$ {formatCurrency(goalData.targetNum)}</span>
-              <span className={goalData.isReached ? "text-emerald-400 font-semibold" : "text-amber-500 font-semibold"}>
-                {goalData.displayPercent}%
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center justify-between text-xs text-text-secondary tabular-financial">
+              <span>Meta: {formatCurrency(goalData.targetNum)}</span>
+              <span className={cn("font-semibold", goalData.isReached ? "text-income" : "text-warning")}>
+                {formatPercentage(goalData.displayPercent, 0)}
               </span>
             </div>
             <Progress
               value={goalData.clampedVisualPercent}
-              className={`h-1.5 bg-secondary ${
-                goalData.isReached
-                  ? "[&>[data-slot=progress-indicator]]:bg-emerald-500"
-                  : "[&>[data-slot=progress-indicator]]:bg-amber-500"
-              }`}
+              variant={goalData.isReached ? "income" : "warning"}
+              className="h-1.5"
             />
           </div>
         )}
 
         {/* Linha 3 (Rodapé do Card) */}
-        <div className="flex justify-between items-end mt-2 pt-2 border-t border-white/5 pointer-events-none">
-          <span className="text-sm text-muted-foreground">{getBalanceLabel(account.type)}</span>
-          <div className="text-xl font-bold text-foreground truncate">
-            {showBalance ? (
-              <>
-                <span className="text-sm text-muted-foreground mr-1">{displaySymbol}</span>
-                {rawFormatted}
-              </>
-            ) : (
-              <span className="tracking-widest text-base">••••••</span>
+        <div className="flex justify-between items-end gap-2 mt-auto pt-3 border-t border-border/60">
+          <span className="text-sm text-text-secondary">{getBalanceLabel(account.type)}</span>
+          <span
+            className={cn(
+              "text-metric-sm tabular-financial truncate",
+              !showBalance
+                ? "text-text-secondary tracking-widest"
+                : isNegative
+                  ? "text-expense"
+                  : "text-foreground",
             )}
-          </div>
+          >
+            {showBalance ? formatCurrency(balanceNum) : MASKED_CURRENCY}
+          </span>
         </div>
 
         {/* Linha 4 (Ação Open Finance para conta vinculada) */}
@@ -365,9 +345,12 @@ export function AccountList({
 }) {
   if (accounts.length === 0) {
     return (
-      <div className="text-center p-8 text-muted-foreground border rounded-2xl border-dashed border-white/10 mt-2 bg-card/85">
-        Nenhuma conta encontrada nesta categoria.
-      </div>
+      <EmptyState
+        icon={<Wallet className="size-5 text-text-secondary" />}
+        title="Nenhuma conta encontrada"
+        description="Não há contas cadastradas nesta categoria ou filtro selecionado."
+        surface="glass"
+      />
     );
   }
 

@@ -5,11 +5,22 @@ import type {
   OpenInvoiceCategoryItem,
   OpenInvoicesAnalysisData,
 } from "@/app/actions/dashboard";
+import {
+  CHART_AXIS_TICK_STYLE,
+  CHART_BAR_CURSOR,
+  CHART_GRID_PROPS,
+  CHART_SEMANTIC_COLORS,
+  ChartEmptyState,
+} from "@/components/charts/chart-theme";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { Progress } from "@/components/ui/progress";
+import { MASKED_CURRENCY, formatCompactCurrency, formatCurrency, formatPercentage } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { AlertTriangle, CalendarClock, CreditCard, Flame, Layers, Repeat, ShoppingBag } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
 
 interface OpenInvoiceXrayChartProps {
   data: OpenInvoicesAnalysisData;
@@ -36,62 +47,75 @@ interface CustomTooltipProps {
   payload?: Array<{
     payload?: ChartCategoryRow;
   }>;
-  formatCurrency: (value: number) => string;
+  displayAmount: (value: number) => string;
 }
 
-function OpenInvoiceTooltip({ active, payload, formatCurrency }: CustomTooltipProps) {
+const xrayChartConfig = {
+  fatura: {
+    label: "Fatura aberta",
+    color: CHART_SEMANTIC_COLORS.lavender,
+  },
+  orcamento: {
+    label: "Orçamento",
+    color: "var(--chart-axis)",
+  },
+} satisfies ChartConfig;
+
+function OpenInvoiceTooltip({ active, payload, displayAmount }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   const row = payload[0]?.payload;
   if (!row) return null;
 
   return (
-    <div className="bg-popover/95 border border-white/10 rounded-xl px-3.5 py-2.5 shadow-2xl text-xs min-w-[210px]">
-      <div className="flex items-center justify-between gap-3 mb-2 pb-1.5 border-b border-white/10">
+    <div className="surface-glass-elevated min-w-[225px] rounded-2xl px-3.5 py-2.5 text-xs text-popover-foreground">
+      <div className="mb-2 flex items-center justify-between gap-3 border-b border-border/60 pb-1.5">
         <span className="font-semibold text-foreground">{row.name}</span>
-        <span className="text-[11px] text-muted-foreground">{row.percentOfInvoice.toFixed(1)}% da fatura</span>
+        <span className="tabular-financial text-xs text-text-secondary">
+          {formatPercentage(row.percentOfInvoice)} da fatura
+        </span>
       </div>
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-4">
-          <span className="text-muted-foreground">Na fatura aberta:</span>
-          <span className="font-bold text-foreground">{formatCurrency(row.fatura)}</span>
+          <span className="text-text-secondary">Na fatura aberta:</span>
+          <span className="tabular-financial font-bold text-foreground">{displayAmount(row.fatura)}</span>
         </div>
         {row.hasBudget ? (
           <div className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground">Orçamento da categoria:</span>
-            <span className="font-medium text-muted-foreground">{formatCurrency(row.orcamento)}</span>
+            <span className="text-text-secondary">Orçamento da categoria:</span>
+            <span className="tabular-financial font-medium text-text-secondary">{displayAmount(row.orcamento)}</span>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground">Orçamento:</span>
-            <span className="text-muted-foreground/70 italic">Não definido</span>
+            <span className="text-text-secondary">Orçamento:</span>
+            <span className="italic text-text-muted">Não definido</span>
           </div>
         )}
         {row.hasBudget && (
           <div className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground">Consumo do teto:</span>
+            <span className="text-text-secondary">Consumo do teto:</span>
             <span
               className={cn(
-                "font-semibold",
-                row.isOverBudget ? "text-rose-400" : row.isNearBudget ? "text-amber-400" : "text-emerald-400",
+                "tabular-financial font-semibold",
+                row.isOverBudget ? "text-expense" : row.isNearBudget ? "text-warning" : "text-income",
               )}
             >
-              {row.percentOfBudget.toFixed(0)}%
+              {formatPercentage(row.percentOfBudget, 0)}
             </span>
           </div>
         )}
       </div>
-      <div className="mt-2 pt-1.5 border-t border-white/10 grid grid-cols-3 gap-2 text-[10px]">
+      <div className="mt-2 grid grid-cols-3 gap-2 border-t border-border/60 pt-1.5 text-xs">
         <div>
-          <span className="block text-muted-foreground">Novos</span>
-          <span className="font-medium text-foreground">{formatCurrency(row.variableAmount)}</span>
+          <span className="block text-text-secondary">Novos</span>
+          <span className="tabular-financial font-medium text-income">{displayAmount(row.variableAmount)}</span>
         </div>
         <div>
-          <span className="block text-muted-foreground">Parcelas</span>
-          <span className="font-medium text-foreground">{formatCurrency(row.installmentAmount)}</span>
+          <span className="block text-text-secondary">Parcelas</span>
+          <span className="tabular-financial font-medium text-info">{displayAmount(row.installmentAmount)}</span>
         </div>
         <div>
-          <span className="block text-muted-foreground">Fixas</span>
-          <span className="font-medium text-foreground">{formatCurrency(row.fixedAmount)}</span>
+          <span className="block text-text-secondary">Fixas</span>
+          <span className="tabular-financial font-medium text-warning">{displayAmount(row.fixedAmount)}</span>
         </div>
       </div>
     </div>
@@ -101,23 +125,8 @@ function OpenInvoiceTooltip({ active, payload, formatCurrency }: CustomTooltipPr
 export function OpenInvoiceXrayChart({ data, showBalance = true }: OpenInvoiceXrayChartProps) {
   const [selectedCardId, setSelectedCardId] = useState<string>("all");
 
-  const formatCurrency = (value: number) => {
-    if (!showBalance) return "••••••";
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-    }).format(value);
-  };
-
-  const formatCompact = (value: number) => {
-    if (!showBalance) return "••••";
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(value);
-  };
+  const displayAmount = (value: number) => (showBalance ? formatCurrency(value) : MASKED_CURRENCY);
+  const formatCompact = (value: number) => (showBalance ? formatCompactCurrency(value) : "••••");
 
   const selectedCard: OpenInvoiceCardSummary | null = useMemo(() => {
     if (selectedCardId === "all") return null;
@@ -186,9 +195,11 @@ export function OpenInvoiceXrayChart({ data, showBalance = true }: OpenInvoiceXr
 
   if (!data.cards || data.cards.length === 0) {
     return (
-      <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground border border-dashed border-white/10 rounded-2xl">
-        Nenhum cartão de crédito cadastrado.
-      </div>
+      <ChartEmptyState
+        icon={<CreditCard className="size-5 text-text-secondary" />}
+        title="Nenhum cartão cadastrado"
+        description="Adicione um cartão de crédito para acompanhar o raio-x da fatura em aberto."
+      />
     );
   }
 
@@ -196,94 +207,83 @@ export function OpenInvoiceXrayChart({ data, showBalance = true }: OpenInvoiceXr
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Cabeçalho estilo Opção 1: Seletor de cartão + KPIs da Fatura em Aberto */}
       <div className="flex flex-col gap-3">
         {data.cards.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant={selectedCardId === "all" ? "default" : "glass"}
+              selected={selectedCardId === "all"}
               onClick={() => setSelectedCardId("all")}
-              className={cn(
-                "px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
-                selectedCardId === "all"
-                  ? "bg-primary text-primary-foreground border-primary shadow-sm"
-                  : "bg-white/[0.04] text-muted-foreground border-white/[0.08] hover:bg-white/[0.08] hover:text-foreground",
-              )}
+              className="rounded-full"
             >
               Todos os cartões
-            </button>
-            {data.cards.map((card) => (
-              <button
-                key={card.cardId}
-                type="button"
-                onClick={() => setSelectedCardId(String(card.cardId))}
-                className={cn(
-                  "px-3 py-1.5 rounded-full text-xs font-medium transition-all border flex items-center gap-1.5",
-                  selectedCardId === String(card.cardId)
-                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
-                    : "bg-white/[0.04] text-muted-foreground border-white/[0.08] hover:bg-white/[0.08] hover:text-foreground",
-                )}
-              >
-                <CreditCard className="h-3 w-3" />
-                {card.cardName}
-              </button>
-            ))}
+            </Button>
+            {data.cards.map((card) => {
+              const isActive = selectedCardId === String(card.cardId);
+              return (
+                <Button
+                  key={card.cardId}
+                  type="button"
+                  size="sm"
+                  variant={isActive ? "default" : "glass"}
+                  selected={isActive}
+                  onClick={() => setSelectedCardId(String(card.cardId))}
+                  className="rounded-full"
+                >
+                  <CreditCard className="size-3.5" />
+                  {card.cardName}
+                </Button>
+              );
+            })}
           </div>
         )}
 
-        {/* Métricas principais do ciclo aberto */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="surface-base rounded-xl p-3.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
+              <span className="text-xs font-medium uppercase tracking-wider text-text-secondary">
                 Fatura em aberto
               </span>
-              {selectedCard ? (
-                <Badge variant="outline" className="text-[10px] border-primary/40 text-primary bg-primary/10">
-                  {selectedCard.invoiceLabel}
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="text-[10px] border-primary/40 text-primary bg-primary/10">
-                  Ciclo atual
-                </Badge>
-              )}
+              <Badge variant="lavender">
+                {selectedCard ? selectedCard.invoiceLabel : "Ciclo atual"}
+              </Badge>
             </div>
-            <p className="text-xl sm:text-2xl font-bold mt-1 text-foreground">
-              {formatCurrency(activeSummary.totalAmount)}
+            <p className="text-metric tabular-financial mt-1.5 text-foreground">
+              {displayAmount(activeSummary.totalAmount)}
             </p>
             {activeSummary.limit > 0 && (
-              <div className="mt-2">
-                <div className="flex justify-between text-[11px] text-muted-foreground mb-1">
+              <div className="mt-2.5 space-y-1">
+                <div className="flex justify-between text-xs text-text-secondary">
                   <span>Uso do limite</span>
-                  <span className="font-medium text-foreground">{limitUsagePct.toFixed(0)}%</span>
+                  <span className="tabular-financial font-medium text-foreground">
+                    {formatPercentage(limitUsagePct, 0)}
+                  </span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
-                  <div
-                    className={cn(
-                      "h-full rounded-full transition-all duration-500",
-                      limitUsagePct >= 90 ? "bg-rose-500" : limitUsagePct >= 70 ? "bg-amber-500" : "bg-primary",
-                    )}
-                    style={{ width: `${limitUsagePct}%` }}
-                  />
-                </div>
+                <Progress
+                  value={limitUsagePct}
+                  variant={limitUsagePct >= 90 ? "expense" : limitUsagePct >= 70 ? "warning" : "default"}
+                  className="h-1.5"
+                />
               </div>
             )}
           </div>
 
-          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col justify-between">
-            <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
-              <CalendarClock className="h-3.5 w-3.5 text-primary" />
+          <div className="surface-base flex flex-col justify-between rounded-xl p-3.5">
+            <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-text-secondary">
+              <CalendarClock className="size-3.5 text-primary" />
               <span>{selectedCard ? "Fechamento do cartão" : "Próximo fechamento"}</span>
             </div>
-            <div className="mt-1">
-              <p className="text-xl sm:text-2xl font-bold text-foreground">
+            <div className="mt-1.5">
+              <p className="text-metric text-foreground">
                 {activeSummary.daysUntilClosing === 0
                   ? "Fecha hoje"
                   : activeSummary.daysUntilClosing === 1
                     ? "Falta 1 dia"
                     : `Faltam ${activeSummary.daysUntilClosing ?? 0} dias`}
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1">
+              <p className="mt-1 text-xs text-text-secondary">
                 {selectedCard
                   ? `Fecha ${selectedCard.closingDateLabel} • Vence ${selectedCard.dueDateLabel}`
                   : "Considerando o cartão que fecha primeiro"}
@@ -291,69 +291,71 @@ export function OpenInvoiceXrayChart({ data, showBalance = true }: OpenInvoiceXr
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col justify-between">
-            <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
-              <Flame className="h-3.5 w-3.5 text-amber-400" />
+          <div className="surface-base flex flex-col justify-between rounded-xl p-3.5">
+            <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-text-secondary">
+              <Flame className="size-3.5 text-warning" />
               <span>Ritmo médio diário</span>
             </div>
-            <div className="mt-1">
-              <p className="text-xl sm:text-2xl font-bold text-foreground">
-                {formatCurrency(activeSummary.dailyPace)}
-                <span className="text-xs font-normal text-muted-foreground">/dia</span>
+            <div className="mt-1.5">
+              <p className="text-metric tabular-financial text-foreground">
+                {displayAmount(activeSummary.dailyPace)}
+                <span className="ml-1 text-xs font-normal text-text-secondary">/dia</span>
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1">
+              <p className="mt-1 text-xs text-text-secondary">
                 Novos gastos:{" "}
-                <span className="text-foreground font-medium">{formatCurrency(activeSummary.variableAmount)}</span>
+                <span className="tabular-financial font-medium text-foreground">
+                  {displayAmount(activeSummary.variableAmount)}
+                </span>
               </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Barra de Composição: Novos vs Parcelas vs Fixas */}
+      {/* Barra de Composição: Novos (Variáveis) vs Parcelas vs Fixas */}
       {activeSummary.totalAmount > 0 && (
-        <div className="rounded-2xl bg-white/[0.02] border border-white/[0.06] p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div className="surface-base rounded-xl p-3.5">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-foreground">Composição da fatura em aberto</span>
-            <div className="flex flex-wrap items-center gap-3 text-[11px]">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="h-2.5 w-2.5 rounded-full bg-violet-500" />
-                <ShoppingBag className="h-3 w-3 text-violet-400" />
-                Novos ({composition.variablePct.toFixed(0)}%)
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="flex items-center gap-1.5 text-text-secondary">
+                <span className="size-2.5 rounded-full bg-income" />
+                <ShoppingBag className="size-3 text-income" />
+                <span className="tabular-financial">Novos ({formatPercentage(composition.variablePct, 0)})</span>
               </span>
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
-                <Layers className="h-3 w-3 text-sky-400" />
-                Parcelas ({composition.installmentPct.toFixed(0)}%)
+              <span className="flex items-center gap-1.5 text-text-secondary">
+                <span className="size-2.5 rounded-full bg-info" />
+                <Layers className="size-3 text-info" />
+                <span className="tabular-financial">Parcelas ({formatPercentage(composition.installmentPct, 0)})</span>
               </span>
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                <Repeat className="h-3 w-3 text-emerald-400" />
-                Fixas ({composition.fixedPct.toFixed(0)}%)
+              <span className="flex items-center gap-1.5 text-text-secondary">
+                <span className="size-2.5 rounded-full bg-warning" />
+                <Repeat className="size-3 text-warning" />
+                <span className="tabular-financial">Fixas ({formatPercentage(composition.fixedPct, 0)})</span>
               </span>
             </div>
           </div>
 
-          <div className="h-3 w-full rounded-full bg-white/[0.06] overflow-hidden flex">
+          <div className="flex h-3 w-full overflow-hidden rounded-full bg-surface-interactive">
             {composition.variablePct > 0 && (
               <div
-                className="h-full bg-violet-500 transition-all duration-500"
+                className="h-full bg-income transition-[width] duration-300"
                 style={{ width: `${composition.variablePct}%` }}
-                title={`Novos gastos: ${formatCurrency(activeSummary.variableAmount)}`}
+                title={`Novos gastos: ${displayAmount(activeSummary.variableAmount)}`}
               />
             )}
             {composition.installmentPct > 0 && (
               <div
-                className="h-full bg-sky-500 transition-all duration-500"
+                className="h-full bg-info transition-[width] duration-300"
                 style={{ width: `${composition.installmentPct}%` }}
-                title={`Parcelas: ${formatCurrency(activeSummary.installmentAmount)}`}
+                title={`Parcelas: ${displayAmount(activeSummary.installmentAmount)}`}
               />
             )}
             {composition.fixedPct > 0 && (
               <div
-                className="h-full bg-emerald-500 transition-all duration-500"
+                className="h-full bg-warning transition-[width] duration-300"
                 style={{ width: `${composition.fixedPct}%` }}
-                title={`Fixas: ${formatCurrency(activeSummary.fixedAmount)}`}
+                title={`Fixas: ${displayAmount(activeSummary.fixedAmount)}`}
               />
             )}
           </div>
@@ -362,113 +364,106 @@ export function OpenInvoiceXrayChart({ data, showBalance = true }: OpenInvoiceXr
 
       {/* Gráfico por Categoria vs Orçamento */}
       {chartRows.length === 0 ? (
-        <div className="flex h-[180px] items-center justify-center text-sm text-muted-foreground border border-dashed border-white/10 rounded-2xl">
-          Nenhum gasto lançado nesta fatura em aberto ainda.
-        </div>
+        <ChartEmptyState
+          title="Nenhum gasto nesta fatura"
+          description="Nenhum gasto lançado nesta fatura em aberto ainda."
+          className="min-h-[180px]"
+        />
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-foreground">Gastos na Fatura vs. Orçamento da Categoria</h3>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-text-secondary">
                 Compare quanto a fatura aberta já consumiu do orçamento mensal de cada categoria
               </p>
             </div>
-            <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-3 text-xs text-text-secondary">
               <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-primary" />
+                <span className="size-2.5 rounded-sm bg-primary" />
                 Fatura aberta
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-white/30" />
+                <span className="size-2.5 rounded-sm bg-text-muted/40" />
                 Orçamento
               </span>
             </div>
           </div>
 
-          <div style={{ height: chartHeight }} className="w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <BarChart
-                data={chartRows}
-                layout="vertical"
-                margin={{ top: 4, right: 16, left: 0, bottom: 4 }}
-                barGap={4}
-              >
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(255,255,255,0.08)" />
-                <XAxis
-                  type="number"
-                  tickFormatter={formatCompact}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={100}
-                  tick={{ fill: "var(--foreground)", fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  cursor={{ fill: "rgba(255,255,255,0.05)" }}
-                  content={<OpenInvoiceTooltip formatCurrency={formatCurrency} />}
-                />
-                <Bar dataKey="fatura" name="Fatura aberta" radius={[0, 6, 6, 0]} barSize={14} isAnimationActive={false}>
-                  {chartRows.map((entry) => (
-                    <Cell
-                      key={entry.name}
-                      fill={entry.isOverBudget ? "#fb7185" : entry.isNearBudget ? "#fbbf24" : "var(--primary)"}
-                    />
-                  ))}
-                </Bar>
-                <Bar
-                  dataKey="orcamento"
-                  name="Orçamento"
-                  fill="rgba(255,255,255,0.28)"
-                  radius={[0, 6, 6, 0]}
-                  barSize={10}
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ChartContainer config={xrayChartConfig} style={{ height: chartHeight }} className="w-full aspect-auto">
+            <BarChart data={chartRows} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 4 }} barGap={4}>
+              <CartesianGrid {...CHART_GRID_PROPS} horizontal={false} vertical />
+              <XAxis
+                type="number"
+                tickFormatter={formatCompact}
+                tick={CHART_AXIS_TICK_STYLE}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                type="category"
+                dataKey="name"
+                width={108}
+                tick={{ fill: "var(--foreground)", fontSize: 12 }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <ChartTooltip
+                cursor={CHART_BAR_CURSOR}
+                content={<OpenInvoiceTooltip displayAmount={displayAmount} />}
+              />
+              <Bar dataKey="fatura" name="Fatura aberta" radius={[0, 6, 6, 0]} barSize={14} isAnimationActive={false}>
+                {chartRows.map((entry) => (
+                  <Cell
+                    key={entry.name}
+                    fill={
+                      entry.isOverBudget
+                        ? CHART_SEMANTIC_COLORS.expense
+                        : entry.isNearBudget
+                          ? CHART_SEMANTIC_COLORS.warning
+                          : CHART_SEMANTIC_COLORS.lavender
+                    }
+                  />
+                ))}
+              </Bar>
+              <Bar
+                dataKey="orcamento"
+                name="Orçamento"
+                fill="var(--chart-axis)"
+                radius={[0, 6, 6, 0]}
+                barSize={10}
+                isAnimationActive={false}
+              />
+            </BarChart>
+          </ChartContainer>
 
-          {/* Lista compacta com alertas de orçamento */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+          <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
             {chartRows.slice(0, 6).map((row) => (
               <div
                 key={row.name}
-                className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.025] border border-white/[0.06] px-3 py-2 text-xs"
+                className="surface-base flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-medium text-foreground truncate">{row.name}</span>
-                    {row.isOverBudget && <AlertTriangle className="h-3.5 w-3.5 text-rose-400 shrink-0" />}
+                    <span className="truncate font-medium text-foreground">{row.name}</span>
+                    {row.isOverBudget && <AlertTriangle className="size-3.5 shrink-0 text-expense" />}
                   </div>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="tabular-financial text-xs text-text-secondary">
                     {row.hasBudget
-                      ? `${formatCurrency(row.fatura)} de ${formatCurrency(row.orcamento)}`
-                      : `${formatCurrency(row.fatura)} • Sem orçamento`}
+                      ? `${displayAmount(row.fatura)} de ${displayAmount(row.orcamento)}`
+                      : `${displayAmount(row.fatura)} • Sem orçamento`}
                   </span>
                 </div>
                 {row.hasBudget ? (
                   <Badge
-                    variant="outline"
-                    className={cn(
-                      "text-[10px] shrink-0",
-                      row.isOverBudget
-                        ? "border-rose-500/40 text-rose-400 bg-rose-500/10"
-                        : row.isNearBudget
-                          ? "border-amber-500/40 text-amber-400 bg-amber-500/10"
-                          : "border-emerald-500/30 text-emerald-400 bg-emerald-500/10",
-                    )}
+                    variant={row.isOverBudget ? "expense" : row.isNearBudget ? "warning" : "success"}
+                    className="tabular-financial shrink-0"
                   >
-                    {row.percentOfBudget.toFixed(0)}%
+                    {formatPercentage(row.percentOfBudget, 0)}
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-[10px] shrink-0 border-white/10 text-muted-foreground">
-                    {row.percentOfInvoice.toFixed(0)}% fatura
+                  <Badge variant="outline" className="tabular-financial shrink-0">
+                    {formatPercentage(row.percentOfInvoice, 0)} fatura
                   </Badge>
                 )}
               </div>

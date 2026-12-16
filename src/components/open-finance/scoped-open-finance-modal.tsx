@@ -15,7 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CreditCard, ExternalLink, Loader2, RefreshCw, Wallet } from "lucide-react";
+import { LoadingState } from "@/components/ui/loading-spinner";
+import { CreditCard, ExternalLink, RefreshCw, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type RefObject } from "react";
@@ -110,18 +111,15 @@ export function ScopedOpenFinanceTrigger({
           variant="outline"
           size="sm"
           onClick={handleOpen}
-          className="w-full rounded-full border-primary/35 bg-primary/10 hover:bg-primary/20 text-foreground justify-between px-3.5 h-9 text-xs cursor-pointer"
+          className="w-full rounded-full border-primary/35 bg-primary/10 hover:bg-primary/18 text-foreground justify-between px-3.5 h-9 text-xs"
         >
           <span className="flex items-center gap-1.5 min-w-0 truncate">
-            <RefreshCw className="w-3.5 h-3.5 text-primary shrink-0" />
+            <RefreshCw className="size-3.5 text-primary shrink-0" />
             <span className="truncate">{buttonLabel || "Importar Open Finance"}</span>
           </span>
           <Badge
-            className={
-              displayPending > 0
-                ? "bg-primary text-white border-0 text-[10px] px-1.5 py-0 shrink-0"
-                : "bg-white/10 text-muted-foreground border-0 text-[10px] px-1.5 py-0 shrink-0"
-            }
+            variant={displayPending > 0 ? "default" : "secondary"}
+            className="h-5 px-2 text-xs shrink-0 tabular-financial"
           >
             {displayPending > 0 ? `${displayPending} novo${displayPending === 1 ? "" : "s"}` : "Sincronizado"}
           </Badge>
@@ -137,12 +135,14 @@ export function ScopedOpenFinanceTrigger({
           variant="outline"
           size="sm"
           onClick={handleOpen}
-          className="h-9 rounded-xl border-primary/35 bg-primary/10 hover:bg-primary/20 text-foreground gap-1.5 text-xs font-medium cursor-pointer shrink-0"
+          className="h-9 rounded-xl border-primary/35 bg-primary/10 hover:bg-primary/18 text-foreground gap-1.5 text-xs font-medium shrink-0"
         >
-          <RefreshCw className="w-3.5 h-3.5 text-primary" />
+          <RefreshCw className="size-3.5 text-primary" />
           <span>{buttonLabel || "Importar Open Finance"}</span>
           {displayPending > 0 && (
-            <Badge className="bg-primary text-white border-0 text-[10px] px-1.5 py-0 ml-0.5">{displayPending}</Badge>
+            <Badge variant="default" className="h-5 px-1.5 text-xs tabular-financial ml-0.5">
+              {displayPending}
+            </Badge>
           )}
         </Button>
       );
@@ -155,12 +155,17 @@ export function ScopedOpenFinanceTrigger({
         variant="default"
         size="sm"
         onClick={handleOpen}
-        className="rounded-xl gap-1.5 text-xs font-semibold cursor-pointer"
+        className="gap-1.5 text-xs font-semibold"
       >
-        <RefreshCw className="w-3.5 h-3.5" />
+        <RefreshCw className="size-3.5" />
         <span>{buttonLabel || "Importar Open Finance"}</span>
         {displayPending > 0 && (
-          <Badge className="bg-white/20 text-white border-0 text-[10px] px-1.5 py-0 ml-0.5">{displayPending}</Badge>
+          <Badge
+            variant="secondary"
+            className="h-5 px-1.5 text-xs tabular-financial ml-0.5 bg-background/20 text-primary-foreground border-0"
+          >
+            {displayPending}
+          </Badge>
         )}
       </Button>
     );
@@ -176,13 +181,13 @@ export function ScopedOpenFinanceTrigger({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
                 {targetKind === "credit_card" ? (
-                  <CreditCard className="w-5 h-5 text-primary shrink-0" />
+                  <CreditCard className="size-5 text-primary shrink-0" />
                 ) : (
-                  <Wallet className="w-5 h-5 text-emerald-400 shrink-0" />
+                  <Wallet className="size-5 text-income shrink-0" />
                 )}
                 <span className="truncate">Open Finance · {targetName}</span>
                 {displayPending > 0 && (
-                  <Badge className="bg-primary/20 text-primary border-primary/30 text-xs">
+                  <Badge variant="lavender" className="tabular-financial">
                     {displayPending} pendente{displayPending === 1 ? "" : "s"}
                   </Badge>
                 )}
@@ -190,17 +195,17 @@ export function ScopedOpenFinanceTrigger({
 
               <Link
                 href="/import"
-                className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium"
+                className="inline-flex items-center gap-1 text-xs text-primary hover:text-aurora-periwinkle hover:underline font-medium"
               >
                 <span>Gerenciar vínculos</span>
-                <ExternalLink className="w-3 h-3" />
+                <ExternalLink className="size-3" />
               </Link>
             </div>
 
             <DialogDescription className="flex flex-wrap items-center gap-1.5 text-xs pt-0.5">
               <span>Revise, renomeie e categorize antes de importar para {targetName}.</span>
               {resolvedInstitutions.map((inst) => (
-                <Badge key={inst} variant="outline" className="text-[10px] border-white/15">
+                <Badge key={inst} variant="outline" className="text-xs">
                   {inst}
                 </Badge>
               ))}
@@ -208,12 +213,9 @@ export function ScopedOpenFinanceTrigger({
           </DialogHeader>
 
           {isLoading && !loadedData ? (
-            <div className="flex flex-col items-center justify-center py-12 gap-3 text-sm text-muted-foreground">
-              <Loader2 className="w-6 h-6 animate-spin text-primary" />
-              <span>Carregando fila de revisão de {targetName}...</span>
-            </div>
+            <LoadingState variant="spinner" label={`Carregando fila de revisão de ${targetName}...`} className="py-10" />
           ) : loadError ? (
-            <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-300 space-y-2">
+            <div className="rounded-2xl border border-expense-border bg-expense-soft p-4 text-xs text-expense space-y-2">
               <p>{loadError}</p>
               <Button type="button" size="sm" variant="outline" onClick={() => void loadScopedData()}>
                 Tentar novamente

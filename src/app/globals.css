@@ -7,9 +7,21 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-interactive: var(--surface-interactive);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+
+  --color-aurora-lavender: var(--aurora-lavender);
+  --color-aurora-periwinkle: var(--aurora-periwinkle);
+  --color-aurora-mint: var(--aurora-mint);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -18,6 +30,7 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+
   --color-chart-10: var(--chart-10);
   --color-chart-9: var(--chart-9);
   --color-chart-8: var(--chart-8);
@@ -28,12 +41,24 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-chart-income: var(--chart-income);
+  --color-chart-expense: var(--chart-expense);
+  --color-chart-transfer: var(--chart-transfer);
+  --color-chart-warning: var(--chart-warning);
+  --color-chart-projection: var(--chart-projection);
+
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -47,49 +72,198 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-card-elevated: var(--card-elevated);
-  --color-expense: var(--color-expense);
-  --color-expense-soft: var(--color-expense-soft);
-  --color-income: var(--color-income);
-  --color-income-soft: var(--color-income-soft);
-  --color-transfer: var(--color-transfer);
-  --color-transfer-soft: var(--color-transfer-soft);
+
+  --color-expense: var(--expense);
+  --color-expense-soft: var(--expense-soft);
+  --color-expense-border: var(--expense-border);
+  --color-income: var(--income);
+  --color-income-soft: var(--income-soft);
+  --color-income-border: var(--income-border);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+  --color-transfer: var(--transfer);
+  --color-transfer-soft: var(--transfer-soft);
+  --color-transfer-border: var(--transfer-border);
+
+  --color-glass-border: var(--glass-border);
+  --color-glass-border-elevated: var(--glass-border-elevated);
+  --color-glass-border-interactive: var(--glass-border-interactive);
+  --color-glass-border-selected: var(--glass-border-selected);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: calc(var(--radius) * 1.25);
+  --radius-2xl: calc(var(--radius) * 1.6);
+  --radius-3xl: calc(var(--radius) * 2.0);
+  --radius-4xl: calc(var(--radius) * 2.5);
 }
 
 /* ==========================================================================
    PALETAS DE CORES GLOBAIS DO SISTEMA (TAILWIND CSS v4 + SHADCN/UI)
    O tema ativo é controlado por data-theme no <html> via ACTIVE_THEME_ID
    em src/components/transaction-theme.ts.
-   Presets disponíveis:
-   - midnight_electric: Visual Midnight + Blue Electric (Padrão)
-   - carbon_gold: Estilo C6 Carbon com Dourado
-   - emerald_banking: Estilo Private Banking Esmeralda
-   - midnight_orange: Visual clássico com Laranja Vibrante
+   Padrão oficial: midnight_aurora (Dark Premium + Liquid Glass)
    ========================================================================== */
 
 :root,
 .dark,
+[data-theme="midnight_aurora"] {
+  /* Estrutura */
+  --background: #08090D;
+  --surface: #11131A;
+  --surface-elevated: #191C26;
+  --surface-interactive: #202431;
+  --border: #292D3A;
+  --text-primary: #F1F2F7;
+  --text-secondary: #9298AA;
+  --text-muted: #666D80;
+
+  /* Mapeamento shadcn/UI */
+  --foreground: #F1F2F7;
+  --card: #11131A;
+  --card-foreground: #F1F2F7;
+  --card-elevated: #191C26;
+  --popover: #191C26;
+  --popover-foreground: #F1F2F7;
+  --secondary: #202431;
+  --secondary-foreground: #F1F2F7;
+  --muted: #151822;
+  --muted-foreground: #9298AA;
+  --accent: #202431;
+  --accent-foreground: #F1F2F7;
+  --input: #11131A;
+  --ring: #8298FF;
+  --radius: 0.875rem;
+
+  /* Identidade Midnight Aurora */
+  --aurora-lavender: #A78BFA;
+  --aurora-periwinkle: #8298FF;
+  --aurora-mint: #75D6C0;
+  --primary: #A78BFA;
+  --primary-foreground: #08090D;
+
+  /* Semântica Financeira */
+  --success: #48C99A;
+  --success-foreground: #08090D;
+  --destructive: #F07885;
+  --destructive-foreground: #08090D;
+  --warning: #F0B95C;
+  --warning-foreground: #08090D;
+  --info: #8298FF;
+  --info-foreground: #08090D;
+
+  --income: #48C99A;
+  --income-soft: rgba(72, 201, 154, 0.14);
+  --income-border: rgba(72, 201, 154, 0.30);
+  --expense: #F07885;
+  --expense-soft: rgba(240, 120, 133, 0.14);
+  --expense-border: rgba(240, 120, 133, 0.30);
+  --warning-soft: rgba(240, 185, 92, 0.14);
+  --warning-border: rgba(240, 185, 92, 0.30);
+  --info-soft: rgba(130, 152, 255, 0.14);
+  --info-border: rgba(130, 152, 255, 0.30);
+  --transfer: #8298FF;
+  --transfer-soft: rgba(130, 152, 255, 0.14);
+  --transfer-border: rgba(130, 152, 255, 0.30);
+
+  /* Aliases legados */
+  --color-expense: #F07885;
+  --color-expense-soft: rgba(240, 120, 133, 0.14);
+  --color-income: #48C99A;
+  --color-income-soft: rgba(72, 201, 154, 0.14);
+  --color-transfer: #8298FF;
+  --color-transfer-soft: rgba(130, 152, 255, 0.14);
+
+  /* Liquid Glass Tokens */
+  --glass-opacity-base: 1;
+  --glass-opacity-glass: 0.72;
+  --glass-opacity-elevated: 0.82;
+  --glass-opacity-interactive: 0.84;
+
+  --glass-bg: rgba(17, 19, 26, 0.72);
+  --glass-bg-fallback: rgba(17, 19, 26, 0.95);
+  --glass-bg-elevated: rgba(25, 28, 38, 0.82);
+  --glass-bg-elevated-fallback: rgba(25, 28, 38, 0.97);
+  --glass-bg-interactive: rgba(32, 36, 49, 0.84);
+  --glass-bg-interactive-hover: rgba(38, 43, 58, 0.88);
+
+  --glass-border: rgba(241, 242, 247, 0.09);
+  --glass-border-elevated: rgba(241, 242, 247, 0.13);
+  --glass-border-interactive: rgba(167, 139, 250, 0.28);
+  --glass-border-selected: rgba(167, 139, 250, 0.52);
+
+  --glass-blur-none: 0px;
+  --glass-blur-sm: 12px;
+  --glass-blur-md: 18px;
+  --glass-blur-lg: 24px;
+
+  --glass-highlight: inset 0 1px 0 0 rgba(241, 242, 247, 0.08);
+  --glass-highlight-strong: inset 0 1px 0 0 rgba(241, 242, 247, 0.14), inset 0 0 0 1px rgba(241, 242, 247, 0.03);
+  --glass-rim-gradient: linear-gradient(90deg, transparent 0%, rgba(241, 242, 247, 0.16) 50%, transparent 100%);
+
+  --shadow-elevation-1: 0 4px 16px -4px rgba(2, 4, 10, 0.45);
+  --shadow-elevation-2: 0 12px 32px -8px rgba(2, 4, 10, 0.60);
+  --shadow-elevation-3: 0 24px 56px -12px rgba(2, 4, 10, 0.72);
+  --shadow-aurora-glow: 0 0 0 1px rgba(167, 139, 250, 0.22), 0 8px 28px -8px rgba(130, 152, 255, 0.22);
+
+  /* Iluminação Ambiental Discreta */
+  --aurora-glow-lavender: rgba(167, 139, 250, 0.085);
+  --aurora-glow-periwinkle: rgba(130, 152, 255, 0.08);
+  --aurora-glow-mint: rgba(117, 214, 192, 0.04);
+
+  /* Gráficos Financeiros */
+  --chart-1: #A78BFA;
+  --chart-2: #48C99A;
+  --chart-3: #F07885;
+  --chart-4: #8298FF;
+  --chart-5: #75D6C0;
+  --chart-6: #F0B95C;
+  --chart-7: #C4B5FD;
+  --chart-8: #60A5FA;
+  --chart-9: #F4A3B0;
+  --chart-10: #9298AA;
+  --chart-income: #48C99A;
+  --chart-expense: #F07885;
+  --chart-transfer: #8298FF;
+  --chart-warning: #F0B95C;
+  --chart-projection: #8298FF;
+  --chart-grid: rgba(41, 45, 58, 0.58);
+  --chart-axis: rgba(146, 152, 170, 0.35);
+  --chart-label: #9298AA;
+  --chart-cursor: rgba(167, 139, 250, 0.20);
+  --chart-selection-bg: rgba(167, 139, 250, 0.14);
+  --chart-selection-border: rgba(167, 139, 250, 0.45);
+
+  /* Barra Lateral (Sidebar) */
+  --sidebar: rgba(11, 13, 19, 0.84);
+  --sidebar-foreground: #F1F2F7;
+  --sidebar-primary: #A78BFA;
+  --sidebar-primary-foreground: #08090D;
+  --sidebar-accent: #191C26;
+  --sidebar-accent-foreground: #F1F2F7;
+  --sidebar-border: #292D3A;
+  --sidebar-ring: #8298FF;
+}
+
 [data-theme="midnight_electric"] {
-  /* Superfícies & Fundo */
   --background: #0B1220;
+  --surface: #111A2A;
+  --surface-elevated: #151F31;
+  --surface-interactive: #1C293D;
   --foreground: #F2F5FA;
+  --text-primary: #F2F5FA;
+  --text-secondary: #A7B3C5;
+  --text-muted: #718096;
   --card: #111A2A;
   --card-foreground: #F2F5FA;
   --card-elevated: #151F31;
-  --popover: #111A2A;
+  --popover: #151F31;
   --popover-foreground: #F2F5FA;
-
-  /* Destaque Principal da Marca */
   --primary: #639BFF;
   --primary-foreground: #FFFFFF;
-
-  /* Cores Semânticas Auxiliares */
   --secondary: #1C293D;
   --secondary-foreground: #F2F5FA;
   --muted: #151F31;
@@ -103,9 +277,18 @@
   --border: #29384E;
   --input: #101A2A;
   --ring: #639BFF;
-  --radius: 1rem;
-
-  /* Gráficos Financeiros */
+  --income: #42D6A0;
+  --income-soft: #132A28;
+  --expense: #FF7185;
+  --expense-soft: #2A1924;
+  --transfer: #639BFF;
+  --transfer-soft: #18263A;
+  --color-expense: #FF7185;
+  --color-expense-soft: #2A1924;
+  --color-income: #42D6A0;
+  --color-income-soft: #132A28;
+  --color-transfer: #639BFF;
+  --color-transfer-soft: #18263A;
   --chart-1: #FF7185;
   --chart-2: #42D6A0;
   --chart-3: #639BFF;
@@ -116,8 +299,6 @@
   --chart-8: #34D399;
   --chart-9: #818CF8;
   --chart-10: #FB923C;
-
-  /* Barra Lateral (Sidebar) */
   --sidebar: #0B1220;
   --sidebar-foreground: #F2F5FA;
   --sidebar-primary: #639BFF;
@@ -126,28 +307,24 @@
   --sidebar-accent-foreground: #F2F5FA;
   --sidebar-border: #29384E;
   --sidebar-ring: #639BFF;
-
-  /* Cores Semânticas de Transação */
-  --color-expense: #FF7185;
-  --color-expense-soft: #2A1924;
-  --color-income: #42D6A0;
-  --color-income-soft: #132A28;
-  --color-transfer: #639BFF;
-  --color-transfer-soft: #18263A;
 }
 
 [data-theme="carbon_gold"] {
   --background: #0A0A0C;
+  --surface: #18181E;
+  --surface-elevated: #202028;
+  --surface-interactive: #282834;
   --foreground: #F8FAFC;
+  --text-primary: #F8FAFC;
+  --text-secondary: #9CA3AF;
+  --text-muted: #6B7280;
   --card: #18181E;
   --card-foreground: #F8FAFC;
   --card-elevated: #202028;
-  --popover: #18181E;
+  --popover: #202028;
   --popover-foreground: #F8FAFC;
-
   --primary: #FBBF24;
   --primary-foreground: #0A0A0C;
-
   --secondary: #282834;
   --secondary-foreground: #F8FAFC;
   --muted: #202028;
@@ -161,8 +338,18 @@
   --border: #2E2E3C;
   --input: #14141A;
   --ring: #FBBF24;
-  --radius: 1rem;
-
+  --income: #FBBF24;
+  --income-soft: #2B2416;
+  --expense: #F87171;
+  --expense-soft: #2B1A1E;
+  --transfer: #93C5FD;
+  --transfer-soft: #172338;
+  --color-expense: #F87171;
+  --color-expense-soft: #2B1A1E;
+  --color-income: #FBBF24;
+  --color-income-soft: #2B2416;
+  --color-transfer: #93C5FD;
+  --color-transfer-soft: #172338;
   --chart-1: #F87171;
   --chart-2: #FBBF24;
   --chart-3: #93C5FD;
@@ -173,7 +360,6 @@
   --chart-8: #F59E0B;
   --chart-9: #A78BFA;
   --chart-10: #FB923C;
-
   --sidebar: #0A0A0C;
   --sidebar-foreground: #F8FAFC;
   --sidebar-primary: #FBBF24;
@@ -182,27 +368,24 @@
   --sidebar-accent-foreground: #F8FAFC;
   --sidebar-border: #2E2E3C;
   --sidebar-ring: #FBBF24;
-
-  --color-expense: #F87171;
-  --color-expense-soft: #2B1A1E;
-  --color-income: #FBBF24;
-  --color-income-soft: #2B2416;
-  --color-transfer: #93C5FD;
-  --color-transfer-soft: #172338;
 }
 
 [data-theme="emerald_banking"] {
   --background: #061311;
+  --surface: #0F2623;
+  --surface-elevated: #15332F;
+  --surface-interactive: #1D423D;
   --foreground: #F0FDF4;
+  --text-primary: #F0FDF4;
+  --text-secondary: #A7F3D0;
+  --text-muted: #6EE7B7;
   --card: #0F2623;
   --card-foreground: #F0FDF4;
   --card-elevated: #15332F;
-  --popover: #0F2623;
+  --popover: #15332F;
   --popover-foreground: #F0FDF4;
-
   --primary: #10B981;
   --primary-foreground: #FFFFFF;
-
   --secondary: #1D423D;
   --secondary-foreground: #F0FDF4;
   --muted: #15332F;
@@ -216,8 +399,18 @@
   --border: #1E4741;
   --input: #0B1F1C;
   --ring: #10B981;
-  --radius: 1rem;
-
+  --income: #10B981;
+  --income-soft: #102922;
+  --expense: #FB7185;
+  --expense-soft: #29171C;
+  --transfer: #38BDF8;
+  --transfer-soft: #122736;
+  --color-expense: #FB7185;
+  --color-expense-soft: #29171C;
+  --color-income: #10B981;
+  --color-income-soft: #102922;
+  --color-transfer: #38BDF8;
+  --color-transfer-soft: #122736;
   --chart-1: #FB7185;
   --chart-2: #10B981;
   --chart-3: #38BDF8;
@@ -228,7 +421,6 @@
   --chart-8: #6EE7B7;
   --chart-9: #60A5FA;
   --chart-10: #FB923C;
-
   --sidebar: #061311;
   --sidebar-foreground: #F0FDF4;
   --sidebar-primary: #10B981;
@@ -237,27 +429,24 @@
   --sidebar-accent-foreground: #F0FDF4;
   --sidebar-border: #1E4741;
   --sidebar-ring: #10B981;
-
-  --color-expense: #FB7185;
-  --color-expense-soft: #29171C;
-  --color-income: #10B981;
-  --color-income-soft: #102922;
-  --color-transfer: #38BDF8;
-  --color-transfer-soft: #122736;
 }
 
 [data-theme="midnight_orange"] {
   --background: #0B101B;
+  --surface: #141D2E;
+  --surface-elevated: #1A253A;
+  --surface-interactive: #22314D;
   --foreground: #F8FAFC;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
   --card: #141D2E;
   --card-foreground: #F8FAFC;
   --card-elevated: #1A253A;
-  --popover: #141D2E;
+  --popover: #1A253A;
   --popover-foreground: #F8FAFC;
-
   --primary: #F97316;
   --primary-foreground: #FFFFFF;
-
   --secondary: #22314D;
   --secondary-foreground: #F8FAFC;
   --muted: #1A253A;
@@ -271,8 +460,18 @@
   --border: #2C3D5A;
   --input: #121A2A;
   --ring: #F97316;
-  --radius: 1rem;
-
+  --income: #10B981;
+  --income-soft: #112922;
+  --expense: #F43F5E;
+  --expense-soft: #2B161E;
+  --transfer: #F97316;
+  --transfer-soft: #2B1C13;
+  --color-expense: #F43F5E;
+  --color-expense-soft: #2B161E;
+  --color-income: #10B981;
+  --color-income-soft: #112922;
+  --color-transfer: #F97316;
+  --color-transfer-soft: #2B1C13;
   --chart-1: #F43F5E;
   --chart-2: #10B981;
   --chart-3: #F97316;
@@ -283,7 +482,6 @@
   --chart-8: #34D399;
   --chart-9: #818CF8;
   --chart-10: #FB923C;
-
   --sidebar: #0B101B;
   --sidebar-foreground: #F8FAFC;
   --sidebar-primary: #F97316;
@@ -292,29 +490,24 @@
   --sidebar-accent-foreground: #F8FAFC;
   --sidebar-border: #2C3D5A;
   --sidebar-ring: #F97316;
-
-  --color-expense: #F43F5E;
-  --color-expense-soft: #2B161E;
-  --color-income: #10B981;
-  --color-income-soft: #112922;
-  --color-transfer: #F97316;
-  --color-transfer-soft: #2B1C13;
 }
 
 [data-theme="obsidian_ultraviolet"] {
-  /* Fundo preto absoluto OLED */
   --background: #000000;
+  --surface: #08080C;
+  --surface-elevated: #0E0E14;
+  --surface-interactive: #161622;
   --foreground: #F8FAFC;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
   --card: #08080C;
   --card-foreground: #F8FAFC;
   --card-elevated: #0E0E14;
   --popover: #0A0A10;
   --popover-foreground: #F8FAFC;
-
-  /* Roxo Nubank Ultravioleta em detalhes */
   --primary: #820AD1;
   --primary-foreground: #FFFFFF;
-
   --secondary: #14141E;
   --secondary-foreground: #F8FAFC;
   --muted: #101018;
@@ -328,8 +521,18 @@
   --border: #1C1C28;
   --input: #08080D;
   --ring: #820AD1;
-  --radius: 1rem;
-
+  --income: #00D287;
+  --income-soft: #082319;
+  --expense: #FF4D6D;
+  --expense-soft: #250E15;
+  --transfer: #820AD1;
+  --transfer-soft: #1C0A2E;
+  --color-expense: #FF4D6D;
+  --color-expense-soft: #250E15;
+  --color-income: #00D287;
+  --color-income-soft: #082319;
+  --color-transfer: #820AD1;
+  --color-transfer-soft: #1C0A2E;
   --chart-1: #820AD1;
   --chart-2: #00D287;
   --chart-3: #FF4D6D;
@@ -340,7 +543,6 @@
   --chart-8: #34D399;
   --chart-9: #C084FC;
   --chart-10: #FB923C;
-
   --sidebar: #000000;
   --sidebar-foreground: #F8FAFC;
   --sidebar-primary: #820AD1;
@@ -349,13 +551,6 @@
   --sidebar-accent-foreground: #F8FAFC;
   --sidebar-border: #181822;
   --sidebar-ring: #820AD1;
-
-  --color-expense: #FF4D6D;
-  --color-expense-soft: #250E15;
-  --color-income: #00D287;
-  --color-income-soft: #082319;
-  --color-transfer: #820AD1;
-  --color-transfer-soft: #1C0A2E;
 }
 
 @layer base {
@@ -364,16 +559,185 @@
   }
   body {
     @apply bg-background text-foreground;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
   }
   html {
     @apply font-sans;
+    color-scheme: dark;
   }
 }
 
+/* ==========================================================================
+   ARQUITETURA DE SUPERFÍCIES LIQUID GLASS (4 NÍVEIS + FALLBACKS)
+   ========================================================================== */
+
+.surface-base {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-elevation-1);
+}
+
+.surface-glass {
+  background-color: var(--glass-bg-fallback);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--shadow-elevation-1);
+}
+
+.surface-glass-elevated {
+  background-color: var(--glass-bg-elevated-fallback);
+  border: 1px solid var(--glass-border-elevated);
+  box-shadow: var(--glass-highlight-strong), var(--shadow-elevation-2);
+}
+
+.surface-glass-interactive {
+  background-color: var(--glass-bg-fallback);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--shadow-elevation-1);
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.surface-glass-interactive:hover {
+  background-color: var(--glass-bg-interactive-hover);
+  border-color: var(--glass-border-interactive);
+  box-shadow: var(--glass-highlight-strong), var(--shadow-elevation-2);
+}
+
+.surface-glass-interactive:active {
+  transform: scale(0.992);
+}
+
+.surface-glass-interactive:focus-visible {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px rgba(130, 152, 255, 0.25), var(--glass-highlight-strong);
+}
+
+.surface-glass-interactive[data-selected="true"],
+.surface-glass-interactive[aria-selected="true"],
+.surface-glass-interactive[aria-pressed="true"] {
+  background-color: var(--glass-bg-interactive);
+  border-color: var(--glass-border-selected);
+  box-shadow: var(--glass-highlight-strong), var(--shadow-aurora-glow);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .surface-glass,
+  .surface-glass-interactive {
+    background-color: var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(140%);
+    backdrop-filter: blur(var(--glass-blur-sm)) saturate(140%);
+  }
+
+  .surface-glass-elevated {
+    background-color: var(--glass-bg-elevated);
+    -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(155%);
+    backdrop-filter: blur(var(--glass-blur-md)) saturate(155%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .surface-glass,
+  .surface-glass-interactive {
+    background-color: var(--glass-bg-fallback);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .surface-glass-elevated {
+    background-color: var(--glass-bg-elevated-fallback);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.glass-rim-top {
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 1px;
+  background: var(--glass-rim-gradient);
+}
+
+/* ==========================================================================
+   ESCALA TIPOGRÁFICA & NÚMEROS TABULARES FINANCEIROS
+   ========================================================================== */
+
+.tabular-financial {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+.text-display-kpi {
+  font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.text-metric {
+  font-size: clamp(1.375rem, 1.8vw, 1.625rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.text-metric-sm {
+  font-size: 1.125rem;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.text-page-title {
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+.text-section-title {
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+.text-subtitle {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.text-field-label {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.text-helper {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   UTILITÁRIOS EXISTENTES DO SISTEMA
+   ========================================================================== */
+
 @utility bg-grid-pattern {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgba(241, 242, 247, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(241, 242, 247, 0.04) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 
@@ -390,23 +754,23 @@
 }
 
 .tx-fluid-description {
-  font-size: clamp(0.6875rem, 4.2vw, 1rem);
+  font-size: clamp(0.75rem, 4.2vw, 1rem);
   line-height: 1.25;
   overflow-wrap: break-word;
 }
 
 .tx-fluid-amount {
-  font-size: clamp(0.6875rem, 3.8vw, 0.9375rem);
+  font-size: clamp(0.75rem, 3.8vw, 0.9375rem);
   line-height: 1.2;
 }
 
 @supports (font-size: 1cqi) {
   .tx-fluid-description {
-    font-size: clamp(0.6875rem, 7.5cqi, 1rem);
+    font-size: clamp(0.75rem, 7.5cqi, 1rem);
   }
 
   .tx-fluid-amount {
-    font-size: clamp(0.6875rem, 4.2cqi, 0.9375rem);
+    font-size: clamp(0.75rem, 4.2cqi, 0.9375rem);
   }
 }
 

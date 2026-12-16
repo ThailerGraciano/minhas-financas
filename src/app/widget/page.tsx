@@ -1,5 +1,6 @@
-import { auth } from "@/auth";
 import { getWidgetFullData } from "@/app/actions/widget";
+import { auth } from "@/auth";
+import { LoadingState } from "@/components/ui/loading-spinner";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -19,9 +20,8 @@ export default async function WidgetPage() {
   const initialData = await getWidgetFullData();
 
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#0B0B10]" />}>
+    <Suspense fallback={<LoadingState variant="fullscreen" className="min-h-dvh bg-background" />}>
       <WidgetClientPage initialData={initialData} />
     </Suspense>
   );
 }
-

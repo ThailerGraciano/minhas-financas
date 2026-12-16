@@ -2,25 +2,31 @@ export function InteractiveBackground() {
   return (
     <div
       aria-hidden="true"
-      className="absolute inset-0 z-0 overflow-hidden bg-[#0B0B10] pointer-events-none select-none"
+      className="absolute inset-0 z-0 overflow-hidden bg-background pointer-events-none select-none"
     >
-      {/* Reflexos laranja e âmbar via CSS radial-gradient puro (sem loop rAF ou mousemove) */}
+      {/* Iluminação ambiente Midnight Aurora (Lavanda e Periwinkle de baixa opacidade) */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            "radial-gradient(circle at 62% 38%, rgba(255, 107, 0, 0.16) 0%, transparent 65%)",
+            "radial-gradient(circle at 28% 24%, var(--aurora-glow-lavender, rgba(167, 139, 250, 0.09)) 0%, transparent 62%)",
         }}
       />
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            "radial-gradient(circle at 36% 64%, rgba(255, 191, 0, 0.10) 0%, transparent 65%)",
+            "radial-gradient(circle at 74% 72%, var(--aurora-glow-periwinkle, rgba(130, 152, 255, 0.085)) 0%, transparent 64%)",
         }}
       />
-      <div className="absolute inset-0 bg-grid-pattern opacity-30 pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,#0B0B10_100%)] opacity-80 pointer-events-none" />
+      <div className="absolute inset-0 bg-grid-pattern opacity-25 pointer-events-none" />
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            "radial-gradient(circle at center, transparent 15%, var(--background) 100%)",
+        }}
+      />
     </div>
   );
 }

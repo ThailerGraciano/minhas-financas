@@ -1,13 +1,14 @@
 import { getCategories } from "@/app/actions/categories";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { isDefaultConsumptionNature } from "@/lib/consumption-types";
+import { Tag } from "lucide-react";
+import { CategoryTree, type Category } from "./category-tree";
 import { AddCategoryDialog } from "./client-components";
-import { CategoryTree, Category } from "./category-tree";
 
 export default async function CategoriesPage() {
   const categories = await getCategories();
 
-  // Cast para o tipo esperado pela CategoryTree
-  // A tipagem original possui nullable em isPredictable? Nós adicionamos isPredictable, então vamos garantir que bata com o CategoryTree.
   const mappedCategories: Category[] = categories.map((c) => ({
     id: c.id,
     name: c.name,
@@ -31,41 +32,71 @@ export default async function CategoriesPage() {
   const incomeCategories = mappedCategories.filter((c) => c.type === "income");
 
   return (
-    <div className="container mx-auto px-0 py-4 md:p-8 space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Categorias</h1>
-          <p className="text-muted-foreground">Gerencie suas categorias e subcategorias.</p>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-page-title text-foreground">Categorias</h1>
+          <p className="text-subtitle">
+            Gerencie suas categorias, subcategorias, previsão e natureza padrão de consumo.
+          </p>
         </div>
         <AddCategoryDialog />
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-2 items-start">
+      <div className="grid gap-6 lg:grid-cols-2 items-start">
         {/* Despesas */}
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold flex items-center gap-2 mb-4">
-            <span className="w-3 h-3 rounded-full bg-red-500"></span>
-            Despesas
-          </h2>
+        <section className="space-y-3.5" aria-labelledby="categories-expense-heading">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="categories-expense-heading"
+              className="text-section-title text-foreground flex items-center gap-2"
+            >
+              <span className="size-2.5 rounded-full bg-expense" aria-hidden="true" />
+              Despesas
+            </h2>
+            <Badge variant="expense" className="tabular-financial">
+              {expenseCategories.length}
+            </Badge>
+          </div>
           {expenseCategories.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhuma categoria de despesa cadastrada.</p>
+            <EmptyState
+              surface="glass"
+              size="sm"
+              icon={<Tag className="size-5 text-text-secondary" />}
+              title="Nenhuma categoria de despesa"
+              description="Crie uma categoria de despesa para organizar seus gastos e projeções."
+            />
           ) : (
             <CategoryTree categories={expenseCategories} />
           )}
-        </div>
+        </section>
 
         {/* Receitas */}
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold flex items-center gap-2 mb-4">
-            <span className="w-3 h-3 rounded-full bg-green-500"></span>
-            Receitas
-          </h2>
+        <section className="space-y-3.5" aria-labelledby="categories-income-heading">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="categories-income-heading"
+              className="text-section-title text-foreground flex items-center gap-2"
+            >
+              <span className="size-2.5 rounded-full bg-income" aria-hidden="true" />
+              Receitas
+            </h2>
+            <Badge variant="success" className="tabular-financial">
+              {incomeCategories.length}
+            </Badge>
+          </div>
           {incomeCategories.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhuma categoria de receita cadastrada.</p>
+            <EmptyState
+              surface="glass"
+              size="sm"
+              icon={<Tag className="size-5 text-text-secondary" />}
+              title="Nenhuma categoria de receita"
+              description="Crie uma categoria de receita para acompanhar suas entradas."
+            />
           ) : (
             <CategoryTree categories={incomeCategories} />
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

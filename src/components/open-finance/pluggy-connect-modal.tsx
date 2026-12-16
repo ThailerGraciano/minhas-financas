@@ -1,7 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Loader2, ShieldCheck, X } from "lucide-react";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { ShieldCheck, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
@@ -81,17 +82,18 @@ function PluggyConnectSession({
   return (
     <>
       {isFetchingToken && !connectToken && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm rounded-3xl border border-white/[0.12] bg-card/95 p-6 text-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_20px_60px_rgba(0,0,0,0.65)] space-y-4">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 border border-primary/30 text-primary">
-              <Loader2 className="h-6 w-6 animate-spin" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/75 backdrop-blur-sm p-4">
+          <div className="surface-glass-elevated relative overflow-hidden w-full max-w-sm rounded-3xl p-6 text-center space-y-4">
+            <div className="glass-rim-top" aria-hidden="true" />
+            <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/14 border border-primary/30 text-primary">
+              <LoadingSpinner size={24} />
             </div>
             <div className="space-y-1">
               <h3 className="text-base font-semibold text-foreground">
                 {updateItemId ? "Reconectando instituição..." : "Preparando Open Finance..."}
               </h3>
-              <p className="text-xs text-muted-foreground flex items-center justify-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+              <p className="text-xs text-text-secondary flex items-center justify-center gap-1.5">
+                <ShieldCheck className="size-3.5 text-income" />
                 Gerando sessão segura via Pluggy
               </p>
             </div>
@@ -100,9 +102,9 @@ function PluggyConnectSession({
               variant="ghost"
               size="sm"
               onClick={onClose}
-              className="text-muted-foreground hover:text-foreground"
+              className="text-text-secondary hover:text-foreground"
             >
-              <X className="h-4 w-4 mr-1.5" />
+              <X className="size-4" />
               Cancelar
             </Button>
           </div>

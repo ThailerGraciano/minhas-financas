@@ -9,9 +9,5 @@ export default async function DashboardPage() {
 
   const initialData = await getDashboardFullData(currentMonth);
 
-  return (
-    <div className="container mx-auto px-0 md:px-8 pt-0 pb-4 md:py-8">
-      <DashboardClientPage closingDay={settingsData.closingDay} initialData={initialData} />
-    </div>
-  );
+  return <DashboardClientPage closingDay={settingsData.closingDay} initialData={initialData} />;
 }

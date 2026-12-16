@@ -4,7 +4,10 @@ import {
   type AccentColorConfig,
   type TransactionTab,
 } from "@/components/transaction-theme";
-import { DialogClose, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { DialogClose, DialogHeader } from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/icon-button";
+import { cn } from "@/lib/utils";
 import { History, X } from "lucide-react";
 import React from "react";
 
@@ -20,19 +23,17 @@ export const FormHeader = React.memo(function FormHeader({
   onTabChange,
 }: FormHeaderProps) {
   return (
-    <DialogHeader className="shrink-0 px-4 sm:px-6 pt-3 sm:pt-4 pb-3.5 space-y-0 bg-card/95 border-b border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]">
-      <DialogTitle className="sr-only">Nova transação</DialogTitle>
-
+    <DialogHeader className="shrink-0 px-4 sm:px-6 pt-3 sm:pt-4 pb-3.5 space-y-0 border-b border-border/60 bg-surface-elevated/45">
       {/* Mobile sheet pull handle */}
-      <div className="w-12 h-1.5 rounded-full bg-white/20 mx-auto mb-2 sm:hidden shrink-0" />
+      <div className="w-12 h-1.5 rounded-full bg-foreground/20 mx-auto mb-2 sm:hidden shrink-0" aria-hidden="true" />
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <span className="text-sm font-semibold tracking-wide text-foreground">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="text-base font-semibold tracking-tight text-foreground">
             Nova transação
           </span>
           <span
-            className="text-xs font-semibold px-2.5 py-0.5 rounded-full transition-colors duration-200 flex items-center gap-1.5"
+            className="text-xs font-semibold px-2.5 py-0.5 rounded-full transition-colors duration-200 flex items-center gap-1.5 shrink-0"
             style={{
               backgroundColor: accent.softBg,
               borderColor: accent.border,
@@ -48,34 +49,42 @@ export const FormHeader = React.memo(function FormHeader({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <RecentTransactionsSheet
             trigger={
-              <button
+              <Button
                 type="button"
+                variant="glass"
+                size="sm"
                 title="Ver últimos cadastros"
-                className="h-8 px-2.5 rounded-full flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors cursor-pointer"
+                className="h-8 rounded-full px-3 text-xs text-text-secondary hover:text-foreground"
               >
                 <History className="size-3.5 text-primary" />
                 <span>Recentes</span>
-              </button>
+              </Button>
             }
           />
 
           <DialogClose asChild>
-            <button
+            <IconButton
               type="button"
-              className="size-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors cursor-pointer"
+              variant="ghost"
+              size="sm"
               aria-label="Fechar"
+              className="rounded-full"
             >
               <X className="size-4" />
-            </button>
+            </IconButton>
           </DialogClose>
         </div>
       </div>
 
-      {/* Segmented control for Type (Apple Liquid Glass pill) */}
-      <div className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-black/70 p-1 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)]">
+      {/* Segmented control for Type (Midnight Aurora Liquid Glass pill) */}
+      <div
+        role="tablist"
+        aria-label="Tipo de transação"
+        className="mt-3 grid grid-cols-3 gap-1.5 rounded-2xl surface-base p-1"
+      >
         {(["expense", "income", "transfer"] as TransactionTab[]).map((item) => {
           const isSelected = tab === item;
           const tabConfig = TRANSACTION_ACCENTS[item];
@@ -83,24 +92,28 @@ export const FormHeader = React.memo(function FormHeader({
             <button
               key={item}
               type="button"
+              role="tab"
+              aria-selected={isSelected}
+              data-selected={isSelected || undefined}
               onClick={() => onTabChange(item)}
-              className="relative flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium transition-colors duration-200 cursor-pointer overflow-hidden"
+              className={cn(
+                "relative flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-180 cursor-pointer overflow-hidden border border-transparent outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 active:scale-[0.985]",
+                isSelected
+                  ? "text-foreground font-semibold"
+                  : "text-text-secondary hover:text-foreground hover:bg-surface-interactive/50",
+              )}
               style={
                 isSelected
                   ? {
-                      background: `linear-gradient(145deg, ${tabConfig.elevatedBg} 0%, rgba(18, 18, 26, 0.95) 100%)`,
+                      background: `linear-gradient(145deg, ${tabConfig.elevatedBg} 0%, var(--glass-bg-elevated-fallback) 100%)`,
                       borderColor: tabConfig.border,
-                      borderWidth: 1,
-                      color: "var(--foreground)",
-                      boxShadow: `inset 0 1px 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px ${tabConfig.subtleGlow}`,
+                      boxShadow: `inset 0 1px 0 0 rgba(241, 242, 247, 0.16), 0 4px 14px ${tabConfig.subtleGlow}`,
                     }
-                  : {
-                      color: "var(--muted-foreground)",
-                    }
+                  : undefined
               }
             >
               <span
-                className="size-2 rounded-full transition-transform duration-200"
+                className="size-2 rounded-full transition-transform duration-200 shrink-0"
                 style={{
                   backgroundColor: tabConfig.primary,
                   transform: isSelected ? "scale(1.15)" : "scale(1)",

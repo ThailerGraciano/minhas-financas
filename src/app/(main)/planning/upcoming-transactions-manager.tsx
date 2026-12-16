@@ -4,6 +4,8 @@ import { TransactionDetailsDialog } from "@/components/transaction-details-dialo
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { formatCurrency } from "@/lib/format-currency";
 import { getCashFlowDelta, type PlanningTransactionItem } from "@/lib/planning-balance";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
@@ -32,10 +34,6 @@ export function UpcomingTransactionsManager({
   const isDialogOpen = overdueDialogOpen !== undefined ? overdueDialogOpen : internalDialogOpen;
   const setIsDialogOpen = onOverdueDialogOpenChange ?? setInternalDialogOpen;
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-  };
-
   const getLeftDateParts = (dateStr: string) => {
     try {
       const parsed = parseISO(dateStr);
@@ -57,7 +55,6 @@ export function UpcomingTransactionsManager({
     }
   };
 
-  // Overdue calculations using uniform cash-flow delta (includes outgoing/incoming transfers)
   let totalOverdueExpenses = 0;
   let totalOverdueIncomes = 0;
   let netOverdueAmount = 0;
@@ -82,35 +79,14 @@ export function UpcomingTransactionsManager({
     const isVirtual = typeof tx.id === "number" && tx.id < 0;
 
     if (isInvoice) {
-      return (
-        <Badge
-          variant="outline"
-          className="text-[10px] px-1.5 py-0 font-medium bg-purple-500/15 text-purple-400 border-purple-500/30"
-        >
-          Aberto
-        </Badge>
-      );
+      return <Badge variant="lavender">Aberto</Badge>;
     }
 
     if (isVirtual) {
-      return (
-        <Badge
-          variant="outline"
-          className="text-[10px] px-1.5 py-0 font-medium bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-        >
-          Previsto
-        </Badge>
-      );
+      return <Badge variant="success">Previsto</Badge>;
     }
 
-    return (
-      <Badge
-        variant="outline"
-        className="text-[10px] px-1.5 py-0 font-medium bg-amber-500/15 text-amber-400 border-amber-500/30"
-      >
-        Pendente
-      </Badge>
-    );
+    return <Badge variant="warning">Pendente</Badge>;
   };
 
   const getThematicIcon = (tx: PlanningTransactionItem) => {
@@ -120,68 +96,70 @@ export function UpcomingTransactionsManager({
       getCashFlowDelta(tx) > 0 || tx.type === "income" || (tx.type === "transfer" && !!tx.parentTransactionId);
 
     if (isInvoice) {
-      return <CreditCard className="w-4 h-4 text-purple-400" />;
+      return <CreditCard className="size-4 text-primary" />;
     }
     if (isIncome) {
-      return <ArrowUpRight className="w-4 h-4 text-emerald-400" />;
+      return <ArrowUpRight className="size-4 text-income" />;
     }
     if (tx.type === "transfer") {
-      return <Landmark className="w-4 h-4 text-blue-400" />;
+      return <Landmark className="size-4 text-info" />;
     }
-    return <ArrowDownRight className="w-4 h-4 text-rose-400" />;
+    return <ArrowDownRight className="size-4 text-expense" />;
   };
 
   return (
     <>
-      <Card className="rounded-[1.5rem] sm:rounded-[2rem] border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] overflow-hidden flex flex-col">
-        <CardHeader className="flex flex-row items-center justify-between pb-3 pt-5 px-5 sm:px-6">
-          <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
-            <WalletCards className="w-5 h-5 text-primary" />
+      <Card variant="glass" className="flex flex-col">
+        <CardHeader className="flex flex-row items-center justify-between pb-2 pt-1 px-5 sm:px-6">
+          <CardTitle className="text-section-title flex items-center gap-2 text-foreground">
+            <WalletCards className="size-5 text-primary shrink-0" />
             Próximos Lançamentos
           </CardTitle>
-          <span className="text-xs text-muted-foreground bg-white/5 border border-white/5 px-2.5 py-1 rounded-full font-medium">
+          <Badge variant="glass" className="tabular-financial shrink-0">
             {upcomingTransactions.length} {upcomingTransactions.length === 1 ? "item" : "itens"}
-          </span>
+          </Badge>
         </CardHeader>
 
-        <CardContent className="px-4 sm:px-6 pb-6 pt-0 space-y-3 flex-1 overflow-y-auto max-h-[500px]">
-          {/* Alerta de Lançamentos Vencidos (se existirem) */}
+        <CardContent className="px-4 sm:px-6 pb-2 pt-0 space-y-3 flex-1 overflow-y-auto max-h-[500px]">
           {hasOverdue && (
-            <div
+            <button
+              type="button"
               onClick={() => setIsDialogOpen(true)}
-              className="p-3.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/30 cursor-pointer transition-all flex items-center justify-between gap-3 shadow-sm group"
+              className="w-full text-left p-3.5 rounded-2xl bg-expense-soft hover:bg-expense/20 border border-expense-border cursor-pointer transition-[background-color,border-color] duration-150 flex items-center justify-between gap-3 group"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="w-5 h-5" />
+                <div className="size-9 rounded-xl bg-expense-soft border border-expense-border text-expense flex items-center justify-center shrink-0">
+                  <AlertTriangle className="size-5" />
                 </div>
                 <div className="flex flex-col min-w-0">
-                  <span className="text-sm font-bold text-rose-400 group-hover:underline">
+                  <span className="text-sm font-semibold text-expense group-hover:underline">
                     {overdueTransactions.length}{" "}
                     {overdueTransactions.length === 1 ? "lançamento vencido" : "lançamentos vencidos"}
                   </span>
-                  <span className="text-xs text-muted-foreground truncate max-w-[200px] sm:max-w-xs">
+                  <span className="text-xs text-text-secondary truncate max-w-[200px] sm:max-w-xs">
                     {overdueTransactions.map((tx) => tx.description).join(", ")}
                   </span>
                 </div>
               </div>
               <span
                 className={cn(
-                  "text-sm font-bold tabular-nums shrink-0",
-                  netOverdueAmount >= 0 ? "text-emerald-500" : "text-rose-500",
+                  "text-sm font-bold tabular-financial shrink-0",
+                  netOverdueAmount >= 0 ? "text-income" : "text-expense",
                 )}
               >
-                {netOverdueAmount >= 0 ? "+" : "-"}
-                {formatCurrency(Math.abs(netOverdueAmount))}
+                {formatCurrency(netOverdueAmount, { showSign: netOverdueAmount >= 0 })}
               </span>
-            </div>
+            </button>
           )}
 
-          {/* Lista de Transações Futuras */}
           {upcomingTransactions.length === 0 && !hasOverdue ? (
-            <div className="text-center py-12 text-muted-foreground text-sm border border-dashed border-white/10 rounded-2xl bg-card/30">
-              Nenhum lançamento previsto para este período.
-            </div>
+            <EmptyState
+              surface="transparent"
+              size="sm"
+              icon={<WalletCards className="size-5 text-text-secondary" />}
+              title="Nenhum lançamento previsto"
+              description="Não há lançamentos futuros programados para este período."
+            />
           ) : (
             <div className="space-y-2.5">
               {upcomingTransactions.map((tx) => {
@@ -194,56 +172,51 @@ export function UpcomingTransactionsManager({
                 const dateParts = getLeftDateParts(tx.dueDate || "");
 
                 return (
-                  <div
+                  <button
                     key={tx.id}
+                    type="button"
                     onClick={() => setViewingTransaction(tx)}
-                    className="p-2.5 sm:p-3.5 rounded-2xl bg-card/90 hover:bg-card/95 hover:border-white/15 border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.35)] transition-colors flex items-center justify-between gap-2.5 sm:gap-3 text-sm cursor-pointer"
+                    className="w-full text-left p-3 rounded-2xl surface-base hover:bg-surface-elevated/60 hover:border-glass-border-interactive transition-[background-color,border-color] duration-150 flex items-center justify-between gap-2.5 sm:gap-3 text-sm cursor-pointer"
                   >
-                    {/* Esquerda: Data empilhada + Ícone + Descrição */}
                     <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                       <div className="flex flex-col items-center justify-center shrink-0 w-10 sm:w-11 text-center select-none leading-tight">
-                        <span className="text-xs sm:text-sm font-bold text-foreground tabular-nums">
+                        <span className="text-xs sm:text-sm font-bold text-foreground tabular-financial">
                           {dateParts.dayMonth}
                         </span>
-                        <span className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-tight">
+                        <span className="text-xs font-medium text-text-muted uppercase tracking-tight">
                           {dateParts.weekDay}
                         </span>
                       </div>
 
-                      {/* Ícone Temático Arredondado com fundo suave */}
-                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-card border border-white/10 flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="size-9 sm:size-10 rounded-xl bg-surface-elevated border border-glass-border flex items-center justify-center shrink-0">
                         {getThematicIcon(tx)}
                       </div>
 
-                      {/* Título e Subtítulo */}
                       <div className="flex flex-col min-w-0 flex-1">
-                        <span
-                          className="font-semibold text-xs sm:text-sm text-foreground truncate"
-                          title={tx.description}
-                        >
+                        <span className="font-semibold text-xs sm:text-sm text-foreground truncate" title={tx.description}>
                           {tx.description}
                         </span>
-                        <span className="text-[11px] sm:text-xs text-muted-foreground truncate">
+                        <span className="text-xs text-text-secondary truncate">
                           {accountName} • {categoryName}
                         </span>
                       </div>
                     </div>
 
-                    {/* Direita: Valor em tabular-nums e Badge de Status */}
                     <div className="flex flex-col items-end shrink-0 gap-1 pl-1">
                       <span
                         className={cn(
-                          "font-bold text-xs sm:text-sm tabular-nums leading-tight",
-                          isIncome ? "text-emerald-500" : "text-rose-500",
+                          "font-bold text-xs sm:text-sm tabular-financial leading-tight",
+                          isIncome ? "text-income" : "text-expense",
                         )}
                       >
-                        {isIncome ? "+" : "-"}
-                        {formatCurrency(Number(tx.amount))}
+                        {formatCurrency(isIncome ? Number(tx.amount) : -Number(tx.amount), {
+                          showSign: isIncome,
+                        })}
                       </span>
 
                       <div>{getStatusBadge(tx)}</div>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -253,38 +226,32 @@ export function UpcomingTransactionsManager({
 
       {/* Modal de Detalhes dos Lançamentos Vencidos */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[550px] max-w-[calc(100vw-1.5rem)] p-4 sm:p-6">
+        <DialogContent className="sm:max-w-[550px]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-rose-500 text-base sm:text-lg">
-              <AlertTriangle className="w-5 h-5 shrink-0" />
+            <DialogTitle className="flex items-center gap-2 text-expense text-base sm:text-lg">
+              <AlertTriangle className="size-5 shrink-0" />
               Lançamentos Vencidos
             </DialogTitle>
-            <DialogDescription className="text-xs sm:text-sm">
+            <DialogDescription>
               Estes lançamentos estão pendentes e a data de vencimento já passou.
             </DialogDescription>
           </DialogHeader>
 
-          {/* Resumo Rápido */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 my-1 sm:my-2">
-            <div className="rounded-xl border border-rose-500/20 p-2.5 sm:p-3 text-center bg-rose-500/10">
-              <span className="text-[11px] sm:text-xs text-muted-foreground block mb-0.5 sm:mb-1 font-medium">
-                Total Saídas
-              </span>
-              <span className="font-bold text-rose-500 text-xs sm:text-sm tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-1">
+            <div className="rounded-xl border border-expense-border p-3 text-center bg-expense-soft">
+              <span className="text-xs text-text-secondary block mb-1 font-medium">Total Saídas</span>
+              <span className="font-bold text-expense text-sm tabular-financial">
                 {formatCurrency(totalOverdueExpenses)}
               </span>
             </div>
-            <div className="rounded-xl border border-emerald-500/20 p-2.5 sm:p-3 text-center bg-emerald-500/10">
-              <span className="text-[11px] sm:text-xs text-muted-foreground block mb-0.5 sm:mb-1 font-medium">
-                Total Entradas
-              </span>
-              <span className="font-bold text-emerald-500 text-xs sm:text-sm tabular-nums">
+            <div className="rounded-xl border border-income-border p-3 text-center bg-income-soft">
+              <span className="text-xs text-text-secondary block mb-1 font-medium">Total Entradas</span>
+              <span className="font-bold text-income text-sm tabular-financial">
                 {formatCurrency(totalOverdueIncomes)}
               </span>
             </div>
           </div>
 
-          {/* Lista de Itens Vencidos */}
           <div className="max-h-[360px] overflow-y-auto space-y-2 pr-0.5">
             {overdueTransactions.map((tx) => {
               const isIncome =
@@ -295,24 +262,22 @@ export function UpcomingTransactionsManager({
               const categoryName = tx.category?.name || "Geral";
 
               return (
-                <div
+                <button
                   key={tx.id}
+                  type="button"
                   onClick={() => setViewingTransaction(tx)}
-                  className="p-2.5 sm:p-3 rounded-xl bg-card hover:bg-muted/40 border border-white/10 transition-colors flex items-center justify-between gap-2.5 sm:gap-3 cursor-pointer"
+                  className="w-full text-left p-3 rounded-xl surface-base hover:bg-surface-elevated/60 hover:border-glass-border-interactive transition-[background-color,border-color] duration-150 flex items-center justify-between gap-3 cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-background/80 border border-white/10 flex items-center justify-center shrink-0 shadow-xs">
+                    <div className="size-9 rounded-lg bg-surface-elevated border border-glass-border flex items-center justify-center shrink-0">
                       {getThematicIcon(tx)}
                     </div>
                     <div className="flex flex-col min-w-0 flex-1">
-                      <span
-                        className="font-semibold text-xs sm:text-sm text-foreground truncate"
-                        title={tx.description}
-                      >
+                      <span className="font-semibold text-xs sm:text-sm text-foreground truncate" title={tx.description}>
                         {tx.description}
                       </span>
-                      <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-muted-foreground truncate mt-0.5">
-                        <span className="text-rose-500 font-semibold tabular-nums shrink-0">
+                      <div className="flex items-center gap-1.5 text-xs text-text-secondary truncate mt-0.5">
+                        <span className="text-expense font-semibold tabular-financial shrink-0">
                           {formatFullDate(tx.dueDate)}
                         </span>
                         <span>•</span>
@@ -326,16 +291,17 @@ export function UpcomingTransactionsManager({
                   <div className="flex flex-col items-end shrink-0">
                     <span
                       className={cn(
-                        "font-bold text-xs sm:text-sm tabular-nums whitespace-nowrap",
-                        isIncome ? "text-emerald-500" : "text-rose-500",
+                        "font-bold text-xs sm:text-sm tabular-financial whitespace-nowrap",
+                        isIncome ? "text-income" : "text-expense",
                       )}
                     >
-                      {isIncome ? "+" : "-"}
-                      {formatCurrency(Number(tx.amount))}
+                      {formatCurrency(isIncome ? Number(tx.amount) : -Number(tx.amount), {
+                        showSign: isIncome,
+                      })}
                     </span>
-                    <span className="text-[9px] sm:text-[10px] text-amber-500/90 font-medium">Pendente</span>
+                    <span className="text-xs text-warning font-medium">Pendente</span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>

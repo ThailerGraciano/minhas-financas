@@ -1,26 +1,38 @@
 import {
-  Home,
-  Car,
-  ShoppingCart,
-  Utensils,
-  HeartPulse,
-  GraduationCap,
-  Sparkles,
-  Gamepad2,
-  PiggyBank,
-  Briefcase,
-  TrendingUp,
-  Wallet,
+  Baby,
   Banknote,
-  Plane,
-  Tv,
-  Wifi,
-  Smartphone,
+  Briefcase,
+  Bus,
+  Car,
   Coffee,
+  CreditCard,
+  Droplet,
   Dumbbell,
+  Fuel,
+  Gamepad2,
+  GraduationCap,
+  HeartPulse,
+  Home,
+  Landmark,
+  PawPrint,
+  PiggyBank,
+  Plane,
+  Receipt,
+  Scissors,
+  ShoppingCart,
+  Smartphone,
+  Sparkles,
   Tag,
-  type LucideIcon
-} from 'lucide-react';
+  Train,
+  TrendingUp,
+  Tv,
+  Utensils,
+  Wallet,
+  Wifi,
+  Wrench,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 
 export const CATEGORY_ICONS_MAP: Record<string, LucideIcon> = {
   Home,
@@ -42,12 +54,24 @@ export const CATEGORY_ICONS_MAP: Record<string, LucideIcon> = {
   Smartphone,
   Coffee,
   Dumbbell,
-  Tag
+  Tag,
+  Zap,
+  Droplet,
+  Fuel,
+  CreditCard,
+  Receipt,
+  Landmark,
+  Wrench,
+  Scissors,
+  Baby,
+  PawPrint,
+  Bus,
+  Train,
 };
 
 export const CATEGORY_ICONS_LIST = Object.entries(CATEGORY_ICONS_MAP).map(([name, Icon]) => ({
   name,
-  Icon
+  Icon,
 }));
 
 interface CategoryIconProps {

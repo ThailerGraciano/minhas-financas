@@ -3,9 +3,12 @@
 import { cn } from "@/lib/utils";
 import * as React from "react";
 
+type InputSize = "sm" | "default" | "lg";
+type InputState = "default" | "error" | "success";
+
 interface CurrencyInputProps extends Omit<
   React.ComponentProps<"input">,
-  "type" | "value" | "onChange" | "defaultValue"
+  "type" | "value" | "onChange" | "defaultValue" | "size"
 > {
   /** The form field name — a hidden input with this name will hold the decimal value */
   name: string;
@@ -17,7 +20,26 @@ interface CurrencyInputProps extends Omit<
   onValueChange?: (value: number) => void;
   /** Hide the "R$ " prefix in the formatted display value */
   hidePrefix?: boolean;
+  /** Standardized input height */
+  inputSize?: InputSize;
+  /** Visual validation state */
+  state?: InputState;
 }
+
+const SIZE_CLASSES: Record<InputSize, string> = {
+  sm: "h-8 px-3 text-xs rounded-lg",
+  default: "h-10 px-3.5 text-sm rounded-xl",
+  lg: "h-11 px-4 text-base md:text-sm rounded-xl",
+};
+
+const STATE_CLASSES: Record<InputState, string> = {
+  default:
+    "border-border hover:border-text-muted/60 hover:bg-surface-elevated/55 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30",
+  error:
+    "border-expense focus-visible:border-expense focus-visible:ring-3 focus-visible:ring-expense/25",
+  success:
+    "border-income focus-visible:border-income focus-visible:ring-3 focus-visible:ring-income/25",
+};
 
 /**
  * Currency input with a right-to-left filling mask (BRL).
@@ -34,13 +56,14 @@ function CurrencyInput({
   defaultValue,
   onValueChange,
   hidePrefix = false,
+  inputSize = "default",
+  state = "default",
   className,
   id,
   required,
   placeholder,
   ...props
 }: CurrencyInputProps) {
-  // Internal state stores the value in **cents** (integer).
   const [cents, setCents] = React.useState<number>(() => {
     if (controlledValue !== undefined) {
       return Math.round(controlledValue * 100);
@@ -51,7 +74,6 @@ function CurrencyInput({
     return 0;
   });
 
-  // Sync if externally controlled value changes
   React.useEffect(() => {
     if (controlledValue !== undefined) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -60,9 +82,7 @@ function CurrencyInput({
   }, [controlledValue]);
 
   const currentCents = controlledValue !== undefined ? Math.round(controlledValue * 100) : cents;
-
   const decimalValue = currentCents / 100;
-
   const displayValue = formatBRL(currentCents, hidePrefix);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -71,7 +91,6 @@ function CurrencyInput({
       if (e.defaultPrevented) return;
     }
 
-    // Allow navigation / accessibility keys
     if (e.key === "Tab" || e.key === "Enter" || e.key === "Escape" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
       return;
     }
@@ -80,7 +99,6 @@ function CurrencyInput({
 
     if (e.key === "Backspace") {
       const next = Math.trunc(currentCents / 10);
-      // Se apagar tudo, reseta para 0 positivo
       updateValue(next === 0 ? 0 : next);
       return;
     }
@@ -90,7 +108,6 @@ function CurrencyInput({
       return;
     }
 
-    // Toggle sinal negativo/positivo
     if (e.key === "-") {
       if (Object.is(currentCents, 0)) {
         updateValue(-0);
@@ -102,14 +119,10 @@ function CurrencyInput({
       return;
     }
 
-    // Only accept digit keys
     if (/^[0-9]$/.test(e.key)) {
       const isNegative = currentCents < 0 || Object.is(currentCents, -0);
       const base = Math.abs(currentCents);
-
-      // Prevent absurdly large values (max ~999.999.999,99)
       if (base > 9_999_999_999) return;
-
       const next = (base * 10 + Number(e.key)) * (isNegative ? -1 : 1);
       updateValue(next);
     }
@@ -120,9 +133,7 @@ function CurrencyInput({
     onValueChange?.(newCents / 100);
   };
 
-  // Prevent paste / manual input from bypassing the mask
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Extract only digits from pasted content
     const raw = e.target.value.replace(/\D/g, "");
     if (raw) {
       const parsed = Number(raw);
@@ -132,12 +143,12 @@ function CurrencyInput({
     }
   };
 
+  const isInvalid = (required && currentCents === 0) || props["aria-invalid"] === true || props["aria-invalid"] === "true";
+  const effectiveState: InputState = isInvalid && state === "default" ? "error" : state;
+
   return (
     <>
-      {/* Hidden input that holds the real decimal value for form submission */}
       <input type="hidden" name={name} value={decimalValue.toFixed(2)} />
-
-      {/* Visible masked input */}
       <input
         {...props}
         id={id}
@@ -145,8 +156,11 @@ function CurrencyInput({
         inputMode="numeric"
         autoComplete="off"
         data-slot="input"
+        data-state={effectiveState}
         className={cn(
-          "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+          "tabular-financial w-full min-w-0 border bg-input font-medium text-foreground transition-[color,background-color,border-color,box-shadow] duration-180 outline-none placeholder:text-text-muted disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-expense aria-invalid:ring-3 aria-invalid:ring-expense/25",
+          SIZE_CLASSES[inputSize],
+          STATE_CLASSES[effectiveState],
           className,
         )}
         value={currentCents === 0 ? "" : displayValue}
@@ -154,8 +168,6 @@ function CurrencyInput({
         onKeyDown={handleKeyDown}
         onChange={handleChange}
         required={required}
-        // Make required validation work: if cents is 0 the field is "empty"
-        // The hidden input always has a value, so we rely on the visible input for validation
         {...(required && currentCents === 0 ? { "aria-invalid": true as const } : {})}
       />
     </>

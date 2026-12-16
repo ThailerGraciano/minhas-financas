@@ -19,6 +19,7 @@ interface DatePickerProps {
   onKeyDown?: (e: React.KeyboardEvent) => void;
   required?: boolean;
   disabled?: boolean;
+  state?: "default" | "error" | "success";
   className?: string;
   popoverContentClassName?: string;
 }
@@ -32,6 +33,7 @@ export function DatePicker({
   onKeyDown,
   required,
   disabled,
+  state = "default",
   className,
   popoverContentClassName,
 }: DatePickerProps) {
@@ -59,18 +61,20 @@ export function DatePicker({
       <Popover>
         <PopoverTrigger asChild>
           <Button
-            variant={"outline"}
+            variant="outline"
             className={cn(
-              "w-full justify-start text-left font-normal bg-background h-10 px-3 py-2 text-sm",
-              !date && "text-muted-foreground",
-              className
+              "tabular-financial h-10 w-full justify-start rounded-xl border-border bg-input px-3.5 py-2 text-left text-sm font-medium hover:border-text-muted/60 hover:bg-surface-elevated/55",
+              !date && "text-text-muted font-normal",
+              state === "error" && "border-expense focus-visible:border-expense focus-visible:ring-expense/25",
+              state === "success" && "border-income focus-visible:border-income focus-visible:ring-income/25",
+              className,
             )}
             id={id}
             type="button"
             onKeyDown={onKeyDown}
             disabled={disabled}
           >
-            <CalendarIcon className="mr-2 h-4 w-4" />
+            <CalendarIcon className="size-4 text-text-secondary" />
             {date ? format(date, "dd/MM/yyyy") : <span>DD/MM/AAAA</span>}
           </Button>
         </PopoverTrigger>

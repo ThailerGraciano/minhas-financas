@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { exportTransactionsToCSV } from "@/lib/utils/export";
 import { Download } from "lucide-react";
 
@@ -22,14 +22,15 @@ interface ExportCSVButtonProps {
 
 export function ExportCSVButton({ transactions, invoiceMonth, cardName }: ExportCSVButtonProps) {
   return (
-    <Button
+    <IconButton
+      type="button"
       variant="outline"
       size="sm"
-      className="h-8 text-xs sm:text-sm px-2 sm:px-3"
+      aria-label="Exportar fatura em CSV"
+      tooltip="Exportar CSV"
       onClick={() => exportTransactionsToCSV(transactions, invoiceMonth, cardName)}
     >
-      <Download className="w-4 h-4 sm:mr-2" />
-      <span className="sr-only">Exportar</span>
-    </Button>
+      <Download className="size-4" />
+    </IconButton>
   );
 }

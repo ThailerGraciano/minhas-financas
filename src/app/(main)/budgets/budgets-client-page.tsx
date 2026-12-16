@@ -16,7 +16,19 @@ import {
   type PillarDistribution,
 } from "@/app/actions/budgets";
 import { ClientDataLoader } from "@/components/client-data-loader";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { GlassCard } from "@/components/ui/glass-card";
 import {
   calculateBudgetPlannerSummary,
   extractEffectiveBudgetItems,
@@ -24,6 +36,8 @@ import {
   type BudgetPlanItem,
 } from "@/lib/budget-planner-utils";
 import type { UnbudgetedCategoryItem } from "@/lib/budget-treemap-layout";
+import { formatCurrency, formatPercentage } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import { AlertTriangle, CheckCircle2, Flame, Plus, RotateCcw, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -55,6 +69,9 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
 
   const [detailsItemKey, setDetailsItemKey] = useState<string | null>(null);
   const [detailsSheetOpen, setDetailsSheetOpen] = useState(false);
+
+  const [deleteTargetItem, setDeleteTargetItem] = useState<BudgetPlanItem | null>(null);
+  const [isDeletingItem, setIsDeletingItem] = useState(false);
 
   if (data !== prevDataRef) {
     setPrevDataRef(data);
@@ -142,9 +159,6 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
       warningCount: warningItems.length,
     };
   }, [localCategories, effectiveItems]);
-
-  const formatCurrency = (val: number) =>
-    new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
 
   // Alterna seleção de uma receita fixa para o mês
   const handleToggleIncome = useCallback(
@@ -358,23 +372,26 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
     }
   }, [localCategories, selectedMonth, selectedIncomeIds, onRefreshData, router]);
 
-  const handleDeleteFromDetails = useCallback(
-    async (item: BudgetPlanItem) => {
-      if (!item.budgetId) return;
-      if (!confirm(`Deseja realmente remover o orçamento de "${item.label}"?`)) return;
+  const handleRequestDeleteFromDetails = useCallback((item: BudgetPlanItem) => {
+    if (!item.budgetId) return;
+    setDeleteTargetItem(item);
+  }, []);
 
-      const res = await deleteBudgetLimit(item.budgetId);
-      if (res.success) {
-        toast.success("Limite orçamentário removido!");
-        setDetailsSheetOpen(false);
-        await onRefreshData();
-        router.refresh();
-      } else {
-        toast.error(res.error || "Erro ao remover orçamento.");
-      }
-    },
-    [onRefreshData, router],
-  );
+  const handleConfirmDeleteFromDetails = useCallback(async () => {
+    if (!deleteTargetItem?.budgetId) return;
+    setIsDeletingItem(true);
+    const res = await deleteBudgetLimit(deleteTargetItem.budgetId);
+    setIsDeletingItem(false);
+    if (res.success) {
+      toast.success("Limite orçamentário removido!");
+      setDeleteTargetItem(null);
+      setDetailsSheetOpen(false);
+      await onRefreshData();
+      router.refresh();
+    } else {
+      toast.error(res.error || "Erro ao remover orçamento.");
+    }
+  }, [deleteTargetItem, onRefreshData, router]);
 
   const handleOpenNew = () => {
     setEditTarget(null);
@@ -408,12 +425,13 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
   };
 
   return (
-    <div className="space-y-6 mt-4 pb-24">
+    <div className={cn("space-y-6 mt-4", hasUnsavedChanges && "pb-20")}>
       {/* Barra superior rápida de ações do Orçamento */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-card/90 px-4 py-3 rounded-2xl border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)]">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <GlassCard level="glass" padding="sm" className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 text-xs text-text-secondary">
           <span
-            className={`w-2 h-2 rounded-full ${hasUnsavedChanges ? "bg-amber-400 animate-pulse" : "bg-emerald-500"}`}
+            className={cn("size-2 rounded-full shrink-0", hasUnsavedChanges ? "bg-warning animate-pulse" : "bg-income")}
+            aria-hidden="true"
           />
           <span>
             {hasUnsavedChanges
@@ -430,33 +448,30 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
               size="sm"
               disabled={isSavingPlan}
               onClick={handleDiscardChanges}
-              className="h-9 rounded-xl border-white/10 text-xs gap-1.5 cursor-pointer"
+              className="gap-1.5"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="size-3.5" />
               Descartar
             </Button>
           )}
           <Button
             type="button"
+            variant="default"
             size="sm"
             onClick={handleSavePlan}
+            isLoading={isSavingPlan}
             disabled={isSavingPlan || !hasUnsavedChanges}
-            className="h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs gap-1.5 cursor-pointer disabled:opacity-50"
+            className="gap-1.5"
           >
-            <Save className="w-3.5 h-3.5" />
+            {!isSavingPlan && <Save className="size-3.5" />}
             {isSavingPlan ? "Salvando..." : "Salvar Orçamento"}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleOpenNew}
-            className="h-9 bg-primary hover:bg-primary/90 text-white font-semibold rounded-xl px-3.5 text-xs flex items-center gap-1.5 shadow-sm cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
+          <Button type="button" variant="glass" size="sm" onClick={handleOpenNew} className="gap-1.5">
+            <Plus className="size-3.5" />
             <span>Novo Orçamento</span>
           </Button>
         </div>
-      </div>
+      </GlassCard>
 
       {/* 1. Seleção das Receitas Fixas do Mês */}
       <BudgetIncomeSelector
@@ -467,7 +482,7 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
         onSelectAll={handleSelectAllIncomes}
       />
 
-      {/* 2. Indicadores Financeiros Resumidos & Barra por Pilar (Seção 4.1) */}
+      {/* 2. Indicadores Financeiros Resumidos & Barra por Pilar */}
       <BudgetExecutiveCards
         summary={plannerSummary}
         incomeVariationPercent={data.incomeVariationPercent}
@@ -478,34 +493,36 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
 
       {/* 2.5 Leitura Mensal: Gasto Realizado vs Planejado + Alertas de Limite Ultrapassado */}
       {monthExecution.totalBudgeted > 0 && (
-        <div
-          className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 border shadow-[inset_0_1px_1px_rgba(255,255,255,0.06),0_8px_24px_rgba(0,0,0,0.35)] space-y-3 ${
-            monthExecution.exceededItems.length > 0
-              ? "bg-rose-950/35 border-rose-500/30"
-              : "bg-card/90 border-white/[0.08]"
-          }`}
+        <GlassCard
+          level="glass"
+          padding="default"
+          className={cn(
+            "space-y-3",
+            monthExecution.exceededItems.length > 0 && "border-expense-border bg-expense-soft/45",
+          )}
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                className={cn(
+                  "size-9 rounded-xl flex items-center justify-center shrink-0 border",
                   monthExecution.exceededItems.length > 0
-                    ? "bg-rose-500/15 text-rose-400 border-rose-500/30"
+                    ? "bg-expense-soft text-expense border-expense-border"
                     : monthExecution.warningCount > 0
-                      ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
-                      : "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-                }`}
+                      ? "bg-warning-soft text-warning border-warning-border"
+                      : "bg-income-soft text-income border-income-border",
+                )}
               >
                 {monthExecution.exceededItems.length > 0 ? (
-                  <Flame className="w-4 h-4" />
+                  <Flame className="size-4" />
                 ) : monthExecution.warningCount > 0 ? (
-                  <AlertTriangle className="w-4 h-4" />
+                  <AlertTriangle className="size-4" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle2 className="size-4" />
                 )}
               </div>
               <div>
-                <h3 className="text-sm sm:text-base font-bold text-foreground">
+                <h3 className="text-section-title text-foreground">
                   {monthExecution.exceededItems.length > 0
                     ? `${monthExecution.exceededItems.length} ${
                         monthExecution.exceededItems.length === 1
@@ -520,23 +537,15 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
                         } (>= 75%) neste mês`
                       : "Todos os gastos do mês estão dentro do planejado"}
                 </h3>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-secondary tabular-financial">
                   Consumo nos itens orçados:{" "}
-                  <strong className="text-foreground tabular-nums">
-                    {formatCurrency(monthExecution.totalConsumed)}
-                  </strong>{" "}
-                  de{" "}
-                  <strong className="text-foreground tabular-nums">
-                    {formatCurrency(monthExecution.totalBudgeted)}
-                  </strong>{" "}
-                  orçados ({monthExecution.overallPercent.toFixed(1)}%)
+                  <strong className="text-foreground">{formatCurrency(monthExecution.totalConsumed)}</strong> de{" "}
+                  <strong className="text-foreground">{formatCurrency(monthExecution.totalBudgeted)}</strong> orçados (
+                  {formatPercentage(monthExecution.overallPercent, 1)})
                   {monthExecution.unbudgetedConsumed > 0 && (
                     <span>
                       {" "}
-                      •{" "}
-                      <strong className="text-amber-400 tabular-nums">
-                        +{formatCurrency(monthExecution.unbudgetedConsumed)}
-                      </strong>{" "}
+                      • <strong className="text-warning">+{formatCurrency(monthExecution.unbudgetedConsumed)}</strong>{" "}
                       sem limite definido
                     </span>
                   )}
@@ -550,27 +559,27 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
               {monthExecution.exceededItems.map((item) => {
                 const exceededBy = roundCurrency(item.consumed - item.amount);
                 return (
-                  <button
+                  <Button
                     key={item.itemKey}
                     type="button"
+                    variant="destructive"
+                    size="xs"
                     onClick={() => handleOpenItemDetailsByKey(item.itemKey)}
-                    className="text-left text-xs px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-200 transition-colors cursor-pointer flex items-center gap-2"
+                    className="h-auto py-1.5 px-3 rounded-xl gap-2 tabular-financial"
                   >
                     <span className="font-semibold">
                       {item.subcategoryName ? `${item.categoryName} • ${item.subcategoryName}` : item.categoryName}
                     </span>
-                    <span className="text-rose-400 font-bold tabular-nums">
-                      +{formatCurrency(exceededBy)}
-                    </span>
-                  </button>
+                    <span className="font-bold">+{formatCurrency(exceededBy)}</span>
+                  </Button>
                 );
               })}
             </div>
           )}
-        </div>
+        </GlassCard>
       )}
 
-      {/* 3. Planejador Visual de Orçamento com Treemap e Drag and Drop (Seção 4.2, 5, 6, 7) */}
+      {/* 3. Planejador Visual de Orçamento com Treemap e Drag and Drop */}
       <BudgetVisualPlanner
         summary={plannerSummary}
         selectedIncomes={selectedIncomes}
@@ -591,7 +600,7 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
         onAddNew={handleOpenNew}
       />
 
-      {/* 5. Painel Lateral de Detalhes e Edição ao clicar em um bloco (Seção 8) */}
+      {/* 5. Painel Lateral de Detalhes e Edição ao clicar em um bloco */}
       <BudgetItemDetailsSheet
         item={activeDetailsItem}
         open={detailsSheetOpen}
@@ -599,7 +608,7 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
         selectedIncomes={selectedIncomes}
         allItems={effectiveItems}
         onUpdateItem={handleUpdateItemDetails}
-        onDeleteItem={handleDeleteFromDetails}
+        onDeleteItem={handleRequestDeleteFromDetails}
       />
 
       {/* 6. Modal de Novo / Editar Limite Orçamentário */}
@@ -615,21 +624,53 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
         onSuccess={onRefreshData}
       />
 
+      {/* 7. Confirmação de exclusão do limite orçamentário */}
+      <AlertDialog
+        open={!!deleteTargetItem}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingItem) setDeleteTargetItem(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover limite orçamentário</AlertDialogTitle>
+            <AlertDialogDescription>
+              Deseja realmente remover o orçamento de <strong>{deleteTargetItem?.label}</strong>?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingItem}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isDeletingItem}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleConfirmDeleteFromDetails();
+              }}
+            >
+              {isDeletingItem ? "Removendo..." : "Remover"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Barra Flutuante de Salvamento quando há alterações pendentes */}
       {hasUnsavedChanges && (
         <div className="fixed bottom-36 md:bottom-20 left-4 right-4 md:left-auto md:right-6 z-40 md:w-[480px] animate-in slide-in-from-bottom-6 duration-200">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-card/95 p-3.5 shadow-2xl">
+          <GlassCard
+            level="elevated"
+            padding="sm"
+            className="border-primary/40 shadow-[var(--shadow-elevation-3),var(--shadow-aurora-glow)] flex items-center justify-between gap-3"
+          >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                <Save className="h-4 w-4" />
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 border border-primary/30 text-primary">
+                <Save className="size-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-foreground truncate">
+                <p className="text-xs sm:text-sm font-semibold text-foreground truncate">
                   Alterações não salvas no orçamento
                 </p>
-                <p className="text-[11px] text-muted-foreground truncate">
-                  Salve para persistir seu planejamento global.
-                </p>
+                <p className="text-xs text-text-secondary truncate">Salve para persistir seu planejamento global.</p>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -639,22 +680,23 @@ function MonthBudgetWorkspace({ data, selectedMonth, onRefreshData }: MonthBudge
                 size="sm"
                 onClick={handleDiscardChanges}
                 disabled={isSavingPlan}
-                className="h-9 rounded-xl border-white/10 text-xs cursor-pointer"
               >
                 Descartar
               </Button>
               <Button
                 type="button"
+                variant="default"
                 size="sm"
                 onClick={handleSavePlan}
+                isLoading={isSavingPlan}
                 disabled={isSavingPlan}
-                className="h-9 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs gap-1.5 cursor-pointer"
+                className="gap-1.5"
               >
-                <Save className="h-3.5 w-3.5" />
+                {!isSavingPlan && <Save className="size-3.5" />}
                 {isSavingPlan ? "Salvando..." : "Salvar Orçamento"}
               </Button>
             </div>
-          </div>
+          </GlassCard>
         </div>
       )}
     </div>
@@ -678,13 +720,12 @@ export function BudgetsClientPage({ initialData, closingDay }: BudgetsClientPage
       headerContent={() => (
         <div className="flex flex-col space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">Orçamento Global</h1>
-            <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-full border border-primary/20">
-              Base Fixa • Leitura Mensal
-            </span>
+            <h1 className="text-page-title text-foreground">Orçamento Global</h1>
+            <Badge variant="lavender">Base Fixa • Leitura Mensal</Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            Defina seus limites uma única vez com base nas receitas fixas e acompanhe em cada mês onde está gastando mais.
+          <p className="text-subtitle">
+            Defina seus limites uma única vez com base nas receitas fixas e acompanhe em cada mês onde está gastando
+            mais.
           </p>
         </div>
       )}

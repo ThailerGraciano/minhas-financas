@@ -1,35 +1,39 @@
 'use client';
 
-import { useState, useRef } from 'react';
-import { Camera, FileText, Loader2, Upload, Copy } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { MarketReceiptData, processMarketReceipt, saveMarketReceipt } from '@/app/actions/market';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { processMarketReceipt, MarketReceiptData, saveMarketReceipt } from '@/app/actions/market';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import { SYSTEM_PROMPT } from '@/lib/prompts';
+import { Camera, Check, Copy, FileText, ScanLine, Upload } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { ReceiptReviewGrid } from './receipt-review-grid';
 
 export function MarketScannerClient() {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [textInput, setTextInput] = useState('');
   const [result, setResult] = useState<MarketReceiptData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fileToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => {
-        const result = reader.result as string;
+        const readerResult = reader.result as string;
         // O resultado vem como "data:image/jpeg;base64,/9j/4AAQSkZJRg..."
         // Precisamos extrair apenas o base64 para enviar ao Gemini
-        const base64 = result.split(',')[1];
+        const base64 = readerResult.split(',')[1];
         resolve(base64);
       };
-      reader.onerror = error => reject(error);
+      reader.onerror = (err) => reject(err);
       reader.readAsDataURL(file);
     });
   };
@@ -78,11 +82,16 @@ export function MarketScannerClient() {
     try {
       const jsonStart = textInput.indexOf('{');
       const jsonEnd = textInput.lastIndexOf('}') + 1;
-      
+
       if (jsonStart !== -1 && jsonEnd !== -1) {
         const potentialJson = textInput.substring(jsonStart, jsonEnd);
-        const parsed = JSON.parse(potentialJson);
-        if (parsed && Array.isArray(parsed.items)) {
+        const parsed: unknown = JSON.parse(potentialJson);
+        if (
+          typeof parsed === 'object' &&
+          parsed !== null &&
+          'items' in parsed &&
+          Array.isArray((parsed as { items?: unknown }).items)
+        ) {
           setResult(parsed as MarketReceiptData);
           setLoading(false);
           return;
@@ -110,33 +119,53 @@ export function MarketScannerClient() {
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <p className="text-muted-foreground mt-2">
-        Envie a foto ou o texto do seu cupom fiscal e a inteligência artificial vai extrair e categorizar tudo automaticamente.
-      </p>
+  const handleCopyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(SYSTEM_PROMPT);
+      setCopiedPrompt(true);
+      toast.success('Prompt copiado com sucesso! Cole na IA de sua preferência.');
+      window.setTimeout(() => setCopiedPrompt(false), 2000);
+    } catch {
+      toast.error('Não foi possível copiar o prompt para a área de transferência.');
+    }
+  };
 
-      <Tabs defaultValue="image" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="image" className="gap-2">
-            <Camera className="w-4 h-4" />
-            Imagem / Câmera
+  return (
+    <div className="space-y-5">
+      <div className="flex items-start gap-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/12 text-primary">
+          <ScanLine className="size-4" />
+        </div>
+        <div className="space-y-0.5">
+          <h2 className="text-section-title text-foreground">Leitor Inteligente de Cupom Fiscal</h2>
+          <p className="text-subtitle">
+            Envie a foto ou o texto do seu cupom fiscal e a inteligência artificial extrai e categoriza tudo
+            automaticamente.
+          </p>
+        </div>
+      </div>
+
+      <Tabs defaultValue="image" className="w-full space-y-4">
+        <TabsList variant="glass" className="grid w-full grid-cols-2">
+          <TabsTrigger value="image">
+            <Camera className="size-4" />
+            <span>Imagem / Câmera</span>
           </TabsTrigger>
-          <TabsTrigger value="text" className="gap-2">
-            <FileText className="w-4 h-4" />
-            Texto Manual
+          <TabsTrigger value="text">
+            <FileText className="size-4" />
+            <span>Texto Manual</span>
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="image" className="mt-4">
-          <Card>
+        <TabsContent value="image">
+          <Card variant="glass">
             <CardHeader>
-              <CardTitle>Tirar Foto ou Fazer Upload</CardTitle>
+              <CardTitle className="text-section-title">Tirar Foto ou Fazer Upload</CardTitle>
               <CardDescription>
                 Tire uma foto clara do cupom fiscal usando a câmera do seu celular ou envie um arquivo.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col items-center justify-center py-10 space-y-4">
+            <CardContent className="flex flex-col items-center justify-center py-8 space-y-4">
               <input
                 type="file"
                 accept="image/*"
@@ -145,19 +174,16 @@ export function MarketScannerClient() {
                 className="hidden"
                 onChange={handleImageProcess}
               />
-              
-              <div className="flex flex-col sm:flex-row gap-4 w-full justify-center">
-                <Button 
-                  size="lg" 
-                  className="gap-2 w-full sm:w-auto"
+
+              <div className="flex flex-col sm:flex-row gap-3 w-full justify-center">
+                <Button
+                  size="lg"
+                  className="w-full sm:w-auto"
                   onClick={() => fileInputRef.current?.click()}
+                  isLoading={loading}
                   disabled={loading}
                 >
-                  {loading ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                  ) : (
-                    <Camera className="w-5 h-5" />
-                  )}
+                  {!loading && <Camera className="size-4" />}
                   {loading ? 'Processando Imagem...' : 'Abrir Câmera / Upload'}
                 </Button>
               </div>
@@ -165,64 +191,75 @@ export function MarketScannerClient() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="text" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Colar Texto Manualmente</CardTitle>
-              <CardDescription className="space-y-4">
-                <p>Copie e cole o texto de um cupom fiscal eletrônico ou digite os itens manualmente.</p>
-                
-                <Accordion type="single" collapsible className="w-full border border-primary/20 bg-primary/5 rounded-md px-4 mt-4">
-                  <AccordionItem value="prompt" className="border-none">
-                    <AccordionTrigger className="text-sm py-3 font-semibold hover:no-underline text-primary">
-                      Prefere usar outra Inteligência Artificial (ChatGPT, Claude)?
-                    </AccordionTrigger>
-                    <AccordionContent className="space-y-4 pt-2 pb-4">
-                      <p className="text-sm text-foreground">
-                        Copie o prompt exato que usamos clicando no botão abaixo, envie para a IA de sua preferência junto com a foto ou texto do seu cupom, 
-                        e então <strong className="text-primary">cole apenas o resultado (JSON)</strong> na caixa de texto abaixo. 
-                        O sistema vai reconhecer automaticamente o JSON e pular a etapa de processamento!
-                      </p>
-                      <div className="relative group">
-                        <div className="bg-background p-4 rounded-md text-xs font-mono text-muted-foreground max-h-60 overflow-y-auto border border-border shadow-inner whitespace-pre-wrap select-all">
-                          {SYSTEM_PROMPT}
-                        </div>
-                        <Button 
-                          variant="secondary" 
-                          size="icon" 
-                          className="absolute top-2 right-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                          onClick={() => {
-                            navigator.clipboard.writeText(SYSTEM_PROMPT);
-                            alert("Prompt copiado com sucesso! Cole na IA de sua preferência.");
-                          }}
-                          title="Copiar Prompt"
-                        >
-                          <Copy className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </AccordionContent>
-                  </AccordionItem>
-                </Accordion>
-              </CardDescription>
+        <TabsContent value="text">
+          <Card variant="glass">
+            <CardHeader className="space-y-3">
+              <div className="space-y-1">
+                <CardTitle className="text-section-title">Colar Texto Manualmente</CardTitle>
+                <CardDescription>
+                  Copie e cole o texto de um cupom fiscal eletrônico ou digite os itens manualmente.
+                </CardDescription>
+              </div>
+
+              <Accordion
+                type="single"
+                collapsible
+                className="w-full rounded-2xl border border-primary/25 bg-primary/8 px-4"
+              >
+                <AccordionItem value="prompt" className="border-none">
+                  <AccordionTrigger className="py-3 text-sm font-semibold hover:no-underline text-primary">
+                    Prefere usar outra Inteligência Artificial (ChatGPT, Claude)?
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-3 pt-1 pb-4">
+                    <p className="text-sm text-text-secondary">
+                      Copie o prompt exato clicando no botão abaixo, envie para a IA de sua preferência junto com a
+                      foto ou texto do cupom e <strong className="text-primary">cole apenas o resultado (JSON)</strong>{' '}
+                      na caixa de texto abaixo. O sistema reconhece o JSON automaticamente.
+                    </p>
+                    <div className="relative">
+                      <pre className="surface-base rounded-2xl p-4 pr-24 text-xs font-mono text-text-secondary max-h-60 overflow-y-auto whitespace-pre-wrap select-all">
+                        {SYSTEM_PROMPT}
+                      </pre>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        className="absolute top-3 right-3"
+                        onClick={() => void handleCopyPrompt()}
+                        aria-label="Copiar prompt para área de transferência"
+                      >
+                        {copiedPrompt ? (
+                          <>
+                            <Check className="size-3.5 text-income" />
+                            <span>Copiado</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="size-3.5" />
+                            <span>Copiar</span>
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
             </CardHeader>
             <CardContent className="space-y-4">
               <Textarea
                 placeholder="Cole o texto do cupom fiscal ou o JSON final gerado por outra IA aqui..."
-                className="min-h-[250px] text-sm bg-background border-primary/20 focus-visible:ring-primary/50 shadow-sm"
+                className="min-h-[220px] text-sm"
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
                 disabled={loading}
               />
-              <Button 
-                onClick={handleTextProcess} 
+              <Button
+                onClick={handleTextProcess}
+                isLoading={loading}
                 disabled={loading || !textInput.trim()}
-                className="w-full gap-2"
+                className="w-full"
               >
-                {loading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Upload className="w-4 h-4" />
-                )}
+                {!loading && <Upload className="size-4" />}
                 {loading ? 'Processando Texto...' : 'Processar Texto'}
               </Button>
             </CardContent>
@@ -231,22 +268,22 @@ export function MarketScannerClient() {
       </Tabs>
 
       {error && (
-        <div className="p-4 rounded-md bg-destructive/15 text-destructive text-sm font-medium">
+        <div className="rounded-2xl border border-expense-border bg-expense-soft px-4 py-3 text-sm font-medium text-expense">
           {error}
         </div>
       )}
 
       {result && (
-        <Card className="border-primary/20 bg-primary/5 mt-8">
+        <Card variant="glass" className="border-primary/25 mt-6">
           <CardHeader>
-            <CardTitle className="text-lg">Revisão dos Dados Extraídos</CardTitle>
+            <CardTitle className="text-section-title">Revisão dos Dados Extraídos</CardTitle>
             <CardDescription>
               Verifique e ajuste os dados se necessário. A IA pode ocasionalmente cometer erros em cupons amassados.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ReceiptReviewGrid 
-              initialData={result} 
+            <ReceiptReviewGrid
+              initialData={result}
               isSaving={isSaving}
               onSave={async (finalData, selectedTxIds) => {
                 setIsSaving(true);
@@ -254,18 +291,22 @@ export function MarketScannerClient() {
                 try {
                   const res = await saveMarketReceipt(finalData, selectedTxIds);
                   if (res.success) {
-                    alert('Compra salva e vinculada com sucesso!');
-                    setResult(null); // Reseta a tela
+                    toast.success('Compra salva e vinculada com sucesso!');
+                    setResult(null);
                     setTextInput('');
+                    router.refresh();
                   } else {
-                    setError(res.error || 'Erro ao salvar a compra.');
+                    const message = res.error || 'Erro ao salvar a compra.';
+                    setError(message);
+                    toast.error(message);
                   }
                 } catch {
                   setError('Erro inesperado de rede ao salvar.');
+                  toast.error('Erro inesperado de rede ao salvar.');
                 } finally {
                   setIsSaving(false);
                 }
-              }} 
+              }}
             />
           </CardContent>
         </Card>

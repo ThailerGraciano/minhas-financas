@@ -21,11 +21,9 @@ export default async function AccountsPage() {
   }));
 
   return (
-    <div className="container mx-auto px-0 py-4 md:p-8">
-      <AccountsClientPage
-        initialAccounts={mappedAccounts}
-        openFinanceByAccountId={openFinanceSummary.byAccountId}
-      />
-    </div>
+    <AccountsClientPage
+      initialAccounts={mappedAccounts}
+      openFinanceByAccountId={openFinanceSummary.byAccountId}
+    />
   );
 }

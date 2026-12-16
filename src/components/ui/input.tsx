@@ -1,19 +1,54 @@
-import * as React from "react"
+import * as React from "react";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+export type InputSize = "sm" | "default" | "lg";
+export type InputState = "default" | "error" | "success";
+
+export interface InputProps extends Omit<React.ComponentProps<"input">, "size"> {
+  inputSize?: InputSize;
+  state?: InputState;
+}
+
+const INPUT_SIZE_CLASSES: Record<InputSize, string> = {
+  sm: "h-8 px-3 text-xs rounded-lg",
+  default: "h-10 px-3.5 text-sm rounded-xl",
+  lg: "h-11 px-4 text-base md:text-sm rounded-xl",
+};
+
+const INPUT_STATE_CLASSES: Record<InputState, string> = {
+  default:
+    "border-border hover:border-text-muted/60 hover:bg-surface-elevated/55 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30",
+  error:
+    "border-expense focus-visible:border-expense focus-visible:ring-3 focus-visible:ring-expense/25",
+  success:
+    "border-income focus-visible:border-income focus-visible:ring-3 focus-visible:ring-income/25",
+};
+
+function Input({
+  className,
+  type,
+  inputSize = "default",
+  state = "default",
+  ...props
+}: InputProps) {
+  const effectiveState: InputState =
+    props["aria-invalid"] === true || props["aria-invalid"] === "true" ? "error" : state;
+
   return (
     <input
       type={type}
       data-slot="input"
+      data-state={effectiveState}
       className={cn(
-        "h-12 w-full min-w-0 rounded-xl border border-white/10 bg-input px-4 py-2 text-base font-medium transition-all outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground hover:bg-input/80 focus-visible:ring-1 focus-visible:ring-primary disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-4 aria-invalid:ring-destructive/20 md:text-sm",
-        className
+        "w-full min-w-0 border bg-input font-medium text-foreground transition-[color,background-color,border-color,box-shadow] duration-180 outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-text-muted disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-expense aria-invalid:ring-3 aria-invalid:ring-expense/25",
+        INPUT_SIZE_CLASSES[inputSize],
+        INPUT_STATE_CLASSES[effectiveState],
+        className,
       )}
       {...props}
     />
-  )
+  );
 }
 
-export { Input }
+export { Input };

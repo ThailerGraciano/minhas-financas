@@ -1,8 +1,19 @@
 "use client";
 
+import {
+  CHART_AXIS_TICK_STYLE,
+  CHART_BAR_CURSOR,
+  CHART_GRID_PROPS,
+  CHART_SEMANTIC_COLORS,
+  CHART_TOOLTIP_CURSOR,
+  ChartEmptyState,
+  getChartSeriesColor,
+} from "@/components/charts/chart-theme";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ChartConfig, ChartContainer } from "@/components/ui/chart";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { MASKED_CURRENCY, formatCompactCurrency, formatCurrency, formatPercentage } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -16,33 +27,7 @@ import {
   TrendingDown,
 } from "lucide-react";
 import * as React from "react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ReferenceLine,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-
-const COLORS = [
-  "hsl(262, 83%, 58%)", // Violeta (Base)
-  "hsl(217, 91%, 60%)", // Azul Cobalto
-  "hsl(175, 77%, 41%)", // Turquesa
-  "hsl(142, 71%, 45%)", // Verde Esmeralda
-  "hsl(24, 100%, 50%)", // Laranja
-  "hsl(346, 87%, 61%)", // Rosa Coral
-  "hsl(43, 100%, 50%)", // Âmbar
-  "hsl(283, 55%, 58%)", // Roxo
-  "hsl(199, 89%, 48%)", // Sky Blue
-  "hsl(0, 84%, 60%)",   // Vermelho
-  "hsl(100, 60%, 50%)", // Verde Limão
-  "hsl(15, 85%, 55%)",  // Coral Intenso
-];
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from "recharts";
 
 type ChartRowData = Record<string, string | number | boolean>;
 
@@ -99,7 +84,6 @@ type SixMonthVariationPoint = {
 };
 
 function formatShortMonth(monthStr: string): string {
-  // Converte "Ago/2026" -> "Ago/26" para não cortar ou aglomerar no mobile
   return monthStr.replace(/\/(\d{2})(\d{2})$/, "/$2");
 }
 
@@ -123,10 +107,7 @@ const StackedChartTooltip = ({
   hoveredKey,
   showBalance = true,
 }: CustomTooltipProps) => {
-  const formatCurrency = (value: number) => {
-    if (!showBalance) return "••••••";
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-  };
+  const displayAmount = (value: number) => (showBalance ? formatCurrency(value) : MASKED_CURRENCY);
 
   if (!active || !payload || payload.length === 0) {
     return null;
@@ -151,52 +132,43 @@ const StackedChartTooltip = ({
     return null;
   }
 
-  // Invertemos para exibir do topo da pilha visual até a base
   const totalVal = uniqueEntries.reduce((acc, curr) => acc + (Number(curr.value) || 0), 0);
   const fullMonthLabel = String(payload[0]?.payload?.month ?? label ?? "");
   const isPastMonth = Boolean(payload[0]?.payload?.isPast);
-  const hoveredEntry = hoveredKey
-    ? uniqueEntries.find((entry) => entry.dataKey === hoveredKey)
-    : undefined;
+  const hoveredEntry = hoveredKey ? uniqueEntries.find((entry) => entry.dataKey === hoveredKey) : undefined;
   const hoveredInstallmentText = hoveredEntry
     ? (hoveredEntry.payload[`${hoveredEntry.originalDataKey}_installment`] ??
       hoveredEntry.payload[`${hoveredEntry.dataKey}_installment`])
     : undefined;
 
   return (
-    <div className="bg-popover/95 border border-white/15 text-popover-foreground rounded-xl shadow-lg px-2.5 py-1.5 text-[11px] pointer-events-none space-y-1 z-40 max-w-[260px]">
+    <div className="surface-glass-elevated pointer-events-none z-40 max-w-[270px] space-y-1.5 rounded-2xl px-3 py-2 text-xs text-popover-foreground">
       <div className="flex items-center justify-between gap-2 whitespace-nowrap">
         <div className="flex items-center gap-1.5">
           <span className="font-semibold text-foreground">{fullMonthLabel}</span>
-          <span
-            className={`text-[9px] px-1.5 py-0.2 rounded-full font-medium ${
-              isPastMonth
-                ? "bg-muted text-muted-foreground"
-                : "bg-primary/15 text-primary border border-primary/25"
-            }`}
-          >
+          <Badge variant={isPastMonth ? "outline" : "lavender"} className="h-5 px-2 text-xs">
             {isPastMonth ? "Histórico" : "Projeção"}
-          </span>
+          </Badge>
         </div>
-        <span className="font-bold text-primary tabular-nums">{formatCurrency(totalVal)}</span>
+        <span className="tabular-financial font-bold text-primary">{displayAmount(totalVal)}</span>
       </div>
 
       {hoveredEntry && (
-        <div className="flex items-center justify-between gap-2 text-[10px] border-t border-white/10 pt-1">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <div
-              className="w-2 h-2 rounded-full shrink-0"
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-1.5 text-xs">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span
+              className="size-2 shrink-0 rounded-full"
               style={{ backgroundColor: hoveredEntry.color || hoveredEntry.fill }}
             />
             <span className="truncate font-medium text-foreground">{hoveredEntry.dataKey}</span>
             {hoveredInstallmentText ? (
-              <span className="text-[9px] font-mono text-muted-foreground shrink-0">
+              <span className="shrink-0 font-mono text-xs text-text-secondary">
                 ({String(hoveredInstallmentText)})
               </span>
             ) : null}
           </div>
-          <span className="font-bold tabular-nums text-foreground shrink-0">
-            {formatCurrency(Number(hoveredEntry.value))}
+          <span className="tabular-financial shrink-0 font-bold text-foreground">
+            {displayAmount(Number(hoveredEntry.value))}
           </span>
         </div>
       )}
@@ -217,10 +189,8 @@ const VariationChartTooltip = ({
   variationMode,
   showBalance = true,
 }: VariationTooltipProps) => {
-  const formatCurrency = (value: number) => {
-    if (!showBalance) return "••••••";
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-  };
+  const displayAmount = (value: number, showSign = false) =>
+    showBalance ? formatCurrency(value, { showSign }) : MASKED_CURRENCY;
 
   if (!active || !payload || payload.length === 0) {
     return null;
@@ -234,60 +204,56 @@ const VariationChartTooltip = ({
   const isIncrease = delta > 0.005;
 
   return (
-    <div className="bg-popover/95 border border-white/10 text-popover-foreground rounded-2xl shadow-2xl p-3 min-w-[230px] max-w-[300px] space-y-2 z-50 text-xs">
-      <div className="flex items-center justify-between border-b border-white/10 pb-1.5 gap-2">
+    <div className="surface-glass-elevated z-50 min-w-[240px] max-w-[310px] space-y-2 rounded-2xl p-3 text-xs text-popover-foreground">
+      <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5">
         <span className="font-bold text-foreground">{point.month}</span>
-        <span className="text-[11px] text-muted-foreground tabular-nums">
-          Fatura: <strong className="text-foreground">{formatCurrency(point.total)}</strong>
+        <span className="tabular-financial text-xs text-text-secondary">
+          Fatura: <strong className="text-foreground">{displayAmount(point.total)}</strong>
         </span>
       </div>
 
       <div className="space-y-1">
-        <div className="flex items-center justify-between">
-          <span className="text-muted-foreground">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-text-secondary">
             {variationMode === "monthly" ? "Variação no mês:" : "Diferença vs. mês atual:"}
           </span>
           <span
-            className={`font-bold tabular-nums ${
-              isRelief
-                ? "text-emerald-400"
-                : isIncrease
-                  ? "text-rose-400"
-                  : "text-muted-foreground"
-            }`}
+            className={cn(
+              "tabular-financial font-bold",
+              isRelief ? "text-income" : isIncrease ? "text-expense" : "text-text-secondary",
+            )}
           >
-            {delta > 0 ? "+" : ""}
-            {formatCurrency(delta)}
+            {displayAmount(delta, delta > 0)}
           </span>
         </div>
 
         {variationMode === "monthly" && Math.abs(point.cumulativeDelta) > 0.005 && (
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-muted-foreground">Acumulado vs. hoje:</span>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-text-secondary">Acumulado vs. hoje:</span>
             <span
-              className={`font-semibold tabular-nums ${
-                point.cumulativeDelta < 0 ? "text-emerald-400/90" : "text-rose-400/90"
-              }`}
+              className={cn(
+                "tabular-financial font-semibold",
+                point.cumulativeDelta < 0 ? "text-income" : "text-expense",
+              )}
             >
-              {point.cumulativeDelta > 0 ? "+" : ""}
-              {formatCurrency(point.cumulativeDelta)}
+              {displayAmount(point.cumulativeDelta, point.cumulativeDelta > 0)}
             </span>
           </div>
         )}
       </div>
 
       {point.endingItems.length > 0 && (
-        <div className="pt-1.5 border-t border-white/10 space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1">
-            <ArrowDownRight className="w-3 h-3" />
-            <span>Parcelas que saem / reduzem neste mês</span>
+        <div className="space-y-1 border-t border-border/60 pt-1.5">
+          <div className="flex items-center gap-1 text-xs font-semibold text-income">
+            <ArrowDownRight className="size-3.5" />
+            <span>Parcelas que saem neste mês</span>
           </div>
-          <div className="space-y-1 max-h-[110px] overflow-y-auto pr-1">
+          <div className="max-h-[110px] space-y-1 overflow-y-auto pr-1">
             {point.endingItems.map((item) => (
-              <div key={item.name} className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="truncate text-muted-foreground">{item.name}</span>
-                <span className="text-emerald-400 font-semibold tabular-nums shrink-0">
-                  -{formatCurrency(item.amount)}
+              <div key={item.name} className="flex items-center justify-between gap-2 text-xs">
+                <span className="truncate text-text-secondary">{item.name}</span>
+                <span className="tabular-financial shrink-0 font-semibold text-income">
+                  -{displayAmount(item.amount)}
                 </span>
               </div>
             ))}
@@ -296,17 +262,17 @@ const VariationChartTooltip = ({
       )}
 
       {point.startingItems.length > 0 && (
-        <div className="pt-1.5 border-t border-white/10 space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-rose-400 flex items-center gap-1">
-            <ArrowUpRight className="w-3 h-3" />
+        <div className="space-y-1 border-t border-border/60 pt-1.5">
+          <div className="flex items-center gap-1 text-xs font-semibold text-expense">
+            <ArrowUpRight className="size-3.5" />
             <span>Novas parcelas neste mês</span>
           </div>
-          <div className="space-y-1 max-h-[110px] overflow-y-auto pr-1">
+          <div className="max-h-[110px] space-y-1 overflow-y-auto pr-1">
             {point.startingItems.map((item) => (
-              <div key={item.name} className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="truncate text-muted-foreground">{item.name}</span>
-                <span className="text-rose-400 font-semibold tabular-nums shrink-0">
-                  +{formatCurrency(item.amount)}
+              <div key={item.name} className="flex items-center justify-between gap-2 text-xs">
+                <span className="truncate text-text-secondary">{item.name}</span>
+                <span className="tabular-financial shrink-0 font-semibold text-expense">
+                  +{displayAmount(item.amount)}
                 </span>
               </div>
             ))}
@@ -315,7 +281,7 @@ const VariationChartTooltip = ({
       )}
 
       {point.endingItems.length === 0 && point.startingItems.length === 0 && (
-        <p className="text-[11px] text-muted-foreground pt-1 border-t border-white/10">
+        <p className="border-t border-border/60 pt-1.5 text-xs text-text-secondary">
           Nenhuma parcela termina ou inicia neste mês.
         </p>
       )}
@@ -329,7 +295,7 @@ type AreaChartClickState = Parameters<NonNullable<React.ComponentProps<typeof Ar
 const VARIATION_BAR_CONFIG: ChartConfig = {
   delta: {
     label: "Variação",
-    color: "hsl(142, 71%, 45%)",
+    color: CHART_SEMANTIC_COLORS.income,
   },
 };
 
@@ -397,34 +363,34 @@ const InstallmentsAreaChart = React.memo(function InstallmentsAreaChart({
         <defs>
           {sortedKeyMetas.map((meta, index) => (
             <linearGradient key={meta.key} id={`fill-inst-${index}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={meta.color} stopOpacity={0.75} />
-              <stop offset="95%" stopColor={meta.color} stopOpacity={0.18} />
+              <stop offset="5%" stopColor={meta.color} stopOpacity={0.55} />
+              <stop offset="95%" stopColor={meta.color} stopOpacity={0.08} />
             </linearGradient>
           ))}
         </defs>
-        <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
+        <CartesianGrid {...CHART_GRID_PROPS} />
         <XAxis
           dataKey="shortMonth"
           tickLine={false}
           tickMargin={8}
           axisLine={false}
           minTickGap={16}
-          className="text-[10px] sm:text-xs"
+          tick={CHART_AXIS_TICK_STYLE}
         />
         <YAxis
           tickLine={false}
           axisLine={false}
           tickFormatter={formatCompact}
-          className="text-[10px] sm:text-xs"
-          width={56}
+          tick={CHART_AXIS_TICK_STYLE}
+          width={64}
         />
         {boundaryShortMonth && (
-          <ReferenceLine x={boundaryShortMonth} stroke="rgba(255,255,255,0.2)" strokeDasharray="3 3" />
+          <ReferenceLine x={boundaryShortMonth} stroke="var(--chart-axis)" strokeDasharray="3 3" />
         )}
-        <Tooltip
+        <ChartTooltip
           position={{ y: 2 }}
           wrapperStyle={{ pointerEvents: "none", zIndex: 40 }}
-          cursor={{ stroke: "rgba(255,255,255,0.22)", strokeWidth: 1 }}
+          cursor={CHART_TOOLTIP_CURSOR}
           content={<StackedChartTooltip hoveredKey={hoveredKey} showBalance={showBalance} />}
         />
         {sortedKeyMetas.map((meta, index) => {
@@ -484,18 +450,18 @@ const SixMonthVariationBarChart = React.memo(function SixMonthVariationBarChart(
   return (
     <ChartContainer config={VARIATION_BAR_CONFIG} className="h-[180px] sm:h-[210px] w-full aspect-auto">
       <BarChart accessibilityLayer data={sixMonthVariations} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
-        <XAxis dataKey="shortMonth" tickLine={false} tickMargin={8} axisLine={false} className="text-[10px] sm:text-xs" />
+        <CartesianGrid {...CHART_GRID_PROPS} />
+        <XAxis dataKey="shortMonth" tickLine={false} tickMargin={8} axisLine={false} tick={CHART_AXIS_TICK_STYLE} />
         <YAxis
           tickLine={false}
           axisLine={false}
           tickFormatter={formatCompact}
-          className="text-[10px] sm:text-xs"
-          width={56}
+          tick={CHART_AXIS_TICK_STYLE}
+          width={64}
         />
-        <ReferenceLine y={0} stroke="rgba(255,255,255,0.2)" strokeDasharray="3 3" />
-        <Tooltip
-          cursor={{ fill: "rgba(255,255,255,0.04)" }}
+        <ReferenceLine y={0} stroke="var(--chart-axis)" strokeDasharray="3 3" />
+        <ChartTooltip
+          cursor={CHART_BAR_CURSOR}
           content={<VariationChartTooltip variationMode={variationMode} showBalance={showBalance} />}
         />
         <Bar
@@ -508,10 +474,10 @@ const SixMonthVariationBarChart = React.memo(function SixMonthVariationBarChart(
             const val = variationMode === "monthly" ? entry.monthlyDelta : entry.cumulativeDelta;
             const fill =
               val < -0.005
-                ? "#10b981"
+                ? CHART_SEMANTIC_COLORS.income
                 : val > 0.005
-                  ? "#f43f5e"
-                  : "rgba(255,255,255,0.2)";
+                  ? CHART_SEMANTIC_COLORS.expense
+                  : "var(--chart-axis)";
             return <Cell key={entry.month} fill={fill} />;
           })}
         </Bar>
@@ -548,27 +514,13 @@ export function InstallmentsStackedChart({
     setHoveredKey(key);
   }, []);
 
-  const formatCurrency = React.useCallback(
-    (value: number) => {
-      if (!showBalance) return "••••••";
-      return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-    },
+  const displayAmount = React.useCallback(
+    (value: number, showSign = false) => (showBalance ? formatCurrency(value, { showSign }) : MASKED_CURRENCY),
     [showBalance],
   );
 
   const formatCompact = React.useCallback(
-    (val: number) => {
-      if (!showBalance) return "••••";
-      const absVal = Math.abs(val);
-      const sign = val < 0 ? "-" : "";
-      if (absVal === 0) return "R$ 0";
-      if (absVal >= 1000) {
-        return `${sign}R$ ${(absVal / 1000).toLocaleString("pt-BR", {
-          maximumFractionDigits: 1,
-        })}k`;
-      }
-      return `${sign}R$ ${absVal.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`;
-    },
+    (val: number) => (showBalance ? formatCompactCurrency(val) : "••••"),
     [showBalance],
   );
 
@@ -577,9 +529,6 @@ export function InstallmentsStackedChart({
     return idx === -1 ? Math.max(0, data.length - 1) : idx;
   }, [data]);
 
-  // Calcula metadados e ordena as despesas:
-  // As que demoram mais tempo para quitar (maior duração para a direita / mais parcelas restantes / maior base horizontal)
-  // ficam nos primeiros índices (base do gráfico empilhado), e as mais curtas ficam por cima (últimos índices).
   const sortedKeyMetas = React.useMemo<InstallmentKeyMeta[]>(() => {
     const rawMetas = keys.map((key, origIdx) => {
       let lastActiveIdx = -1;
@@ -591,12 +540,8 @@ export function InstallmentsStackedChart({
       data.forEach((row, idx) => {
         const val = typeof row[key] === "number" ? Number(row[key]) : 0;
         if (val > 0) {
-          if (idx > lastActiveIdx) {
-            lastActiveIdx = idx;
-          }
-          if (idx < firstActiveIdx) {
-            firstActiveIdx = idx;
-          }
+          if (idx > lastActiveIdx) lastActiveIdx = idx;
+          if (idx < firstActiveIdx) firstActiveIdx = idx;
           activeMonthsCount += 1;
           totalInWindow += val;
           const instTag = row[`${key}_installment`];
@@ -613,7 +558,6 @@ export function InstallmentsStackedChart({
           ? lastRowInst.total - lastRowInst.current
           : 0;
 
-      // Pontuação de término real: índice do último mês visível + parcelas que ainda restam após a janela
       const truePayoffScore = lastActiveIdx + remainingAfterWindow;
 
       const currentMonthAmount =
@@ -621,8 +565,7 @@ export function InstallmentsStackedChart({
           ? Number(data[currentMonthIdx][key])
           : 0;
 
-      const currentRowInst =
-        currentMonthIdx >= 0 ? data[currentMonthIdx]?.[`${key}_installment`] : undefined;
+      const currentRowInst = currentMonthIdx >= 0 ? data[currentMonthIdx]?.[`${key}_installment`] : undefined;
       if (typeof currentRowInst === "string") {
         latestInstallmentLabel = currentRowInst;
       }
@@ -649,31 +592,17 @@ export function InstallmentsStackedChart({
     });
 
     rawMetas.sort((a, b) => {
-      // 1. Quem permanece ativo até mais longe dentro da janela visível fica mais na base
-      if (a.lastActiveIdx !== b.lastActiveIdx) {
-        return b.lastActiveIdx - a.lastActiveIdx;
-      }
-      // 2. Se ambos chegam ao mesmo mês (ex: fim do gráfico), quem tem mais parcelas restantes para quitar fica mais na base
-      if (a.remainingAfterWindow !== b.remainingAfterWindow) {
-        return b.remainingAfterWindow - a.remainingAfterWindow;
-      }
-      // 3. Maior duração horizontal dentro do gráfico (começa antes / dura mais meses) fica mais na base
-      if (a.activeMonthsCount !== b.activeMonthsCount) {
-        return b.activeMonthsCount - a.activeMonthsCount;
-      }
-      if (a.firstActiveIdx !== b.firstActiveIdx) {
-        return a.firstActiveIdx - b.firstActiveIdx;
-      }
-      // 4. Maior valor total na base
-      if (Math.abs(b.totalInWindow - a.totalInWindow) > 0.01) {
-        return b.totalInWindow - a.totalInWindow;
-      }
+      if (a.lastActiveIdx !== b.lastActiveIdx) return b.lastActiveIdx - a.lastActiveIdx;
+      if (a.remainingAfterWindow !== b.remainingAfterWindow) return b.remainingAfterWindow - a.remainingAfterWindow;
+      if (a.activeMonthsCount !== b.activeMonthsCount) return b.activeMonthsCount - a.activeMonthsCount;
+      if (a.firstActiveIdx !== b.firstActiveIdx) return a.firstActiveIdx - b.firstActiveIdx;
+      if (Math.abs(b.totalInWindow - a.totalInWindow) > 0.01) return b.totalInWindow - a.totalInWindow;
       return a.origIdx - b.origIdx;
     });
 
     return rawMetas.map((meta, sortedIdx) => ({
       key: meta.key,
-      color: COLORS[sortedIdx % COLORS.length],
+      color: getChartSeriesColor(sortedIdx),
       lastActiveIdx: meta.lastActiveIdx,
       firstActiveIdx: meta.firstActiveIdx,
       activeMonthsCount: meta.activeMonthsCount,
@@ -743,8 +672,6 @@ export function InstallmentsStackedChart({
     };
   }, [data, activeMonthIdx, currentMonthIdx, visibleKeyMetas]);
 
-  // Transforma os dados preenchendo 0 nos meses sem parcela dentro de cada segmento (passado/futuro)
-  // para evitar degraus cortados no ar e manter as camadas da base perfeitamente contínuas.
   const transformedData = React.useMemo(() => {
     return data.map((d, index) => {
       const isPast = Boolean(d.isPast);
@@ -786,7 +713,6 @@ export function InstallmentsStackedChart({
     });
   }, [data, sortedKeys, hiddenKeys]);
 
-  // Cálculo mês a mês para os próximos 6 meses (valores que diminuirão ou aumentarão de parcelamentos)
   const sixMonthVariations = React.useMemo<SixMonthVariationPoint[]>(() => {
     if (data.length === 0 || currentMonthIdx < 0) return [];
 
@@ -876,7 +802,6 @@ export function InstallmentsStackedChart({
     return points;
   }, [data, currentMonthIdx, sortedKeys, hiddenKeys]);
 
-  // Métricas de resumo no topo
   const summaryStats = React.useMemo(() => {
     if (data.length === 0 || currentMonthIdx < 0) {
       return {
@@ -934,9 +859,10 @@ export function InstallmentsStackedChart({
 
   if (data.length === 0 || keys.length === 0) {
     return (
-      <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground border border-dashed rounded-2xl p-4 text-center">
-        Nenhuma despesa parcelada projetada para os próximos meses.
-      </div>
+      <ChartEmptyState
+        title="Sem parcelamentos projetados"
+        description="Nenhuma despesa parcelada projetada para os próximos meses."
+      />
     );
   }
 
@@ -950,107 +876,98 @@ export function InstallmentsStackedChart({
   const sixMonthEffectiveBase = summaryStats.sixthMonthPoint
     ? summaryStats.sixthMonthPoint.total - sixMonthNetDelta
     : summaryStats.currentTotal;
-  const sixMonthNetPercent =
-    sixMonthEffectiveBase > 0 ? (sixMonthNetDelta / sixMonthEffectiveBase) * 100 : 0;
+  const sixMonthNetPercent = sixMonthEffectiveBase > 0 ? (sixMonthNetDelta / sixMonthEffectiveBase) * 100 : 0;
 
   return (
-    <div className="@container space-y-6 w-full min-w-0">
-      {/* 1. Resumo Executivo Compacto (Adaptável ao Mobile) */}
+    <div className="@container w-full min-w-0 space-y-6">
+      {/* 1. Resumo Executivo Compacto */}
       <div className="grid grid-cols-2 @xl:grid-cols-3 gap-2.5 sm:gap-3">
-        {/* Card 1: Parcelas no Mês Atual */}
-        <div className="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3 sm:p-3.5 flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
+        <div className="surface-base flex min-w-0 flex-col justify-between rounded-xl p-3.5">
+          <div className="flex items-center justify-between gap-1.5 text-xs text-text-secondary">
             <span className="truncate font-medium">Mês Atual ({boundaryShortMonth})</span>
-            <Layers className="w-3.5 h-3.5 text-primary shrink-0" />
+            <Layers className="size-3.5 shrink-0 text-primary" />
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2 flex-wrap">
-            <span className="text-sm sm:text-base font-extrabold text-foreground tabular-nums truncate">
-              {formatCurrency(summaryStats.currentTotal)}
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-metric-sm tabular-financial truncate text-foreground">
+              {displayAmount(summaryStats.currentTotal)}
             </span>
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/15 text-primary shrink-0">
+            <Badge variant="lavender" className="tabular-financial">
               {summaryStats.activeInCurrentCount}{" "}
               {summaryStats.activeInCurrentCount === 1 ? "ativa" : "ativas"}
-            </span>
+            </Badge>
           </div>
         </div>
 
-        {/* Card 2: Projeção em 6 Meses */}
-        <div className="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3 sm:p-3.5 flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
+        <div className="surface-base flex min-w-0 flex-col justify-between rounded-xl p-3.5">
+          <div className="flex items-center justify-between gap-1.5 text-xs text-text-secondary">
             <span className="truncate font-medium">
               Em 6 Meses ({summaryStats.sixthMonthPoint?.shortMonth ?? "—"})
             </span>
-            <CalendarClock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <CalendarClock className="size-3.5 shrink-0 text-info" />
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between gap-1.5 flex-wrap">
-            <span className="text-sm sm:text-base font-extrabold text-foreground tabular-nums truncate">
-              {formatCurrency(summaryStats.sixthMonthPoint?.total ?? 0)}
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-1.5">
+            <span className="text-metric-sm tabular-financial truncate text-foreground">
+              {displayAmount(summaryStats.sixthMonthPoint?.total ?? 0)}
             </span>
             {Math.abs(sixMonthNetDelta) > 0.01 && (
-              <span
-                className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums shrink-0 ${
-                  sixMonthNetDelta < 0
-                    ? "bg-emerald-500/15 text-emerald-400"
-                    : "bg-rose-500/15 text-rose-400"
-                }`}
-              >
+              <Badge variant={sixMonthNetDelta < 0 ? "success" : "expense"} className="tabular-financial">
                 {sixMonthNetDelta > 0 ? "+" : ""}
-                {sixMonthNetPercent.toFixed(0)}%
-              </span>
+                {formatPercentage(sixMonthNetPercent, 0)}
+              </Badge>
             )}
           </div>
         </div>
 
-        {/* Card 3: Alívio Acumulado em 6 Meses */}
-        <div className="col-span-2 @xl:col-span-1 rounded-2xl bg-emerald-500/[0.08] border border-emerald-500/20 p-3 sm:p-3.5 flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-1.5 text-[11px] text-emerald-300/90">
+        <div className="col-span-2 @xl:col-span-1 flex min-w-0 flex-col justify-between rounded-xl border border-income-border bg-income-soft p-3.5">
+          <div className="flex items-center justify-between gap-1.5 text-xs text-income">
             <span className="truncate font-semibold">
               {sixMonthNetDelta <= 0.005 ? "Alívio Previsto em 6 Meses" : "Variação Prevista em 6 Meses"}
             </span>
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <Sparkles className="size-3.5 shrink-0 text-income" />
           </div>
-          <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <span
-              className={`text-sm sm:text-base font-extrabold tabular-nums ${
+              className={cn(
+                "text-metric-sm tabular-financial",
                 sixMonthNetDelta < -0.005
-                  ? "text-emerald-400"
+                  ? "text-income"
                   : sixMonthNetDelta > 0.005
-                    ? "text-rose-400"
-                    : "text-foreground"
-              }`}
+                    ? "text-expense"
+                    : "text-foreground",
+              )}
             >
               {sixMonthNetDelta < -0.005
-                ? `-${formatCurrency(Math.abs(sixMonthNetDelta))}/mês`
+                ? `-${displayAmount(Math.abs(sixMonthNetDelta))}/mês`
                 : sixMonthNetDelta > 0.005
-                  ? `+${formatCurrency(sixMonthNetDelta)}/mês`
+                  ? `+${displayAmount(sixMonthNetDelta)}/mês`
                   : "Estável"}
             </span>
             {summaryStats.bestReliefPoint && (
-              <span className="text-[10px] text-emerald-300/90 bg-emerald-500/15 border border-emerald-500/25 px-2 py-0.5 rounded-full font-medium truncate">
-                Maior queda em {summaryStats.bestReliefPoint.shortMonth} (
-                {formatCurrency(Math.abs(summaryStats.bestReliefPoint.monthlyDelta))})
-              </span>
+              <Badge variant="success" className="tabular-financial max-w-full truncate">
+                Queda em {summaryStats.bestReliefPoint.shortMonth} (
+                {displayAmount(Math.abs(summaryStats.bestReliefPoint.monthlyDelta))})
+              </Badge>
             )}
           </div>
         </div>
       </div>
 
-      {/* 2. Gráfico Principal de Camadas Empilhadas (Ordenado da maior duração na base para a menor no topo) */}
-      <div className="rounded-2xl bg-black/20 border border-white/[0.06] p-3 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+      {/* 2. Gráfico Principal de Camadas Empilhadas */}
+      <div className="surface-base space-y-3 rounded-2xl p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
           <div className="flex items-center gap-1.5">
-            <span className="inline-block w-2 h-2 rounded-full bg-primary" />
+            <span className="inline-block size-2 rounded-full bg-primary" />
             <span>
-              <strong>Base → Topo:</strong> parcelamentos mais longos ficam na base
+              <strong className="text-foreground">Base → Topo:</strong> parcelamentos mais longos ficam na base
             </span>
           </div>
-          <div className="flex items-center gap-3 text-[10px]">
-            <span className="flex items-center gap-1">
-              <span className="w-3.5 border-t border-dashed border-muted-foreground inline-block" />
+          <div className="flex items-center gap-3 text-xs">
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block w-3.5 border-t border-dashed border-text-muted" />
               Histórico
             </span>
-            <span className="flex items-center gap-1">
-              <span className="w-3.5 border-t-2 border-primary inline-block" />
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block w-3.5 border-t-2 border-primary" />
               Projeção
             </span>
           </div>
@@ -1069,49 +986,42 @@ export function InstallmentsStackedChart({
           onHoverKeyChange={handleHoverKeyChange}
         />
 
-        {/* Painel de Detalhes do Mês (exibido abaixo do gráfico para não tampar as curvas) */}
         {inspectedMonth && (
-          <div className="rounded-xl bg-white/[0.03] border border-white/[0.07] p-3 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
-              <div className="flex items-center gap-2 flex-wrap">
+          <div className="space-y-2.5 rounded-xl border border-border/70 bg-background/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold text-foreground">{inspectedMonth.month}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
-                    inspectedMonth.isPast
-                      ? "bg-muted text-muted-foreground"
-                      : "bg-primary/15 text-primary border border-primary/25"
-                  }`}
-                >
+                <Badge variant={inspectedMonth.isPast ? "outline" : "lavender"} className="h-5 px-2 text-xs">
                   {inspectedMonth.isPast ? "Histórico" : "Projeção"}
-                </span>
+                </Badge>
                 {inspectedMonth.isCurrent && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/[0.06] text-muted-foreground">
+                  <Badge variant="ghost" className="h-5 px-2 text-xs">
                     Mês atual
-                  </span>
+                  </Badge>
                 )}
                 {pinnedMonthIdx !== null && (
                   <button
                     type="button"
                     onClick={() => setPinnedMonthIdx(null)}
-                    className="text-[10px] text-primary hover:underline cursor-pointer"
+                    className="cursor-pointer text-xs font-medium text-primary hover:underline"
                   >
                     Desafixar
                   </button>
                 )}
               </div>
               <div className="flex items-center gap-2 text-xs">
-                <span className="text-muted-foreground">
+                <span className="text-text-secondary">
                   Total ({inspectedMonth.items.length}{" "}
                   {inspectedMonth.items.length === 1 ? "parcela" : "parcelas"}):
                 </span>
-                <span className="font-bold text-primary tabular-nums">
-                  {formatCurrency(inspectedMonth.total)}
+                <span className="tabular-financial font-bold text-primary">
+                  {displayAmount(inspectedMonth.total)}
                 </span>
               </div>
             </div>
 
             {inspectedMonth.items.length > 0 ? (
-              <div className="grid grid-cols-1 @md:grid-cols-2 gap-x-4 gap-y-1.5 max-h-[160px] overflow-y-auto pr-1">
+              <div className="grid max-h-[160px] grid-cols-1 gap-x-4 gap-y-1.5 overflow-y-auto pr-1 @md:grid-cols-2">
                 {inspectedMonth.items.map((item) => {
                   const isItemHovered = hoveredKey === item.key;
                   const isItemDimmed = Boolean(hoveredKey && !isItemHovered);
@@ -1121,83 +1031,63 @@ export function InstallmentsStackedChart({
                       key={item.key}
                       onMouseEnter={() => setHoveredKey(item.key)}
                       onMouseLeave={() => setHoveredKey(null)}
-                      className={`flex items-center justify-between gap-2 text-xs py-0.5 px-1.5 rounded-lg transition-opacity duration-150 ${
-                        isItemHovered ? "bg-white/[0.06]" : ""
-                      } ${isItemDimmed ? "opacity-35" : "opacity-100"}`}
+                      className={cn(
+                        "flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-xs transition-opacity duration-150",
+                        isItemHovered && "bg-surface-interactive",
+                        isItemDimmed ? "opacity-35" : "opacity-100",
+                      )}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ backgroundColor: item.color }}
-                        />
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
                         <span
-                          className={`truncate ${
-                            isItemHovered
-                              ? "text-foreground font-semibold"
-                              : "text-muted-foreground font-medium"
-                          }`}
+                          className={cn(
+                            "truncate",
+                            isItemHovered ? "font-semibold text-foreground" : "font-medium text-text-secondary",
+                          )}
                         >
                           {item.key}
                         </span>
                         {item.installment && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/5 text-muted-foreground shrink-0">
+                          <span className="tabular-financial shrink-0 rounded bg-surface-interactive px-1.5 py-0.5 font-mono text-xs text-text-secondary">
                             {item.installment}
                           </span>
                         )}
                       </div>
-                      <span className="font-bold tabular-nums text-foreground shrink-0">
-                        {formatCurrency(item.value)}
+                      <span className="tabular-financial shrink-0 font-bold text-foreground">
+                        {displayAmount(item.value)}
                       </span>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">
-                Nenhuma parcela ativa neste mês com os filtros atuais.
-              </p>
+              <p className="text-xs text-text-secondary">Nenhuma parcela ativa neste mês com os filtros atuais.</p>
             )}
           </div>
         )}
 
-        {/* Legenda Interativa Compacta & Responsiva (substitui os pontos sem texto do SVG) */}
-        <div className="pt-2 border-t border-white/[0.06] space-y-2">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-[11px] text-muted-foreground font-medium">
+        {/* Legenda Interativa Compacta */}
+        <div className="space-y-2 border-t border-border/60 pt-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-text-secondary">
               Parcelamentos ({visibleKeyMetas.length}/{sortedKeyMetas.length} visíveis) — toque para filtrar
             </span>
             <div className="flex items-center gap-1.5">
               {hiddenKeys.size > 0 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setHiddenKeys(new Set())}
-                  className="h-6 px-2 text-[11px] text-primary hover:text-primary"
-                >
+                <Button type="button" variant="ghost" size="xs" onClick={() => setHiddenKeys(new Set())} className="text-primary">
                   Mostrar todos
                 </Button>
               )}
               {sortedKeyMetas.length > 8 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowAllLegend((prev) => !prev)}
-                  className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1"
-                >
+                <Button type="button" variant="ghost" size="xs" onClick={() => setShowAllLegend((prev) => !prev)}>
                   <span>{showAllLegend ? "Recolher" : `Ver todos (${sortedKeyMetas.length})`}</span>
-                  {showAllLegend ? (
-                    <ChevronUp className="w-3 h-3" />
-                  ) : (
-                    <ChevronDown className="w-3 h-3" />
-                  )}
+                  {showAllLegend ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
                 </Button>
               )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 @sm:grid-cols-2 @xl:grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5 @sm:grid-cols-2 @xl:grid-cols-3">
             {displayedLegendMetas.map((meta, idx) => {
               const isHidden = hiddenKeys.has(meta.key);
               const isHovered = hoveredKey === meta.key;
@@ -1209,27 +1099,23 @@ export function InstallmentsStackedChart({
                   onClick={() => toggleKey(meta.key)}
                   onMouseEnter={() => setHoveredKey(meta.key)}
                   onMouseLeave={() => setHoveredKey(null)}
-                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-left text-xs transition-colors cursor-pointer min-w-0 ${
+                  className={cn(
+                    "flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition-colors duration-150",
                     isHidden
-                      ? "bg-white/[0.01] border-white/[0.04] opacity-40 line-through"
+                      ? "border-border/40 bg-background/40 line-through opacity-45"
                       : isHovered
-                        ? "bg-white/[0.08] border-white/20 shadow-sm"
-                        : "bg-white/[0.025] border-white/[0.06] hover:bg-white/[0.05]"
-                  }`}
+                        ? "border-glass-border-interactive bg-surface-interactive"
+                        : "border-border/70 bg-surface-elevated/45 hover:bg-surface-elevated/80",
+                  )}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: meta.color }}
-                    />
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: meta.color }} />
                     <span className="truncate font-medium text-foreground">{meta.key}</span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[10px] font-mono text-muted-foreground bg-white/[0.04] px-1.5 py-0.5 rounded">
-                      {idx === 0 ? "Base • " : ""}
-                      {meta.endMonthLabel || meta.latestInstallmentLabel}
-                    </span>
-                  </div>
+                  <span className="shrink-0 rounded bg-surface-interactive px-1.5 py-0.5 font-mono text-xs text-text-secondary">
+                    {idx === 0 ? "Base • " : ""}
+                    {meta.endMonthLabel || meta.latestInstallmentLabel}
+                  </span>
                 </button>
               );
             })}
@@ -1237,60 +1123,47 @@ export function InstallmentsStackedChart({
         </div>
       </div>
 
-      {/* 3. Segundo Gráfico Logo Depois: Alívio e Variação Mês a Mês nos Próximos 6 Meses */}
+      {/* 3. Alívio e Variação nos Próximos 6 Meses */}
       {sixMonthVariations.length > 0 && (
-        <div className="rounded-2xl bg-black/20 border border-white/[0.06] p-3.5 sm:p-4 space-y-4">
-          <div className="flex flex-col @lg:flex-row @lg:items-center justify-between gap-2.5">
+        <div className="surface-base space-y-4 rounded-2xl p-3.5 sm:p-4">
+          <div className="flex flex-col justify-between gap-2.5 @lg:flex-row @lg:items-center">
             <div className="flex items-start gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center shrink-0 mt-0.5">
-                <TrendingDown className="w-4 h-4 text-emerald-400" />
+              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-income-border bg-income-soft text-income">
+                <TrendingDown className="size-4" />
               </div>
               <div>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm sm:text-base font-bold text-foreground">
                     Alívio e Variação nos Próximos 6 Meses
                   </h3>
-                  <Badge
-                    variant="outline"
-                    className="border-emerald-500/30 text-emerald-400 bg-emerald-500/10 text-[10px] font-semibold"
-                  >
-                    Mês a Mês
-                  </Badge>
+                  <Badge variant="success">Mês a Mês</Badge>
                 </div>
-                <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
+                <p className="mt-0.5 text-xs text-text-secondary">
                   Valores que diminuirão (alívio) ou aumentarão nas faturas de parcelamentos a cada mês
                 </p>
               </div>
             </div>
 
-            {/* Alternador entre Variação Mês a Mês vs Acumulado */}
-            <div className="inline-flex items-center rounded-xl bg-white/[0.04] p-1 border border-white/[0.07] self-start @lg:self-center shrink-0">
-              <button
+            <div className="inline-flex shrink-0 items-center self-start rounded-xl border border-border bg-background/70 p-1 @lg:self-center">
+              <Button
                 type="button"
+                size="xs"
+                variant={variationMode === "monthly" ? "default" : "ghost"}
                 onClick={() => setVariationMode("monthly")}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                  variationMode === "monthly"
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
               >
                 No Mês (vs. anterior)
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                size="xs"
+                variant={variationMode === "cumulative" ? "default" : "ghost"}
                 onClick={() => setVariationMode("cumulative")}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                  variationMode === "cumulative"
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
               >
                 Acumulado (vs. hoje)
-              </button>
+              </Button>
             </div>
           </div>
 
-          {/* Gráfico de Barras dos Próximos 6 Meses */}
           <SixMonthVariationBarChart
             sixMonthVariations={sixMonthVariations}
             variationMode={variationMode}
@@ -1298,8 +1171,7 @@ export function InstallmentsStackedChart({
             formatCompact={formatCompact}
           />
 
-          {/* Cards Mês a Mês dos Próximos 6 Meses */}
-          <div className="grid grid-cols-2 @md:grid-cols-3 @2xl:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 gap-2 @md:grid-cols-3 @2xl:grid-cols-6">
             {sixMonthVariations.map((pt) => {
               const delta = variationMode === "monthly" ? pt.monthlyDelta : pt.cumulativeDelta;
               const isRelief = delta < -0.005;
@@ -1308,59 +1180,57 @@ export function InstallmentsStackedChart({
               return (
                 <div
                   key={pt.month}
-                  className={`rounded-xl p-2.5 border flex flex-col justify-between gap-1.5 min-w-0 transition-colors ${
+                  className={cn(
+                    "flex min-w-0 flex-col justify-between gap-1.5 rounded-xl border p-2.5 transition-colors duration-150",
                     isRelief
-                      ? "bg-emerald-500/[0.06] border-emerald-500/20"
+                      ? "border-income-border bg-income-soft"
                       : isIncrease
-                        ? "bg-rose-500/[0.06] border-rose-500/20"
-                        : "bg-white/[0.02] border-white/[0.06]"
-                  }`}
+                        ? "border-expense-border bg-expense-soft"
+                        : "border-border bg-background/50",
+                  )}
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs font-bold text-foreground">{pt.shortMonth}</span>
                     {isRelief ? (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-400 bg-emerald-500/15 px-1.5 py-0.5 rounded-full">
-                        <ArrowDownRight className="w-3 h-3" />
+                      <Badge variant="success" className="h-5 px-1.5 text-xs">
+                        <ArrowDownRight className="size-3" />
                         Alívio
-                      </span>
+                      </Badge>
                     ) : isIncrease ? (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded-full">
-                        <ArrowUpRight className="w-3 h-3" />
+                      <Badge variant="expense" className="h-5 px-1.5 text-xs">
+                        <ArrowUpRight className="size-3" />
                         Aumento
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground bg-white/[0.05] px-1.5 py-0.5 rounded-full">
-                        <Minus className="w-3 h-3" />
+                      <Badge variant="ghost" className="h-5 px-1.5 text-xs">
+                        <Minus className="size-3" />
                         Mantém
-                      </span>
+                      </Badge>
                     )}
                   </div>
 
                   <div>
                     <div
-                      className={`text-xs sm:text-sm font-extrabold tabular-nums truncate ${
-                        isRelief
-                          ? "text-emerald-400"
-                          : isIncrease
-                            ? "text-rose-400"
-                            : "text-muted-foreground"
-                      }`}
+                      className={cn(
+                        "tabular-financial truncate text-xs sm:text-sm font-bold",
+                        isRelief ? "text-income" : isIncrease ? "text-expense" : "text-text-secondary",
+                      )}
                     >
                       {isRelief
-                        ? `-${formatCurrency(Math.abs(delta))}`
+                        ? `-${displayAmount(Math.abs(delta))}`
                         : isIncrease
-                          ? `+${formatCurrency(delta)}`
-                          : formatCurrency(0)}
+                          ? `+${displayAmount(delta)}`
+                          : displayAmount(0)}
                     </div>
-                    <div className="text-[10px] text-muted-foreground tabular-nums truncate mt-0.5">
-                      Total: {formatCurrency(pt.total)}
+                    <div className="tabular-financial mt-0.5 truncate text-xs text-text-secondary">
+                      Total: {displayAmount(pt.total)}
                     </div>
                   </div>
 
-                  <div className="pt-1 border-t border-white/[0.06] text-[10px] text-muted-foreground truncate">
+                  <div className="truncate border-t border-border/60 pt-1 text-xs text-text-secondary">
                     {pt.endingItems.length > 0 ? (
-                      <span className="text-emerald-300/90 flex items-center gap-1 truncate">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+                      <span className="flex items-center gap-1 truncate text-income">
+                        <CheckCircle2 className="size-3 shrink-0" />
                         <span className="truncate">
                           {pt.endingItems.length === 1
                             ? `Sai: ${pt.endingItems[0].name}`
@@ -1368,9 +1238,7 @@ export function InstallmentsStackedChart({
                         </span>
                       </span>
                     ) : pt.startingItems.length > 0 ? (
-                      <span className="text-rose-300/90 truncate">
-                        +{pt.startingItems.length} nova(s)
-                      </span>
+                      <span className="truncate text-expense">+{pt.startingItems.length} nova(s)</span>
                     ) : (
                       <span>Sem términos</span>
                     )}

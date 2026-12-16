@@ -5,6 +5,9 @@ import { TransactionDetailsDialog } from "@/components/transaction-details-dialo
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { GlassCard } from "@/components/ui/glass-card";
+import { formatCurrency } from "@/lib/format-currency";
 import {
   getCashFlowDelta,
   type OverdueSummary,
@@ -102,15 +105,6 @@ export function DayByDayForecast({
     [projection, includeOverdue],
   );
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-  };
-
-  const formatSignedCurrency = (value: number) => {
-    if (value === 0) return formatCurrency(0);
-    return `${value > 0 ? "+" : "-"}${formatCurrency(Math.abs(value))}`;
-  };
-
   const activeDateFormatted = useMemo(() => {
     try {
       const parsed = parseISO(activeDay.date);
@@ -136,34 +130,36 @@ export function DayByDayForecast({
   const hasOverdue = overdueSummary.count > 0;
 
   return (
-    <Card className="rounded-[1.5rem] sm:rounded-[2rem] border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] overflow-hidden flex flex-col">
-      <CardHeader className="flex flex-row items-center justify-between pb-3 pt-5 px-5 sm:px-6">
-        <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
-          <CalendarDays className="w-5 h-5 text-primary" />
+    <Card variant="glass" className="flex flex-col">
+      <CardHeader className="flex flex-row items-center justify-between pb-2 pt-1 px-5 sm:px-6">
+        <CardTitle className="text-section-title flex items-center gap-2 text-foreground">
+          <CalendarDays className="size-5 text-primary shrink-0" />
           Previsão Dia a Dia
         </CardTitle>
 
-        {/* Botão rápido para voltar ao dia de hoje se não estiver selecionado */}
         {hasTodayInProjection && !isTodayActive && (
           <Button
             type="button"
-            variant="ghost"
+            variant="glass"
             size="xs"
             onClick={() => setSelectedDate(todayDate)}
-            className="text-xs text-primary hover:text-primary gap-1 px-2.5 h-7 rounded-full bg-primary/10 hover:bg-primary/20 transition-colors cursor-pointer"
+            className="text-primary border-primary/30 bg-primary/10 hover:bg-primary/20 gap-1 rounded-full"
           >
-            <RotateCcw className="w-3 h-3" />
+            <RotateCcw className="size-3" />
             Hoje
           </Button>
         )}
       </CardHeader>
 
-      <CardContent className="px-4 sm:px-6 pb-6 pt-0 space-y-4 flex-1 flex flex-col">
-        {/* Carrossel Horizontal de Dias */}
+      <CardContent className="px-4 sm:px-6 pb-2 pt-0 space-y-4 flex-1 flex flex-col">
         {carouselDays.length === 0 ? (
-          <div className="text-center py-8 px-4 rounded-2xl border border-dashed border-white/10 bg-card/30 text-xs text-muted-foreground">
-            Nenhuma conta selecionada para gerar previsão diária.
-          </div>
+          <EmptyState
+            surface="transparent"
+            size="sm"
+            icon={<CalendarDays className="size-5 text-text-secondary" />}
+            title="Sem previsão diária"
+            description="Nenhuma conta selecionada para gerar previsão diária."
+          />
         ) : (
           <>
             <DaySelectorCarousel
@@ -172,41 +168,39 @@ export function DayByDayForecast({
               onSelectDate={setSelectedDate}
             />
 
-            {/* Container Principal do Dia Selecionado */}
-            <div className="bg-muted/20 border border-white/10 rounded-2xl p-4 sm:p-5 space-y-4">
+            <GlassCard level="base" padding="default" className="space-y-4">
               {/* Cabeçalho do dia */}
-              <div className="flex items-center justify-between border-b border-white/5 pb-3 gap-2">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3 gap-2 flex-wrap">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs sm:text-sm text-foreground font-bold">{activeDateFormatted}</span>
-                  {isTodayActive && (
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] font-semibold bg-primary/15 text-primary border-primary/30 px-1.5 py-0"
-                    >
-                      Hoje
-                    </Badge>
-                  )}
+                  <span className="text-sm text-foreground font-semibold">{activeDateFormatted}</span>
+                  {isTodayActive && <Badge variant="lavender">Hoje</Badge>}
                 </div>
 
-                <span className="text-[11px] text-muted-foreground bg-white/5 px-2.5 py-0.5 rounded-full border border-white/5 font-medium shrink-0">
+                <Badge variant="outline" className="tabular-financial shrink-0">
                   {dayMovementsCount} {dayMovementsCount === 1 ? "movimentação" : "movimentações"}
-                </span>
+                </Badge>
               </div>
 
               {/* Destaque Principal: Saldo Projetado do Dia */}
-              <div className="relative overflow-hidden rounded-2xl bg-card/90 border border-white/10 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <GlassCard
+                level="glass"
+                padding="default"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
                 <div
-                  className={cn(
-                    "absolute -right-8 -bottom-8 w-28 h-28 rounded-full pointer-events-none",
-                    displayedBalance >= 0
-                      ? "bg-[radial-gradient(circle,rgba(130,10,209,0.18)_0%,transparent_70%)]"
-                      : "bg-[radial-gradient(circle,rgba(244,63,94,0.18)_0%,transparent_70%)]",
-                  )}
+                  aria-hidden="true"
+                  className="absolute -right-8 -bottom-8 w-28 h-28 rounded-full pointer-events-none"
+                  style={{
+                    background:
+                      displayedBalance >= 0
+                        ? "radial-gradient(circle, color-mix(in srgb, var(--aurora-lavender) 18%, transparent) 0%, transparent 70%)"
+                        : "radial-gradient(circle, color-mix(in srgb, var(--expense) 18%, transparent) 0%, transparent 70%)",
+                  }}
                 />
 
                 <div className="space-y-1.5 relative z-10 min-w-0">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                    <Wallet className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary flex items-center gap-1.5">
+                    <Wallet className="size-3.5 text-primary shrink-0" />
                     {periodKind === "past"
                       ? includeOverdue && hasOverdue
                         ? "Saldo com Atrasados"
@@ -215,8 +209,8 @@ export function DayByDayForecast({
                   </span>
                   <div
                     className={cn(
-                      "text-2xl sm:text-3xl font-black tracking-tight tabular-nums",
-                      displayedBalance >= 0 ? "text-primary" : "text-rose-500",
+                      "text-display-kpi tabular-financial",
+                      displayedBalance >= 0 ? "text-primary" : "text-expense",
                     )}
                   >
                     {formatCurrency(displayedBalance)}
@@ -227,21 +221,21 @@ export function DayByDayForecast({
                       type="button"
                       onClick={onOpenOverdueDialog}
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer",
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors duration-150 cursor-pointer",
                         includeOverdue
                           ? overdueSummary.netImpact < 0
-                            ? "bg-rose-500/10 text-rose-400 border-rose-500/25 hover:bg-rose-500/15"
+                            ? "bg-expense-soft text-expense border-expense-border hover:bg-expense/20"
                             : overdueSummary.netImpact > 0
-                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/15"
-                              : "bg-amber-500/10 text-amber-400 border-amber-500/25 hover:bg-amber-500/15"
-                          : "bg-white/5 text-muted-foreground border-white/10 hover:bg-white/10",
+                              ? "bg-income-soft text-income border-income-border hover:bg-income/20"
+                              : "bg-warning-soft text-warning border-warning-border hover:bg-warning/20"
+                          : "surface-base text-text-secondary border-border hover:text-foreground",
                       )}
                     >
-                      <AlertTriangle className="w-3 h-3 shrink-0" />
+                      <AlertTriangle className="size-3 shrink-0" />
                       {includeOverdue ? (
-                        <span className="tabular-nums">
+                        <span className="tabular-financial">
                           Inclui {overdueSummary.count} {overdueSummary.count === 1 ? "atrasado" : "atrasados"}:{" "}
-                          {formatSignedCurrency(overdueSummary.netImpact)}
+                          {formatCurrency(overdueSummary.netImpact, { showSign: true })}
                         </span>
                       ) : (
                         <span>
@@ -254,59 +248,59 @@ export function DayByDayForecast({
                 </div>
 
                 {/* Variação do Dia */}
-                <div className="relative z-10 flex items-center gap-2 pt-2 sm:pt-0 border-t border-white/5 sm:border-t-0 shrink-0">
+                <div className="relative z-10 flex items-center gap-2 pt-2 sm:pt-0 border-t border-border/60 sm:border-t-0 shrink-0">
                   {periodKind === "past" ? (
                     <div
                       className={cn(
-                        "px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 tabular-nums border",
+                        "px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 tabular-financial border",
                         activeDay.overdue_transactions_of_the_day.length > 0
                           ? overdueDayNet >= 0
-                            ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25"
-                            : "bg-rose-500/10 text-rose-400 border-rose-500/25"
-                          : "bg-white/5 text-muted-foreground border-white/10",
+                            ? "bg-income-soft text-income border-income-border"
+                            : "bg-expense-soft text-expense border-expense-border"
+                          : "surface-base text-text-secondary border-border",
                       )}
                     >
                       <span>
                         {activeDay.overdue_transactions_of_the_day.length > 0
-                          ? `Vencidos: ${formatSignedCurrency(overdueDayNet)}`
+                          ? `Vencidos: ${formatCurrency(overdueDayNet, { showSign: true })}`
                           : "Sem vencidos nesta data"}
                       </span>
                     </div>
                   ) : (
                     <div
                       className={cn(
-                        "px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 tabular-nums border",
+                        "px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 tabular-financial border",
                         dayNetVariation > 0
-                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25"
+                          ? "bg-income-soft text-income border-income-border"
                           : dayNetVariation < 0
-                            ? "bg-rose-500/10 text-rose-400 border-rose-500/25"
-                            : "bg-white/5 text-muted-foreground border-white/10",
+                            ? "bg-expense-soft text-expense border-expense-border"
+                            : "surface-base text-text-secondary border-border",
                       )}
                     >
-                      {dayNetVariation > 0 && <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />}
-                      {dayNetVariation < 0 && <ArrowDownRight className="w-3.5 h-3.5 shrink-0" />}
+                      {dayNetVariation > 0 && <ArrowUpRight className="size-3.5 shrink-0" />}
+                      {dayNetVariation < 0 && <ArrowDownRight className="size-3.5 shrink-0" />}
                       <span>
                         {dayNetVariation === 0
                           ? "Saldo estável no dia"
-                          : `${dayNetVariation > 0 ? "+" : ""}${formatCurrency(dayNetVariation)}`}
+                          : formatCurrency(dayNetVariation, { showSign: true })}
                       </span>
                     </div>
                   )}
                 </div>
-              </div>
+              </GlassCard>
 
               {/* Fluxo Diário (atual/futuro) ou Comparativo de Saldo (passado com atrasados) */}
               {periodKind === "past" ? (
                 hasOverdue && (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3.5 rounded-xl bg-card/60 border border-white/10 flex flex-col justify-between gap-1.5">
-                      <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="surface-base p-3.5 rounded-xl flex flex-col justify-between gap-1.5">
+                      <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                         Saldo Real (s/ atrasados)
                       </span>
                       <span
                         className={cn(
-                          "text-base sm:text-lg font-bold tabular-nums break-words leading-tight",
-                          activeDay.projected_balance_without_overdue >= 0 ? "text-foreground" : "text-rose-400",
+                          "text-metric-sm tabular-financial break-words",
+                          activeDay.projected_balance_without_overdue >= 0 ? "text-foreground" : "text-expense",
                         )}
                       >
                         {formatCurrency(activeDay.projected_balance_without_overdue)}
@@ -315,21 +309,21 @@ export function DayByDayForecast({
 
                     <div
                       className={cn(
-                        "p-3.5 rounded-xl bg-card/60 border flex flex-col justify-between gap-1.5",
+                        "surface-base p-3.5 rounded-xl flex flex-col justify-between gap-1.5",
                         activeDay.projected_balance_with_overdue < activeDay.projected_balance_without_overdue
-                          ? "border-rose-500/25"
+                          ? "border-expense-border"
                           : activeDay.projected_balance_with_overdue > activeDay.projected_balance_without_overdue
-                            ? "border-emerald-500/25"
-                            : "border-white/10",
+                            ? "border-income-border"
+                            : "border-border",
                       )}
                     >
-                      <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                      <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                         Saldo c/ Atrasados
                       </span>
                       <span
                         className={cn(
-                          "text-base sm:text-lg font-bold tabular-nums break-words leading-tight",
-                          activeDay.projected_balance_with_overdue >= 0 ? "text-primary" : "text-rose-400",
+                          "text-metric-sm tabular-financial break-words",
+                          activeDay.projected_balance_with_overdue >= 0 ? "text-primary" : "text-expense",
                         )}
                       >
                         {formatCurrency(activeDay.projected_balance_with_overdue)}
@@ -338,34 +332,38 @@ export function DayByDayForecast({
                   </div>
                 )
               ) : (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Entradas */}
-                  <div className="p-3.5 rounded-xl bg-card/60 border border-emerald-500/20 flex flex-col justify-between gap-1.5">
+                  <div className="surface-base p-3.5 rounded-xl border-income-border flex flex-col justify-between gap-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                      <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                         Entradas
                       </span>
-                      <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-                        <TrendingUp className="w-3.5 h-3.5" />
+                      <div className="size-7 rounded-lg bg-income-soft border border-income-border flex items-center justify-center text-income shrink-0">
+                        <TrendingUp className="size-3.5" />
                       </div>
                     </div>
-                    <span className="text-base sm:text-lg font-bold text-emerald-400 tabular-nums break-words leading-tight">
-                      {activeDay.total_incomes > 0 ? `+ ${formatCurrency(activeDay.total_incomes)}` : "R$ 0,00"}
+                    <span className="text-metric-sm text-income tabular-financial break-words">
+                      {activeDay.total_incomes > 0
+                        ? formatCurrency(activeDay.total_incomes, { showSign: true })
+                        : formatCurrency(0)}
                     </span>
                   </div>
 
                   {/* Saídas */}
-                  <div className="p-3.5 rounded-xl bg-card/60 border border-rose-500/20 flex flex-col justify-between gap-1.5">
+                  <div className="surface-base p-3.5 rounded-xl border-expense-border flex flex-col justify-between gap-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                      <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                         Saídas
                       </span>
-                      <div className="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
-                        <TrendingDown className="w-3.5 h-3.5" />
+                      <div className="size-7 rounded-lg bg-expense-soft border border-expense-border flex items-center justify-center text-expense shrink-0">
+                        <TrendingDown className="size-3.5" />
                       </div>
                     </div>
-                    <span className="text-base sm:text-lg font-bold text-rose-400 tabular-nums break-words leading-tight">
-                      {activeDay.total_expenses > 0 ? `- ${formatCurrency(activeDay.total_expenses)}` : "R$ 0,00"}
+                    <span className="text-metric-sm text-expense tabular-financial break-words">
+                      {activeDay.total_expenses > 0
+                        ? formatCurrency(-activeDay.total_expenses)
+                        : formatCurrency(0)}
                     </span>
                   </div>
                 </div>
@@ -374,24 +372,20 @@ export function DayByDayForecast({
               {/* Lançamentos do Dia Selecionado */}
               {periodKind === "past" ? (
                 <div className="space-y-2 pt-1">
-                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                  <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider block">
                     Vencidos neste dia (não pagos)
                   </span>
 
                   {activeDay.overdue_transactions_of_the_day.length === 0 ? (
-                    <div className="text-center py-7 px-4 rounded-xl border border-dashed border-white/10 bg-card/30 flex flex-col items-center justify-center gap-2">
-                      <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-muted-foreground">
-                        <CalendarCheck className="w-4 h-4 text-muted-foreground/70" />
-                      </div>
-                      <p className="text-xs font-semibold text-foreground">
-                        Nenhuma conta vencida não paga nesta data
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Todos os lançamentos previstos para este dia já foram quitados ou não existem pendências.
-                      </p>
-                    </div>
+                    <EmptyState
+                      surface="transparent"
+                      size="sm"
+                      icon={<CalendarCheck className="size-4 text-text-secondary" />}
+                      title="Nenhuma conta vencida não paga nesta data"
+                      description="Todos os lançamentos previstos para este dia já foram quitados ou não existem pendências."
+                    />
                   ) : (
-                    <div className="space-y-2 max-h-52 overflow-y-auto pr-1 scrollbar-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="space-y-2 max-h-52 overflow-y-auto pr-1 scrollbar-hide">
                       {activeDay.overdue_transactions_of_the_day.map((tx) => {
                         const isIncome =
                           getCashFlowDelta(tx) > 0 ||
@@ -400,33 +394,34 @@ export function DayByDayForecast({
                         const isInvoice = tx.description.toLowerCase().includes("fatura") || Boolean(tx.creditCard);
 
                         return (
-                          <div
+                          <button
                             key={tx.id}
+                            type="button"
                             onClick={() => setViewingTransaction(tx)}
-                            className="p-3 rounded-xl bg-rose-500/[0.06] border border-rose-500/20 hover:border-rose-500/35 transition-colors flex items-center justify-between gap-3 text-xs cursor-pointer"
+                            className="w-full text-left p-3 rounded-xl bg-expense-soft/60 border border-expense-border hover:bg-expense-soft transition-colors duration-150 flex items-center justify-between gap-3 text-xs cursor-pointer"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <div
                                 className={cn(
-                                  "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                                  "size-8 rounded-lg flex items-center justify-center shrink-0 border",
                                   isIncome
-                                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                    ? "bg-income-soft text-income border-income-border"
                                     : isInvoice
-                                      ? "bg-purple-500/10 text-purple-400 border-purple-500/20"
-                                      : "bg-rose-500/10 text-rose-400 border-rose-500/20",
+                                      ? "bg-primary/15 text-primary border-primary/30"
+                                      : "bg-expense-soft text-expense border-expense-border",
                                 )}
                               >
                                 {isIncome ? (
-                                  <ArrowUpRight className="w-4 h-4" />
+                                  <ArrowUpRight className="size-4" />
                                 ) : isInvoice ? (
-                                  <CreditCard className="w-4 h-4" />
+                                  <CreditCard className="size-4" />
                                 ) : (
-                                  <ArrowDownRight className="w-4 h-4" />
+                                  <ArrowDownRight className="size-4" />
                                 )}
                               </div>
                               <div className="flex flex-col min-w-0">
                                 <span className="font-semibold text-foreground truncate">{tx.description}</span>
-                                <span className="text-[10px] text-muted-foreground truncate">
+                                <span className="text-xs text-text-secondary truncate">
                                   {tx.account?.name || tx.creditCard?.name || "Conta"} • {tx.category?.name || "Geral"}
                                 </span>
                               </div>
@@ -435,16 +430,17 @@ export function DayByDayForecast({
                             <div className="flex flex-col items-end shrink-0">
                               <span
                                 className={cn(
-                                  "font-bold tabular-nums text-sm",
-                                  isIncome ? "text-emerald-400" : "text-rose-400",
+                                  "font-bold tabular-financial text-sm",
+                                  isIncome ? "text-income" : "text-expense",
                                 )}
                               >
-                                {isIncome ? "+" : "-"}
-                                {formatCurrency(Number(tx.amount))}
+                                {formatCurrency(isIncome ? Number(tx.amount) : -Number(tx.amount), {
+                                  showSign: isIncome,
+                                })}
                               </span>
-                              <span className="text-[10px] text-rose-400 font-medium">Atrasado</span>
+                              <span className="text-xs text-expense font-medium">Atrasado</span>
                             </div>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -452,24 +448,20 @@ export function DayByDayForecast({
                 </div>
               ) : (
                 <div className="space-y-2 pt-1">
-                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                  <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider block">
                     Movimentações deste dia
                   </span>
 
                   {activeDay.transactions_of_the_day.length === 0 ? (
-                    <div className="text-center py-7 px-4 rounded-xl border border-dashed border-white/10 bg-card/30 flex flex-col items-center justify-center gap-2">
-                      <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-muted-foreground">
-                        <CalendarCheck className="w-4 h-4 text-muted-foreground/70" />
-                      </div>
-                      <p className="text-xs font-semibold text-foreground">
-                        Nenhuma movimentação prevista para este dia
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Não há receitas nem despesas programadas nesta data.
-                      </p>
-                    </div>
+                    <EmptyState
+                      surface="transparent"
+                      size="sm"
+                      icon={<CalendarCheck className="size-4 text-text-secondary" />}
+                      title="Nenhuma movimentação prevista para este dia"
+                      description="Não há receitas nem despesas programadas nesta data."
+                    />
                   ) : (
-                    <div className="space-y-2 max-h-52 overflow-y-auto pr-1 scrollbar-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="space-y-2 max-h-52 overflow-y-auto pr-1 scrollbar-hide">
                       {activeDay.transactions_of_the_day.map((tx) => {
                         const isIncome =
                           getCashFlowDelta(tx) > 0 ||
@@ -478,33 +470,34 @@ export function DayByDayForecast({
                         const isInvoice = tx.description.toLowerCase().includes("fatura") || Boolean(tx.creditCard);
 
                         return (
-                          <div
+                          <button
                             key={tx.id}
+                            type="button"
                             onClick={() => setViewingTransaction(tx)}
-                            className="p-3 rounded-xl bg-card/90 border border-white/[0.07] hover:border-white/20 hover:bg-card/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors flex items-center justify-between gap-3 text-xs cursor-pointer"
+                            className="w-full text-left p-3 rounded-xl surface-base hover:bg-surface-elevated/60 hover:border-glass-border-interactive transition-[background-color,border-color] duration-150 flex items-center justify-between gap-3 text-xs cursor-pointer"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <div
                                 className={cn(
-                                  "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                                  "size-8 rounded-lg flex items-center justify-center shrink-0 border",
                                   isIncome
-                                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                    ? "bg-income-soft text-income border-income-border"
                                     : isInvoice
-                                      ? "bg-purple-500/10 text-purple-400 border-purple-500/20"
-                                      : "bg-rose-500/10 text-rose-400 border-rose-500/20",
+                                      ? "bg-primary/15 text-primary border-primary/30"
+                                      : "bg-expense-soft text-expense border-expense-border",
                                 )}
                               >
                                 {isIncome ? (
-                                  <ArrowUpRight className="w-4 h-4" />
+                                  <ArrowUpRight className="size-4" />
                                 ) : isInvoice ? (
-                                  <CreditCard className="w-4 h-4" />
+                                  <CreditCard className="size-4" />
                                 ) : (
-                                  <ArrowDownRight className="w-4 h-4" />
+                                  <ArrowDownRight className="size-4" />
                                 )}
                               </div>
                               <div className="flex flex-col min-w-0">
                                 <span className="font-semibold text-foreground truncate">{tx.description}</span>
-                                <span className="text-[10px] text-muted-foreground truncate">
+                                <span className="text-xs text-text-secondary truncate">
                                   {tx.account?.name || tx.creditCard?.name || "Conta"} • {tx.category?.name || "Geral"}
                                 </span>
                               </div>
@@ -512,21 +505,22 @@ export function DayByDayForecast({
 
                             <span
                               className={cn(
-                                "font-bold tabular-nums shrink-0 text-sm",
-                                isIncome ? "text-emerald-400" : "text-rose-400",
+                                "font-bold tabular-financial shrink-0 text-sm",
+                                isIncome ? "text-income" : "text-expense",
                               )}
                             >
-                              {isIncome ? "+" : "-"}
-                              {formatCurrency(Number(tx.amount))}
+                              {formatCurrency(isIncome ? Number(tx.amount) : -Number(tx.amount), {
+                                showSign: isIncome,
+                              })}
                             </span>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
                   )}
                 </div>
               )}
-            </div>
+            </GlassCard>
           </>
         )}
       </CardContent>

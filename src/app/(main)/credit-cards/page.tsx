@@ -19,11 +19,11 @@ export default async function CreditCardsPage() {
   const initialCards = await getCreditCardsWithSummary(currentMonth);
 
   return (
-    <div className="container mx-auto px-0 py-4 md:p-8">
-      <div className="flex flex-row justify-between items-center mb-6">
+    <div className="space-y-6">
+      <div className="flex flex-row justify-between items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Cartões</h1>
-          <p className="text-muted-foreground hidden md:block">Gerencie seus limites e faturas.</p>
+          <h1 className="text-page-title text-foreground">Cartões</h1>
+          <p className="text-subtitle hidden md:block mt-0.5">Gerencie seus limites e faturas.</p>
         </div>
         <CreditCardFormDialog />
       </div>

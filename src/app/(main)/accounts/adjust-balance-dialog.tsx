@@ -1,11 +1,8 @@
-'use client';
+"use client";
 
-import { useState, useTransition } from 'react';
-import { SlidersHorizontal, AlertTriangle, Info, Loader2 } from 'lucide-react';
-import { adjustAccountBalance } from '@/app/actions/accounts';
-import { Button } from '@/components/ui/button';
-import { CurrencyInput } from '@/components/ui/currency-input';
-import { Label } from '@/components/ui/label';
+import { adjustAccountBalance } from "@/app/actions/accounts";
+import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -14,7 +11,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { cn } from "@/lib/utils";
+import { AlertTriangle, Info, SlidersHorizontal } from "lucide-react";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
 
 type Account = {
   id: number;
@@ -35,18 +38,17 @@ export function AdjustBalanceDialog({
   trigger,
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
-  hideTrigger
+  hideTrigger,
 }: AdjustBalanceDialogProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : uncontrolledOpen;
 
   const [realBalance, setRealBalance] = useState<number>(Number(account.currentBalance));
-  const [adjustmentMode, setAdjustmentMode] = useState<'transaction' | 'initial_balance'>('transaction');
-  const [error, setError] = useState('');
+  const [adjustmentMode, setAdjustmentMode] = useState<"transaction" | "initial_balance">("transaction");
+  const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
 
-  // Reset state when dialog opens
   const handleOpenChange = (value: boolean) => {
     if (isControlled && controlledOnOpenChange) {
       controlledOnOpenChange(value);
@@ -56,21 +58,24 @@ export function AdjustBalanceDialog({
 
     if (value) {
       setRealBalance(Number(account.currentBalance));
-      setError('');
+      setError("");
     }
   };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setError('');
+    setError("");
 
     startTransition(async () => {
-      const createTransaction = adjustmentMode === 'transaction';
+      const createTransaction = adjustmentMode === "transaction";
       const result = await adjustAccountBalance(account.id, realBalance, createTransaction);
       if (result.success) {
+        toast.success("Saldo reajustado com sucesso!");
         handleOpenChange(false);
       } else {
-        setError(result.error ?? 'Erro ao ajustar saldo.');
+        const msg = result.error ?? "Erro ao ajustar saldo.";
+        setError(msg);
+        toast.error(msg);
       }
     });
   };
@@ -81,28 +86,28 @@ export function AdjustBalanceDialog({
         <DialogTrigger asChild>
           {trigger ?? (
             <Button variant="outline" size="sm">
-              <SlidersHorizontal className="h-4 w-4 mr-2" />
+              <SlidersHorizontal className="size-4" />
               Reajustar Saldo
             </Button>
           )}
         </DialogTrigger>
       )}
 
-      <DialogContent className="sm:max-w-[420px]">
+      <DialogContent className="sm:max-w-[440px]">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <SlidersHorizontal className="h-5 w-5 text-primary" />
+              <SlidersHorizontal className="size-5 text-primary" />
               Reajustar Saldo
             </DialogTitle>
-            <DialogDescription>
-              {account.name}
-            </DialogDescription>
+            <DialogDescription>{account.name}</DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-5 py-5">
             <div className="grid gap-2">
-              <Label htmlFor="realBalance">Saldo Real no Banco</Label>
+              <Label htmlFor="realBalance" className="text-field-label">
+                Saldo Real no Banco
+              </Label>
               <CurrencyInput
                 id="realBalance"
                 name="realBalance"
@@ -112,63 +117,66 @@ export function AdjustBalanceDialog({
               />
             </div>
 
-            <div className="grid gap-3">
-              <Label className="text-muted-foreground ml-1">Opção de Ajuste</Label>
-              <div className="flex flex-col gap-3 p-4 rounded-xl bg-muted/20 border border-border/50">
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="radio"
-                    checked={adjustmentMode === "transaction"}
-                    onChange={() => setAdjustmentMode("transaction")}
-                    className="accent-primary h-4 w-4"
-                  />
-                  Criar transação de ajuste
+            <div className="grid gap-2.5">
+              <Label className="text-field-label">Opção de Ajuste</Label>
+              <RadioGroup
+                value={adjustmentMode}
+                onValueChange={(value) => {
+                  if (value === "transaction" || value === "initial_balance") {
+                    setAdjustmentMode(value);
+                  }
+                }}
+                className="gap-2.5"
+              >
+                <label
+                  htmlFor="adjust-mode-transaction"
+                  className={cn(
+                    "surface-base flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium cursor-pointer transition-colors",
+                    adjustmentMode === "transaction"
+                      ? "border-primary bg-primary/10 text-foreground"
+                      : "text-text-secondary hover:text-foreground hover:border-glass-border-elevated",
+                  )}
+                >
+                  <RadioGroupItem id="adjust-mode-transaction" value="transaction" />
+                  <span>Criar transação de ajuste</span>
                 </label>
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="radio"
-                    checked={adjustmentMode === "initial_balance"}
-                    onChange={() => setAdjustmentMode("initial_balance")}
-                    className="accent-primary h-4 w-4"
-                  />
-                  Apenas corrigir valor inicial
+
+                <label
+                  htmlFor="adjust-mode-initial"
+                  className={cn(
+                    "surface-base flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium cursor-pointer transition-colors",
+                    adjustmentMode === "initial_balance"
+                      ? "border-primary bg-primary/10 text-foreground"
+                      : "text-text-secondary hover:text-foreground hover:border-glass-border-elevated",
+                  )}
+                >
+                  <RadioGroupItem id="adjust-mode-initial" value="initial_balance" />
+                  <span>Apenas corrigir valor inicial</span>
                 </label>
-              </div>
+              </RadioGroup>
             </div>
 
             {adjustmentMode === "transaction" ? (
-              <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <p>
-                  Isso criará uma transação de ajuste automático no seu histórico para sincronizar seu saldo.
-                </p>
+              <div className="flex items-start gap-3 rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                <p>Isso criará uma transação de ajuste automático no seu histórico para sincronizar seu saldo.</p>
               </div>
             ) : (
-              <div className="flex items-start gap-3 rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm text-blue-600 dark:text-blue-400">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                <p>
-                  O saldo será corrigido diretamente, sem criar nenhuma transação no histórico.
-                </p>
+              <div className="flex items-start gap-3 rounded-xl border border-info-border bg-info-soft px-4 py-3 text-sm text-info">
+                <Info className="mt-0.5 size-4 shrink-0" />
+                <p>O saldo será corrigido diretamente, sem criar nenhuma transação no histórico.</p>
               </div>
             )}
 
-            {error && (
-              <p className="text-sm text-destructive">{error}</p>
-            )}
+            {error && <p className="text-sm text-expense">{error}</p>}
           </div>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => handleOpenChange(false)}
-              disabled={isPending}
-            >
+            <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)} disabled={isPending}>
               Cancelar
             </Button>
             <Button type="submit" isLoading={isPending} disabled={isPending}>
-              
-              {isPending ? 'Ajustando...' : 'Confirmar Ajuste'}
+              {isPending ? "Ajustando..." : "Confirmar Ajuste"}
             </Button>
           </DialogFooter>
         </form>

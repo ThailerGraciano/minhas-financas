@@ -1,21 +1,5 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
-import {
-  Activity,
-  AlertTriangle,
-  ChevronDown,
-  Database,
-  DatabaseBackup,
-  Download,
-  HardDrive,
-  Layers,
-  RefreshCw,
-  Server,
-  ShieldAlert,
-  Table2,
-} from "lucide-react";
-import { toast } from "sonner";
 import {
   generateSqlBackup,
   getTechnicalOverview,
@@ -41,6 +25,23 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatBytes } from "@/lib/backup-sql";
+import { formatPercentage } from "@/lib/format-currency";
+import {
+  Activity,
+  AlertTriangle,
+  ChevronDown,
+  Database,
+  DatabaseBackup,
+  Download,
+  HardDrive,
+  Layers,
+  RefreshCw,
+  Server,
+  ShieldAlert,
+  Table2,
+} from "lucide-react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 
 interface LastBackupInfo {
   filename: string;
@@ -199,40 +200,33 @@ export function TechnicalBackupTab({ initialData }: { initialData: TechnicalOver
     return Math.min(100, Math.max(0, pct));
   }, [overview]);
 
-  const usageStatus = useMemo(() => {
+  const usageStatus = useMemo<{
+    label: string;
+    badgeVariant: "expense" | "warning" | "success";
+    progressVariant: "expense" | "warning" | "income";
+  }>(() => {
     if (usagePercentage > 85) {
-      return {
-        label: "Crítico",
-        className: "border-destructive/30 bg-destructive/15 text-destructive",
-      };
+      return { label: "Crítico", badgeVariant: "expense", progressVariant: "expense" };
     }
     if (usagePercentage >= 70) {
-      return {
-        label: "Atenção",
-        className: "border-amber-500/30 bg-amber-500/15 text-amber-400",
-      };
+      return { label: "Atenção", badgeVariant: "warning", progressVariant: "warning" };
     }
-    return {
-      label: "Saudável",
-      className: "border-emerald-500/30 bg-emerald-500/15 text-emerald-400",
-    };
+    return { label: "Saudável", badgeVariant: "success", progressVariant: "income" };
   }, [usagePercentage]);
 
   return (
     <div className="space-y-6">
       {/* Card de Exportação de Backup SQL */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex size-9 items-center justify-center rounded-xl border border-primary/30 bg-primary/15 text-primary">
+      <Card variant="glass">
+        <CardHeader className="has-data-[slot=card-action]:grid-cols-1 sm:has-data-[slot=card-action]:grid-cols-[1fr_auto] gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/14 text-primary">
               <DatabaseBackup className="size-4" />
             </div>
-            <div className="space-y-0.5">
+            <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <CardTitle>Exportar Backup Local (SQL)</CardTitle>
-                <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
-                  SQL • PostgreSQL
-                </Badge>
+                <Badge variant="lavender">SQL • PostgreSQL</Badge>
               </div>
               <CardDescription>
                 Gere um dump completo das 18 tabelas com integridade referencial para guardar localmente ou restaurar
@@ -240,14 +234,14 @@ export function TechnicalBackupTab({ initialData }: { initialData: TechnicalOver
               </CardDescription>
             </div>
           </div>
-          <CardAction>
+          <CardAction className="col-start-1 row-start-auto justify-self-stretch sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:justify-self-end">
             <Button
               type="button"
               onClick={handleDownloadBackup}
               isLoading={isDownloading}
               disabled={isDownloading}
               size="lg"
-              className="px-4"
+              className="w-full sm:w-auto px-4"
             >
               {!isDownloading && <Download className="size-4" />}
               {isDownloading ? "Gerando SQL..." : "Baixar Backup (.sql)"}
@@ -257,48 +251,52 @@ export function TechnicalBackupTab({ initialData }: { initialData: TechnicalOver
 
         <CardContent className="space-y-4">
           {lastBackup && (
-            <div className="flex flex-col gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+            <div className="surface-base flex flex-col gap-1.5 rounded-2xl px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-2 text-text-secondary">
                 <span className="font-medium text-foreground">Último backup neste navegador:</span>
-                <code className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                <code className="rounded-md border border-border/70 bg-surface-elevated px-1.5 py-0.5 font-mono text-xs text-foreground">
                   {lastBackup.filename}
                 </code>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-muted-foreground tabular-nums">
+              <div className="flex flex-wrap items-center gap-2.5 text-text-secondary tabular-financial">
                 <span>{formatBytes(lastBackup.sizeBytes)}</span>
-                <span>•</span>
+                <span aria-hidden="true">•</span>
                 <span>{lastBackup.totalRows.toLocaleString("pt-BR")} registros</span>
-                <span>•</span>
+                <span aria-hidden="true">•</span>
                 <span>{formatDateTimePtBr(lastBackup.generatedAt)}</span>
               </div>
             </div>
           )}
 
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200/90">
-            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-400" />
-            <p>
+          <div className="flex items-start gap-2.5 rounded-2xl border border-warning-border bg-warning-soft px-3.5 py-3 text-xs text-foreground">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+            <p className="leading-relaxed">
               Este backup exporta <strong>todas as tabelas do banco</strong> (incluindo registros financeiros e
-              usuários). Armazene o arquivo `.sql` em um local seguro e privado.
+              usuários). Armazene o arquivo <code className="font-mono text-warning">.sql</code> em um local seguro e
+              privado.
             </p>
           </div>
 
-          <details className="group rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-xs text-muted-foreground">
+          <details className="surface-base group rounded-2xl px-4 py-3 text-xs text-text-secondary">
             <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-foreground select-none">
               <span>Como restaurar este backup no Supabase ou PostgreSQL</span>
-              <ChevronDown className="size-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
+              <ChevronDown className="size-4 text-text-secondary transition-transform duration-200 group-open:rotate-180" />
             </summary>
-            <ol className="mt-3 list-decimal space-y-1.5 pl-4 leading-relaxed">
+            <ol className="mt-3 list-decimal space-y-2 pl-4 leading-relaxed">
               <li>
                 Em um banco novo/vazio, garanta que as tabelas existam rodando{" "}
-                <code className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                <code className="rounded-md border border-border/70 bg-surface-elevated px-1.5 py-0.5 font-mono text-xs text-foreground">
                   npx drizzle-kit push
                 </code>{" "}
                 ou aplicando as migrações da pasta{" "}
-                <code className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-foreground">drizzle/</code>.
+                <code className="rounded-md border border-border/70 bg-surface-elevated px-1.5 py-0.5 font-mono text-xs text-foreground">
+                  drizzle/
+                </code>
+                .
               </li>
               <li>
                 Para restaurar via terminal, execute:{" "}
-                <code className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                <code className="rounded-md border border-border/70 bg-surface-elevated px-1.5 py-0.5 font-mono text-xs text-foreground">
                   psql &quot;$DATABASE_URL&quot; -f arquivo-backup.sql
                 </code>{" "}
                 (ou cole o conteúdo no <strong>SQL Editor</strong> do Supabase).
@@ -309,20 +307,23 @@ export function TechnicalBackupTab({ initialData }: { initialData: TechnicalOver
       </Card>
 
       {!overview.success ? (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="size-4" />
-              <CardTitle>Não foi possível carregar os dados técnicos</CardTitle>
+        <Card variant="glass">
+          <CardHeader className="has-data-[slot=card-action]:grid-cols-1 sm:has-data-[slot=card-action]:grid-cols-[1fr_auto] gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2 text-expense">
+                <AlertTriangle className="size-4 shrink-0" />
+                <CardTitle>Não foi possível carregar os dados técnicos</CardTitle>
+              </div>
+              <CardDescription>{overview.error}</CardDescription>
             </div>
-            <CardDescription>{overview.error}</CardDescription>
-            <CardAction>
+            <CardAction className="col-start-1 row-start-auto justify-self-stretch sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:justify-self-end">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleRefreshMetrics}
                 isLoading={isRefreshing}
+                className="w-full sm:w-auto"
               >
                 {!isRefreshing && <RefreshCw className="size-3.5" />}
                 Tentar novamente
@@ -334,80 +335,77 @@ export function TechnicalBackupTab({ initialData }: { initialData: TechnicalOver
         <>
           {/* KPIs Técnicos */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card size="sm">
+            <Card variant="glass" size="sm">
               <CardHeader>
                 <CardDescription className="flex items-center gap-1.5 text-xs">
                   <HardDrive className="size-3.5 text-primary" />
                   Uso no Supabase Free
                 </CardDescription>
                 <CardAction>
-                  <Badge variant="outline" className={usageStatus.className}>
-                    {usageStatus.label}
-                  </Badge>
+                  <Badge variant={usageStatus.badgeVariant}>{usageStatus.label}</Badge>
                 </CardAction>
-                <CardTitle className="text-xl font-bold tabular-nums">
+                <CardTitle className="text-metric-sm tabular-financial text-foreground">
                   {formatBytes(overview.data.databaseTotalBytes)}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
-                <Progress value={usagePercentage} className="h-1.5" />
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  {usagePercentage.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% de{" "}
-                  {formatBytes(overview.data.supabaseFreeLimitBytes)}
+                <Progress value={usagePercentage} variant={usageStatus.progressVariant} />
+                <p className="text-xs text-text-secondary tabular-financial">
+                  {formatPercentage(usagePercentage)} de {formatBytes(overview.data.supabaseFreeLimitBytes)}
                 </p>
               </CardContent>
             </Card>
 
-            <Card size="sm">
+            <Card variant="glass" size="sm">
               <CardHeader>
                 <CardDescription className="flex items-center gap-1.5 text-xs">
                   <Database className="size-3.5 text-primary" />
                   Dados da Aplicação (public)
                 </CardDescription>
-                <CardTitle className="text-xl font-bold tabular-nums">
+                <CardTitle className="text-metric-sm tabular-financial text-foreground">
                   {formatBytes(overview.data.publicTablesTotalBytes)}
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-xs text-muted-foreground tabular-nums">
+                <p className="text-xs text-text-secondary tabular-financial">
                   Dados: {formatBytes(overview.data.publicTablesDataBytes)} • Índices:{" "}
                   {formatBytes(overview.data.publicTablesIndexBytes)}
                 </p>
               </CardContent>
             </Card>
 
-            <Card size="sm">
+            <Card variant="glass" size="sm">
               <CardHeader>
                 <CardDescription className="flex items-center gap-1.5 text-xs">
                   <Layers className="size-3.5 text-primary" />
                   Registros Totais
                 </CardDescription>
-                <CardTitle className="text-xl font-bold tabular-nums">
+                <CardTitle className="text-metric-sm tabular-financial text-foreground">
                   {overview.data.totalRecords.toLocaleString("pt-BR")}
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-secondary tabular-financial">
                   Distribuídos em {overview.data.tables.length} tabelas
                 </p>
               </CardContent>
             </Card>
 
-            <Card size="sm">
+            <Card variant="glass" size="sm">
               <CardHeader>
                 <CardDescription className="flex items-center gap-1.5 text-xs">
-                  <Activity className="size-3.5 text-emerald-400" />
+                  <Activity className="size-3.5 text-income" />
                   Status da Conexão
                 </CardDescription>
                 <CardAction>
-                  <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
-                    Online
-                  </Badge>
+                  <Badge variant="success">Online</Badge>
                 </CardAction>
-                <CardTitle className="text-xl font-bold tabular-nums">{overview.data.latencyMs} ms</CardTitle>
+                <CardTitle className="text-metric-sm tabular-financial text-foreground">
+                  {overview.data.latencyMs} ms
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-secondary tabular-financial">
                   Verificado às {formatDateTimePtBr(overview.data.checkedAt)}
                 </p>
               </CardContent>
@@ -415,22 +413,25 @@ export function TechnicalBackupTab({ initialData }: { initialData: TechnicalOver
           </div>
 
           {/* Dados do Ambiente & Stack */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Server className="size-4 text-primary" />
-                <CardTitle>Dados Técnicos do Ambiente</CardTitle>
+          <Card variant="glass">
+            <CardHeader className="has-data-[slot=card-action]:grid-cols-1 sm:has-data-[slot=card-action]:grid-cols-[1fr_auto] gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <Server className="size-4 text-primary shrink-0" />
+                  <CardTitle>Dados Técnicos do Ambiente</CardTitle>
+                </div>
+                <CardDescription>
+                  Informações em tempo real do servidor PostgreSQL, runtime e stack da aplicação.
+                </CardDescription>
               </div>
-              <CardDescription>
-                Informações em tempo real do servidor PostgreSQL, runtime e stack da aplicação.
-              </CardDescription>
-              <CardAction>
+              <CardAction className="col-start-1 row-start-auto justify-self-stretch sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:justify-self-end">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={handleRefreshMetrics}
                   isLoading={isRefreshing}
+                  className="w-full sm:w-auto"
                 >
                   {!isRefreshing && <RefreshCw className="size-3.5" />}
                   Atualizar
@@ -438,110 +439,118 @@ export function TechnicalBackupTab({ initialData }: { initialData: TechnicalOver
               </CardAction>
             </CardHeader>
             <CardContent>
-              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
-                  <dt className="text-xs text-muted-foreground">Provedor</dt>
+              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="surface-base rounded-xl p-3.5">
+                  <dt className="text-xs text-text-secondary">Provedor</dt>
                   <dd className="mt-1 font-medium text-foreground">{overview.data.providerLabel}</dd>
                 </div>
-                <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
-                  <dt className="text-xs text-muted-foreground">Motor do Banco</dt>
+                <div className="surface-base rounded-xl p-3.5">
+                  <dt className="text-xs text-text-secondary">Motor do Banco</dt>
                   <dd className="mt-1 font-medium text-foreground">{overview.data.postgresVersionShort}</dd>
                 </div>
-                <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
-                  <dt className="text-xs text-muted-foreground">Database / Schema</dt>
-                  <dd className="mt-1 font-mono text-xs font-medium text-foreground">
+                <div className="surface-base rounded-xl p-3.5">
+                  <dt className="text-xs text-text-secondary">Database / Schema</dt>
+                  <dd className="mt-1 font-mono text-xs font-medium text-foreground break-all">
                     {overview.data.databaseName} (public)
                   </dd>
                 </div>
-                <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
-                  <dt className="text-xs text-muted-foreground">ORM &amp; Driver</dt>
+                <div className="surface-base rounded-xl p-3.5">
+                  <dt className="text-xs text-text-secondary">ORM &amp; Driver</dt>
                   <dd className="mt-1 font-medium text-foreground">Drizzle ORM + postgres.js</dd>
                 </div>
-                <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
-                  <dt className="text-xs text-muted-foreground">Versão do App</dt>
-                  <dd className="mt-1 font-mono text-xs font-medium text-foreground">v{overview.data.appVersion}</dd>
+                <div className="surface-base rounded-xl p-3.5">
+                  <dt className="text-xs text-text-secondary">Versão do App</dt>
+                  <dd className="mt-1 font-mono text-xs font-medium text-foreground tabular-financial">
+                    v{overview.data.appVersion}
+                  </dd>
                 </div>
-                <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
-                  <dt className="text-xs text-muted-foreground">Framework</dt>
-                  <dd className="mt-1 font-mono text-xs font-medium text-foreground">
+                <div className="surface-base rounded-xl p-3.5">
+                  <dt className="text-xs text-text-secondary">Framework</dt>
+                  <dd className="mt-1 font-mono text-xs font-medium text-foreground tabular-financial">
                     Next.js {overview.data.nextVersion}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
-                  <dt className="text-xs text-muted-foreground">Runtime Node.js</dt>
-                  <dd className="mt-1 font-mono text-xs font-medium text-foreground">{overview.data.nodeVersion}</dd>
+                <div className="surface-base rounded-xl p-3.5">
+                  <dt className="text-xs text-text-secondary">Runtime Node.js</dt>
+                  <dd className="mt-1 font-mono text-xs font-medium text-foreground tabular-financial">
+                    {overview.data.nodeVersion}
+                  </dd>
                 </div>
-                <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
-                  <dt className="text-xs text-muted-foreground">Escopo do Backup</dt>
-                  <dd className="mt-1 font-medium text-foreground">Completo ({overview.data.tables.length} tabelas)</dd>
+                <div className="surface-base rounded-xl p-3.5">
+                  <dt className="text-xs text-text-secondary">Escopo do Backup</dt>
+                  <dd className="mt-1 font-medium text-foreground tabular-financial">
+                    Completo ({overview.data.tables.length} tabelas)
+                  </dd>
                 </div>
               </dl>
             </CardContent>
           </Card>
 
           {/* Inventário de Tabelas */}
-          <Card>
+          <Card variant="glass">
             <CardHeader>
               <div className="flex items-center gap-2">
-                <Table2 className="size-4 text-primary" />
+                <Table2 className="size-4 text-primary shrink-0" />
                 <CardTitle>Inventário de Tabelas</CardTitle>
               </div>
               <CardDescription>
                 Contagem atual de registros e tamanho físico ocupado por cada tabela do schema{" "}
-                <code className="font-mono text-xs">public</code>.
+                <code className="font-mono text-xs text-foreground">public</code>.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Tabela</TableHead>
-                    <TableHead className="text-right">Registros</TableHead>
-                    <TableHead className="hidden text-right sm:table-cell">Dados</TableHead>
-                    <TableHead className="hidden text-right sm:table-cell">Índices</TableHead>
-                    <TableHead className="text-right">Total</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {overview.data.tables.map((table) => {
-                    const sharePct =
-                      overview.data.publicTablesTotalBytes > 0
-                        ? Math.round((table.totalBytes / overview.data.publicTablesTotalBytes) * 100)
-                        : 0;
+              <div className="surface-base rounded-2xl overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-surface-elevated/60">
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Tabela</TableHead>
+                      <TableHead className="text-right">Registros</TableHead>
+                      <TableHead className="hidden text-right sm:table-cell">Dados</TableHead>
+                      <TableHead className="hidden text-right sm:table-cell">Índices</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {overview.data.tables.map((table) => {
+                      const sharePct =
+                        overview.data.publicTablesTotalBytes > 0
+                          ? Math.round((table.totalBytes / overview.data.publicTablesTotalBytes) * 100)
+                          : 0;
 
-                    return (
-                      <TableRow key={table.tableName}>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="font-medium text-foreground">{table.label}</span>
-                            <span className="font-mono text-xs text-muted-foreground">{table.tableName}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right font-medium tabular-nums">
-                          {table.rowCount.toLocaleString("pt-BR")}
-                        </TableCell>
-                        <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
-                          {formatBytes(table.tableBytes)}
-                        </TableCell>
-                        <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
-                          {formatBytes(table.indexBytes)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          <div className="inline-flex flex-col items-end gap-1">
-                            <span className="font-medium text-foreground">{formatBytes(table.totalBytes)}</span>
-                            <div className="h-1 w-16 overflow-hidden rounded-full bg-white/10">
-                              <div
-                                className="h-full rounded-full bg-primary"
-                                style={{ width: `${Math.max(sharePct, table.totalBytes > 0 ? 4 : 0)}%` }}
-                              />
+                      return (
+                        <TableRow key={table.tableName}>
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span className="font-medium text-foreground">{table.label}</span>
+                              <span className="font-mono text-xs text-text-secondary">{table.tableName}</span>
                             </div>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+                          </TableCell>
+                          <TableCell className="text-right font-medium tabular-financial">
+                            {table.rowCount.toLocaleString("pt-BR")}
+                          </TableCell>
+                          <TableCell className="hidden text-right text-text-secondary tabular-financial sm:table-cell">
+                            {formatBytes(table.tableBytes)}
+                          </TableCell>
+                          <TableCell className="hidden text-right text-text-secondary tabular-financial sm:table-cell">
+                            {formatBytes(table.indexBytes)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-financial">
+                            <div className="inline-flex flex-col items-end gap-1">
+                              <span className="font-medium text-foreground">{formatBytes(table.totalBytes)}</span>
+                              <div className="h-1 w-16 overflow-hidden rounded-full bg-surface-interactive">
+                                <div
+                                  className="h-full rounded-full bg-primary"
+                                  style={{ width: `${Math.max(sharePct, table.totalBytes > 0 ? 4 : 0)}%` }}
+                                />
+                              </div>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         </>

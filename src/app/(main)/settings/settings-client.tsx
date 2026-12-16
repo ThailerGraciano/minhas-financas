@@ -1,8 +1,8 @@
 "use client";
 
-import { Database, SlidersHorizontal } from "lucide-react";
 import type { TechnicalOverviewResult } from "@/app/actions/backup";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Database, SlidersHorizontal } from "lucide-react";
 import { SettingsForm } from "./settings-form";
 import { TechnicalBackupTab } from "./technical-backup-tab";
 
@@ -14,12 +14,12 @@ interface SettingsClientProps {
 export function SettingsClient({ initialClosingDay, initialTechnicalOverview }: SettingsClientProps) {
   return (
     <Tabs defaultValue="general" className="space-y-6">
-      <TabsList className="h-10">
-        <TabsTrigger value="general" className="px-3.5">
+      <TabsList variant="glass" className="w-full sm:w-fit">
+        <TabsTrigger value="general" className="flex-1 sm:flex-initial px-3.5">
           <SlidersHorizontal className="size-4" />
           Geral
         </TabsTrigger>
-        <TabsTrigger value="technical" className="px-3.5">
+        <TabsTrigger value="technical" className="flex-1 sm:flex-initial px-3.5">
           <Database className="size-4" />
           Dados Técnicos &amp; Backup
         </TabsTrigger>

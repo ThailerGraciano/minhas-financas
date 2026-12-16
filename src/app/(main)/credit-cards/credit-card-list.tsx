@@ -14,12 +14,18 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { Progress } from "@/components/ui/progress";
+import { formatCurrency, formatPercentage } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CreditCard, Edit, FileText, Trash } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { toast } from "sonner";
 import { CreditCardFormDialog } from "./credit-card-form-dialog";
 
 export type CreditCardType = {
@@ -54,59 +60,72 @@ export function CreditCardList({
     const result = await deleteCreditCard(cardToDelete.id);
     setIsDeleting(false);
     if (result.success) {
+      toast.success(`Cartão "${cardToDelete.name}" excluído com sucesso!`);
       setCardToDelete(null);
     } else {
-      setDeleteError(result.error || "Erro ao excluir o cartão.");
+      const msg = result.error || "Erro ao excluir o cartão.";
+      setDeleteError(msg);
+      toast.error(msg);
     }
   };
 
   if (cards.length === 0) {
     return (
-      <div className="text-center p-8 text-muted-foreground border rounded-2xl border-dashed border-white/10 bg-card/85">
-        Nenhum cartão cadastrado ainda.
-      </div>
+      <EmptyState
+        icon={<CreditCard className="size-5 text-text-secondary" />}
+        title="Nenhum cartão cadastrado ainda"
+        description="Adicione um cartão de crédito para gerenciar limites, fechamentos e faturas."
+        surface="glass"
+        className="mt-2"
+      />
     );
   }
 
-  const formatCurrency = (value: string) => {
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value));
-  };
-
   return (
-    <div className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 mt-4">
+    <div className="grid gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 mt-4">
       {cards.map((card) => {
         const linkedOpenFinance = openFinanceByCardId?.[card.id];
+        const creditLimitNum = Number(card.creditLimit || 0);
+        const invoiceTotal = card.invoice_total ?? 0;
+        const rawUsagePercent =
+          creditLimitNum > 0 && card.invoice_total !== undefined ? (invoiceTotal / creditLimitNum) * 100 : 0;
+        const clampedUsagePercent = Math.max(0, Math.min(rawUsagePercent, 100));
+        const progressVariant =
+          rawUsagePercent >= 90 ? "expense" : rawUsagePercent >= 75 ? "warning" : "default";
 
         return (
-          <div
-            key={card.id}
-            className="bg-card/90 rounded-3xl sm:rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_20px_rgba(0,0,0,0.35)] transition-colors hover:bg-card/95 hover:border-white/20 flex flex-col p-5 md:px-4 py-6 sm:px-4 py-6 sm:p-6 min-w-0 overflow-hidden"
-          >
-            <div className="flex flex-row items-center justify-between pb-4">
-              <h3 className="text-lg font-bold truncate mr-2">{card.name}</h3>
-              <div className="flex items-center gap-2">
-                <Button
+          <Card key={card.id} variant="glass" className="p-5 sm:p-6 gap-0 min-w-0">
+            <div className="flex flex-row items-center justify-between gap-2 pb-4">
+              <h3 className="text-section-title text-foreground truncate">{card.name}</h3>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <IconButton
+                  type="button"
                   variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-full"
+                  size="sm"
+                  aria-label={`Excluir cartão ${card.name}`}
+                  tooltip="Excluir cartão"
+                  className="text-text-secondary hover:text-expense hover:bg-expense-soft rounded-full"
                   onClick={() => {
                     setCardToDelete(card);
                     setDeleteError("");
                   }}
                 >
-                  <Trash className="w-4 h-4" />
-                </Button>
-                <div className="bg-orange-500/10 p-2.5 rounded-full shrink-0">
-                  <CreditCard className="w-5 h-5 text-orange-500" />
+                  <Trash className="size-4" />
+                </IconButton>
+                <div className="bg-primary/15 border border-primary/30 text-primary p-2.5 rounded-xl shrink-0">
+                  <CreditCard className="size-5" />
                 </div>
               </div>
             </div>
+
             <div className="flex-1 min-w-0">
               {/* Fatura como destaque principal */}
               {card.invoice_total !== undefined ? (
                 <>
-                  <div className="text-3xl md:text-4xl font-bold">{formatCurrency(card.invoice_total.toString())}</div>
-                  <p className="text-sm text-muted-foreground mt-1">
+                  <div className="text-display-kpi tabular-financial text-foreground truncate">
+                    {formatCurrency(card.invoice_total)}
+                  </div>
+                  <p className="text-subtitle mt-1">
                     {card.targetInvoiceMonth
                       ? `Fatura de ${format(new Date(`${card.targetInvoiceMonth}-01T00:00:00`), "MMMM", { locale: ptBR }).replace(/^\w/, (c) => c.toUpperCase())}`
                       : "Fatura Atual"}
@@ -114,58 +133,78 @@ export function CreditCardList({
                 </>
               ) : (
                 <>
-                  <div className="text-3xl md:text-4xl font-bold">{formatCurrency(card.creditLimit)}</div>
-                  <p className="text-sm text-muted-foreground mt-1">Limite Total</p>
+                  <div className="text-display-kpi tabular-financial text-foreground truncate">
+                    {formatCurrency(creditLimitNum)}
+                  </div>
+                  <p className="text-subtitle mt-1">Limite Total</p>
                 </>
               )}
 
               {card.invoice_total !== undefined && (
-                <div className="mt-4 space-y-3">
-                  <Progress
-                    value={Math.min((card.invoice_total / Number(card.creditLimit)) * 100, 100)}
-                    className="h-2"
-                  />
+                <div className="mt-4 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs text-text-secondary tabular-financial">
+                    <span>Uso do limite</span>
+                    <span
+                      className={cn(
+                        "font-semibold",
+                        rawUsagePercent >= 90
+                          ? "text-expense"
+                          : rawUsagePercent >= 75
+                            ? "text-warning"
+                            : "text-foreground",
+                      )}
+                    >
+                      {creditLimitNum > 0 ? formatPercentage(rawUsagePercent, 1) : "Sem limite"}
+                    </span>
+                  </div>
+                  <Progress value={clampedUsagePercent} variant={progressVariant} className="h-2" />
 
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Valor Pago:</span>
-                    <span className="text-green-500 font-medium">
-                      {formatCurrency((card.invoice_paid || 0).toString())}
+                  <div className="flex justify-between text-sm pt-1">
+                    <span className="text-text-secondary">Valor Pago:</span>
+                    <span className="text-income font-medium tabular-financial">
+                      {formatCurrency(card.invoice_paid || 0)}
                     </span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Restante a Pagar:</span>
-                    <span className="text-red-500 font-medium">
-                      {formatCurrency((card.invoice_pending || 0).toString())}
+                    <span className="text-text-secondary">Restante a Pagar:</span>
+                    <span
+                      className={cn(
+                        "font-medium tabular-financial",
+                        (card.invoice_pending || 0) > 0 ? "text-expense" : "text-text-secondary",
+                      )}
+                    >
+                      {formatCurrency(card.invoice_pending || 0)}
                     </span>
                   </div>
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-6 pt-4 border-t border-muted/50 text-sm">
-                <div className="text-muted-foreground">
-                  Limite: <span className="font-medium text-foreground">{formatCurrency(card.creditLimit)}</span>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-5 pt-4 border-t border-border/60 text-sm">
+                <div className="text-text-secondary tabular-financial">
+                  Limite: <span className="font-medium text-foreground">{formatCurrency(creditLimitNum)}</span>
                 </div>
-                <div className="text-muted-foreground">
+                <div className="text-text-secondary tabular-financial">
                   Fecha dia: <span className="font-medium text-foreground">{card.closingDay}</span>
                 </div>
-                <div className="text-muted-foreground">
+                <div className="text-text-secondary tabular-financial">
                   Vence dia: <span className="font-medium text-foreground">{card.dueDay}</span>
                 </div>
               </div>
             </div>
-            <div className="flex flex-col gap-2.5 pt-6">
-              <div className="flex gap-3">
+
+            <div className="flex flex-col gap-2.5 pt-5">
+              <div className="flex gap-2.5">
                 <CreditCardFormDialog initialData={card}>
-                  <Button variant="outline" className="w-full flex-1 rounded-full bg-transparent border-border" size="sm">
-                    <Edit className="w-4 h-4 mr-2" />
+                  <Button variant="outline" className="w-full flex-1" size="sm">
+                    <Edit className="size-4" />
                     Editar
                   </Button>
                 </CreditCardFormDialog>
-                <Button variant="default" className="w-full flex-1 rounded-full shadow-md" size="sm" asChild>
+                <Button variant="default" className="w-full flex-1" size="sm" asChild>
                   <Link
                     href={`/credit-cards/${card.id}${card.targetInvoiceMonth ? `?month=${card.targetInvoiceMonth}` : selectedMonth ? `?month=${selectedMonth}` : ""}`}
                   >
-                    <FileText className="w-4 h-4 mr-2" />
+                    <FileText className="size-4" />
                     Faturas
                   </Link>
                 </Button>
@@ -183,7 +222,7 @@ export function CreditCardList({
                 />
               )}
             </div>
-          </div>
+          </Card>
         );
       })}
 
@@ -194,17 +233,17 @@ export function CreditCardList({
             <AlertDialogDescription>
               Tem certeza que deseja excluir o cartão <strong>{cardToDelete?.name}</strong>?
             </AlertDialogDescription>
-            {deleteError && <p className="text-sm font-medium text-destructive mt-2">{deleteError}</p>}
+            {deleteError && <p className="text-sm font-medium text-expense mt-2">{deleteError}</p>}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
+              variant="destructive"
               onClick={(e) => {
                 e.preventDefault();
                 handleDelete();
               }}
               disabled={isDeleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isDeleting ? "Excluindo..." : "Excluir"}
             </AlertDialogAction>

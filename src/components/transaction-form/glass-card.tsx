@@ -1,32 +1,23 @@
+import { GlassCard as BaseGlassCard, type GlassCardProps as BaseGlassCardProps } from "@/components/ui/glass-card";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import React from "react";
 import { type TransactionFormField } from "./types";
 
-export interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface GlassCardProps extends Omit<BaseGlassCardProps, "level"> {
   children: React.ReactNode;
   elevated?: boolean;
 }
 
 export const GlassCard = React.memo(function GlassCard({
   children,
-  className,
   elevated = false,
-  style,
   ...props
 }: GlassCardProps) {
   return (
-    <div
-      className={cn(
-        "rounded-2xl p-4 sm:p-5 transition-colors duration-200 border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.25)]",
-        elevated ? "bg-[var(--card-elevated)]/95" : "bg-card/90",
-        className
-      )}
-      style={style}
-      {...props}
-    >
+    <BaseGlassCard level={elevated ? "elevated" : "glass"} {...props}>
       {children}
-    </div>
+    </BaseGlassCard>
   );
 });
 
@@ -75,4 +66,3 @@ export const Field = React.memo(function Field({
     </div>
   );
 });
-

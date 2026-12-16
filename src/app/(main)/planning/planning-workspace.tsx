@@ -27,7 +27,7 @@ export function PlanningWorkspace({ cashFlow, competencyMonth, allocationSetting
     : cashFlow.finalBalanceWithoutOverdue;
 
   return (
-    <>
+    <div className="space-y-6">
       {/* 3. Card e Gráfico da Curva de Saldo com Alta Fidelidade */}
       <PlanningChart
         data={cashFlow.chartData}
@@ -70,6 +70,6 @@ export function PlanningWorkspace({ cashFlow, competencyMonth, allocationSetting
           netImpact: cashFlow.overdueSummary.netImpact,
         }}
       />
-    </>
+    </div>
   );
 }

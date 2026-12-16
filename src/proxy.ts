@@ -4,6 +4,12 @@ import { authConfig } from "./auth.config";
 const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
+  const isDevDesignSystemRoute =
+    process.env.NODE_ENV !== "production" && req.nextUrl.pathname.startsWith("/design-system");
+  if (isDevDesignSystemRoute) {
+    return;
+  }
+
   const isLoggedIn = !!req.auth;
   const isAuthRoute = req.nextUrl.pathname === "/login" || req.nextUrl.pathname === "/register";
   const isApiAuthRoute = req.nextUrl.pathname.startsWith("/api/auth");

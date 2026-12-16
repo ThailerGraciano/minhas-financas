@@ -14,15 +14,22 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import { EmptyState } from "@/components/ui/empty-state";
+import { GlassCard } from "@/components/ui/glass-card";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { orderByMostUsedCategory } from "@/lib/category-utils";
+import { formatCurrency } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import { ArrowDown, ArrowUp, ArrowUpDown, Edit, Search, Trash, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { TransactionStatusToggle } from "./transaction-status-toggle";
 
 interface CategoryOption {
@@ -194,7 +201,9 @@ export function InvoiceTransactionList({
     );
 
     if (result && !result.success && result.error) {
-      alert(result.error);
+      toast.error(result.error);
+    } else if (result?.success) {
+      toast.success("Despesa excluída com sucesso!");
     }
 
     setIsDeleting(false);
@@ -268,12 +277,12 @@ export function InvoiceTransactionList({
   };
 
   const renderSortIcon = (field: "date" | "description" | "amount") => {
-    if (sortField !== field) return <ArrowUpDown className="ml-2 h-4 w-4 text-muted-foreground" />;
-    return sortOrder === "asc" ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
-  };
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+    if (sortField !== field) return <ArrowUpDown className="ml-1.5 size-3.5 text-text-muted" />;
+    return sortOrder === "asc" ? (
+      <ArrowUp className="ml-1.5 size-3.5 text-primary" />
+    ) : (
+      <ArrowDown className="ml-1.5 size-3.5 text-primary" />
+    );
   };
 
   const formatDate = (dateStr: string) => {
@@ -287,43 +296,45 @@ export function InvoiceTransactionList({
 
   return (
     <>
-      <div className="mb-4 p-3.5 sm:p-4 rounded-2xl border border-white/[0.08] bg-card/90 shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-3 relative overflow-hidden">
+      <GlassCard level="base" padding="sm" className="mb-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Pesquisa por nome */}
           <div className="space-y-1.5">
-            <Label htmlFor="invoice-search" className="text-xs font-medium text-muted-foreground">
+            <Label htmlFor="invoice-search" className="text-field-label">
               Pesquisar por nome
             </Label>
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-text-muted pointer-events-none" />
               <Input
                 id="invoice-search"
                 type="text"
                 placeholder="Buscar descrição..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 pr-8 h-9 bg-background text-sm"
+                className="pl-9 pr-9"
               />
               {searchQuery && (
-                <button
+                <IconButton
                   type="button"
+                  variant="ghost"
+                  size="xs"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   aria-label="Limpar busca"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-foreground"
                 >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                  <X className="size-3.5" />
+                </IconButton>
               )}
             </div>
           </div>
 
           {/* Categoria */}
           <div className="space-y-1.5">
-            <Label htmlFor="invoice-category" className="text-xs font-medium text-muted-foreground">
+            <Label htmlFor="invoice-category" className="text-field-label">
               Categoria
             </Label>
             <Select value={selectedCategory} onValueChange={handleCategoryChange}>
-              <SelectTrigger id="invoice-category" className="w-full h-9 bg-background text-sm">
+              <SelectTrigger id="invoice-category" className="w-full">
                 <SelectValue placeholder="Todas as categorias" />
               </SelectTrigger>
               <SelectContent>
@@ -331,7 +342,7 @@ export function InvoiceTransactionList({
                 {availableCategories.map((cat) => (
                   <SelectItem key={cat.id} value={cat.id}>
                     <div className="flex items-center gap-2">
-                      <CategoryIcon name={cat.icon || "Tag"} className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <CategoryIcon name={cat.icon || "Tag"} className="size-4 text-text-secondary shrink-0" />
                       <span className="truncate">{cat.name}</span>
                     </div>
                   </SelectItem>
@@ -342,7 +353,7 @@ export function InvoiceTransactionList({
 
           {/* Subcategoria */}
           <div className="space-y-1.5">
-            <Label htmlFor="invoice-subcategory" className="text-xs font-medium text-muted-foreground">
+            <Label htmlFor="invoice-subcategory" className="text-field-label">
               Subcategoria
             </Label>
             <Select
@@ -350,7 +361,7 @@ export function InvoiceTransactionList({
               onValueChange={setSelectedSubcategory}
               disabled={availableSubcategories.length === 0}
             >
-              <SelectTrigger id="invoice-subcategory" className="w-full h-9 bg-background text-sm">
+              <SelectTrigger id="invoice-subcategory" className="w-full">
                 <SelectValue placeholder="Todas as subcategorias" />
               </SelectTrigger>
               <SelectContent>
@@ -366,7 +377,7 @@ export function InvoiceTransactionList({
 
           {/* Faixa de Valor */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-muted-foreground">Faixa de valor</Label>
+            <Label className="text-field-label">Faixa de valor</Label>
             <div className="grid grid-cols-2 gap-2">
               <CurrencyInput
                 name="minAmount"
@@ -374,7 +385,6 @@ export function InvoiceTransactionList({
                 onValueChange={setMinAmount}
                 placeholder="Mínimo"
                 aria-label="Valor mínimo"
-                className="h-9 bg-background text-sm"
               />
               <CurrencyInput
                 name="maxAmount"
@@ -382,123 +392,140 @@ export function InvoiceTransactionList({
                 onValueChange={setMaxAmount}
                 placeholder="Máximo"
                 aria-label="Valor máximo"
-                className="h-9 bg-background text-sm"
               />
             </div>
           </div>
         </div>
 
         {hasActiveFilters && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50 text-xs text-muted-foreground">
-            <span>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-border/60 text-xs text-text-secondary">
+            <span className="tabular-financial">
               Exibindo <strong className="text-foreground">{sortedTransactions.length}</strong> de{" "}
               <strong className="text-foreground">{transactions.length}</strong> despesas • Total filtrado:{" "}
               <strong className="text-foreground">{formatCurrency(filteredTotalAmount)}</strong>
             </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={clearFilters}
-              className="h-7 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" />
+            <Button type="button" variant="ghost" size="xs" onClick={clearFilters} className="gap-1">
+              <X className="size-3.5" />
               Limpar filtros
             </Button>
           </div>
         )}
-      </div>
+      </GlassCard>
 
       {sortedTransactions.length === 0 ? (
-        <div className="text-center p-8 text-muted-foreground border rounded-lg border-dashed space-y-3">
-          <p>Nenhuma despesa encontrada para os filtros selecionados.</p>
-          {hasActiveFilters && (
-            <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
-              Limpar filtros
-            </Button>
-          )}
-        </div>
+        <EmptyState
+          icon={<Search className="size-5 text-text-secondary" />}
+          title="Nenhuma despesa encontrada"
+          description="Nenhuma despesa corresponde aos filtros selecionados nesta fatura."
+          surface="transparent"
+          size="sm"
+          action={
+            hasActiveFilters ? (
+              <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+                Limpar filtros
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <div className="rounded-md border overflow-x-auto">
+        <div className="surface-base rounded-2xl overflow-hidden">
           <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="cursor-pointer px-1 sm:px-4" onClick={() => handleSort("date")}>
+            <TableHeader className="bg-surface-elevated/55">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="cursor-pointer px-1.5 sm:px-4" onClick={() => handleSort("date")}>
                   <div className="flex items-center">Data {renderSortIcon("date")}</div>
                 </TableHead>
-                <TableHead className="cursor-pointer px-1 sm:px-4" onClick={() => handleSort("description")}>
+                <TableHead className="cursor-pointer px-1.5 sm:px-4" onClick={() => handleSort("description")}>
                   <div className="flex items-center">Descrição {renderSortIcon("description")}</div>
                 </TableHead>
-                <TableHead className="cursor-pointer px-1 sm:px-4" onClick={() => handleSort("amount")}>
+                <TableHead className="cursor-pointer px-1.5 sm:px-4" onClick={() => handleSort("amount")}>
                   <div className="flex items-center">Valor {renderSortIcon("amount")}</div>
                 </TableHead>
-                <TableHead className="text-right px-1 sm:px-4">Ações</TableHead>
+                <TableHead className="text-right px-1.5 sm:px-4">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sortedTransactions.map((tx) => (
-                <TableRow
-                  key={tx.id}
-                  onClick={() => setViewingTransaction(tx)}
-                  className="cursor-pointer hover:bg-muted/50 transition-colors"
-                >
-                  <TableCell className="font-medium whitespace-nowrap px-1 sm:px-4 py-2 sm:py-4">
-                    {formatDate(tx.launchDate || tx.dueDate || tx.date || "")}
-                  </TableCell>
-                  <TableCell className="max-w-[90px] sm:max-w-[250px] px-1 sm:px-4 py-2 sm:py-4">
-                    <div className="flex flex-col overflow-hidden">
-                      <span
-                        className="font-medium truncate text-[11px] sm:text-sm leading-tight"
-                        title={tx.description}
-                      >
-                        {tx.description}
-                      </span>
-                      <div className="flex items-center gap-1 text-[9px] sm:text-xs text-muted-foreground mt-0.5 overflow-hidden">
-                        <span
-                          className="bg-primary/10 text-primary font-medium px-1.5 py-0.5 rounded-[2px] truncate"
-                          title={tx.category?.name || "Sem categoria"}
-                        >
-                          {tx.category?.name || "Sem categoria"}
-                        </span>
-                        {tx.subcategory?.name && (
-                          <span
-                            className="bg-muted text-muted-foreground font-medium px-1.5 py-0.5 rounded-[2px] truncate"
-                            title={tx.subcategory.name}
-                          >
-                            {tx.subcategory.name}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell
-                    className={`font-semibold text-[11px] sm:text-sm px-1 sm:px-4 py-2 sm:py-4 ${Number(tx.amount) < 0 ? "text-green-600" : tx.status === "paid" ? "text-green-600" : "text-red-500"}`}
+              {sortedTransactions.map((tx) => {
+                const amountVal = Number(tx.amount);
+                const isCreditOrPaid = amountVal < 0 || tx.status === "paid";
+
+                return (
+                  <TableRow
+                    key={tx.id}
+                    onClick={() => setViewingTransaction(tx)}
+                    className="cursor-pointer"
                   >
-                    {formatCurrency(Number(tx.amount))}
-                  </TableCell>
-                  <TableCell className="text-right px-1 sm:px-4 py-2 sm:py-4" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center justify-end gap-0.5 sm:gap-2">
-                      <TransactionStatusToggle transactionId={tx.id} initialStatus={tx.status} />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 sm:h-8 sm:w-8"
-                        onClick={() => setEditingTransaction(tx)}
-                      >
-                        <Edit className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setTransactionToDelete(tx)}
-                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive h-6 w-6 sm:h-8 sm:w-8"
-                      >
-                        <Trash className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    <TableCell className="tabular-financial font-medium text-text-secondary whitespace-nowrap px-1.5 sm:px-4 py-2.5 sm:py-3.5 text-xs sm:text-sm">
+                      {formatDate(tx.launchDate || tx.dueDate || tx.date || "")}
+                    </TableCell>
+                    <TableCell className="min-w-0 max-w-[125px] sm:max-w-[280px] px-1.5 sm:px-4 py-2.5 sm:py-3.5 whitespace-normal">
+                      <div className="flex flex-col gap-1 overflow-hidden">
+                        <span
+                          className="font-medium text-foreground truncate text-xs sm:text-sm leading-snug"
+                          title={tx.description}
+                        >
+                          {tx.description}
+                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge
+                            variant="lavender"
+                            className="h-5 px-1.5 sm:px-2 text-xs max-w-[130px] sm:max-w-[160px] justify-start overflow-hidden"
+                            title={tx.category?.name || "Sem categoria"}
+                          >
+                            <span className="truncate">{tx.category?.name || "Sem categoria"}</span>
+                          </Badge>
+                          {tx.subcategory?.name && (
+                            <Badge
+                              variant="secondary"
+                              className="hidden sm:inline-flex h-5 px-2 text-xs max-w-[180px] justify-start overflow-hidden"
+                              title={tx.subcategory.name}
+                            >
+                              <span className="truncate">{tx.subcategory.name}</span>
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        "tabular-financial font-semibold text-xs sm:text-sm px-1.5 sm:px-4 py-2.5 sm:py-3.5",
+                        isCreditOrPaid ? "text-income" : "text-expense",
+                      )}
+                    >
+                      {formatCurrency(amountVal)}
+                    </TableCell>
+                    <TableCell
+                      className="text-right px-1.5 sm:px-4 py-2.5 sm:py-3.5"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="flex items-center justify-end gap-0.5 sm:gap-1.5">
+                        <TransactionStatusToggle transactionId={tx.id} initialStatus={tx.status} />
+                        <IconButton
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Editar ${tx.description}`}
+                          tooltip="Editar"
+                          onClick={() => setEditingTransaction(tx)}
+                        >
+                          <Edit className="size-4" />
+                        </IconButton>
+                        <IconButton
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Excluir ${tx.description}`}
+                          tooltip="Excluir"
+                          onClick={() => setTransactionToDelete(tx)}
+                          className="text-text-secondary hover:bg-expense-soft hover:text-expense"
+                        >
+                          <Trash className="size-4" />
+                        </IconButton>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
@@ -533,37 +560,35 @@ export function InvoiceTransactionList({
                   em diante (preservando meses anteriores) ou todas as pendentes da recorrência.
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              <AlertDialogFooter className="flex flex-col sm:flex-row gap-2 flex-wrap sm:justify-end">
-                <AlertDialogCancel disabled={isDeleting} className="cursor-pointer">
-                  Cancelar
-                </AlertDialogCancel>
+              <AlertDialogFooter className="flex-wrap">
+                <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
                 <AlertDialogAction
+                  variant="outline"
                   onClick={(e) => {
                     e.preventDefault();
                     handleDelete("single");
                   }}
                   disabled={isDeleting}
-                  className="border border-input bg-background hover:bg-accent hover:text-accent-foreground text-foreground cursor-pointer"
                 >
                   Apenas esta
                 </AlertDialogAction>
                 <AlertDialogAction
+                  variant="outline"
                   onClick={(e) => {
                     e.preventDefault();
                     handleDelete("future");
                   }}
                   disabled={isDeleting}
-                  className="border border-input bg-background hover:bg-accent hover:text-accent-foreground text-foreground cursor-pointer"
                 >
                   Desta competência em diante
                 </AlertDialogAction>
                 <AlertDialogAction
+                  variant="destructive"
                   onClick={(e) => {
                     e.preventDefault();
                     handleDelete("all");
                   }}
                   disabled={isDeleting}
-                  className="bg-destructive hover:bg-destructive/90 text-destructive-foreground cursor-pointer"
                 >
                   {isDeleting ? "Excluindo..." : "Todas (pendentes)"}
                 </AlertDialogAction>
@@ -578,27 +603,25 @@ export function InvoiceTransactionList({
                   próximas?
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              <AlertDialogFooter className="flex flex-col sm:flex-row gap-2 flex-wrap sm:justify-end">
-                <AlertDialogCancel disabled={isDeleting} className="cursor-pointer">
-                  Cancelar
-                </AlertDialogCancel>
+              <AlertDialogFooter className="flex-wrap">
+                <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
                 <AlertDialogAction
+                  variant="outline"
                   onClick={(e) => {
                     e.preventDefault();
                     handleDelete("single");
                   }}
                   disabled={isDeleting}
-                  className="border border-input bg-background hover:bg-accent hover:text-accent-foreground text-foreground cursor-pointer"
                 >
                   Apenas esta
                 </AlertDialogAction>
                 <AlertDialogAction
+                  variant="destructive"
                   onClick={(e) => {
                     e.preventDefault();
                     handleDelete("future");
                   }}
                   disabled={isDeleting}
-                  className="bg-destructive hover:bg-destructive/90 text-destructive-foreground cursor-pointer"
                 >
                   {isDeleting ? "Excluindo..." : "Esta e as próximas"}
                 </AlertDialogAction>
@@ -615,12 +638,12 @@ export function InvoiceTransactionList({
               <AlertDialogFooter>
                 <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
                 <AlertDialogAction
+                  variant="destructive"
                   onClick={(e) => {
                     e.preventDefault();
                     handleDelete("single");
                   }}
                   disabled={isDeleting}
-                  className="bg-destructive hover:bg-destructive/90 text-destructive-foreground cursor-pointer"
                 >
                   {isDeleting ? "Excluindo..." : "Excluir"}
                 </AlertDialogAction>

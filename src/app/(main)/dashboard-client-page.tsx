@@ -20,6 +20,12 @@ import { MonthlyBalanceGrid } from "@/components/monthly-balance-grid";
 import { MonthlyFinancialHealth } from "@/components/monthly-financial-health";
 import { OpenInvoiceXrayChart } from "@/components/open-invoice-xray-chart";
 import { PaymentMethodComparison } from "@/components/payment-method-comparison";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Divider } from "@/components/ui/divider";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   DASHBOARD_WIDGETS_META,
   getDashboardLayoutClientSnapshot,
@@ -54,11 +60,13 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronRight,
   CreditCard as CreditCardIcon,
   Eye,
   EyeOff,
   Grid3X3,
   GripHorizontal,
+  Landmark,
   Layers,
   LayoutGrid,
   RotateCcw,
@@ -92,6 +100,49 @@ const dashboardCollisionStrategy: CollisionDetection = (args) => {
   }
   return closestCenter(args);
 };
+
+interface DashboardSectionCardProps {
+  icon: ReactNode;
+  iconWrapClassName?: string;
+  title: string;
+  description: string;
+  action?: ReactNode;
+  children: ReactNode;
+}
+
+function DashboardSectionCard({
+  icon,
+  iconWrapClassName = "border-primary/25 bg-primary/12 text-primary",
+  title,
+  description,
+  action,
+  children,
+}: DashboardSectionCardProps) {
+  return (
+    <Card variant="glass" className="h-full w-full min-w-0 justify-between gap-5 p-5 sm:p-6">
+      <CardHeader className="p-0 gap-0">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
+            <div
+              className={cn(
+                "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border sm:mt-0",
+                iconWrapClassName,
+              )}
+            >
+              {icon}
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-section-title text-foreground">{title}</h2>
+              <p className="mt-0.5 text-xs text-text-secondary">{description}</p>
+            </div>
+          </div>
+          {action}
+        </div>
+      </CardHeader>
+      <CardContent className="flex-1 p-0">{children}</CardContent>
+    </Card>
+  );
+}
 
 interface SortableDashboardWidgetProps {
   config: DashboardWidgetConfig;
@@ -151,13 +202,13 @@ const SortableDashboardWidget = memo(function SortableDashboardWidget({
       className={cn(
         "dashboard-widget-cell group/widget relative col-span-1 flex flex-col min-w-0 transition-[opacity,transform] duration-150",
         COL_SPAN_CLASSES[config.colSpan],
-        isEditMode && "p-2.5 sm:p-3 rounded-[2rem] border-2 border-dashed border-primary/35 bg-primary/[0.02]",
+        isEditMode && "rounded-3xl border border-dashed border-primary/40 bg-primary/5 p-2.5 sm:p-3",
         isDragging && "opacity-30 scale-[0.98]",
-        isOver && !isDragging && "ring-2 ring-primary bg-primary/10 rounded-[2rem] shadow-xl",
+        isOver && !isDragging && "rounded-3xl ring-2 ring-primary/75 bg-primary/10 shadow-[var(--shadow-aurora-glow)]",
       )}
     >
       {isEditMode ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 mb-2.5 rounded-2xl bg-secondary/90 border border-white/10 shadow-sm">
+        <div className="surface-glass-elevated mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2">
           <button
             type="button"
             {...handleAttributes}
@@ -173,21 +224,21 @@ const SortableDashboardWidget = memo(function SortableDashboardWidget({
               }
             }}
             className={cn(
-              "drag-handle flex items-center gap-2 text-xs font-bold text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl px-2 py-1 bg-background/60 border border-white/5",
+              "drag-handle surface-base flex items-center gap-2 rounded-xl px-2.5 py-1 text-xs font-semibold text-foreground hover:border-glass-border-interactive hover:text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
               isDragging && "dragging",
             )}
           >
-            <GripHorizontal className="w-4 h-4 text-primary shrink-0" />
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-primary/15 text-primary">
+            <GripHorizontal className="size-4 shrink-0 text-primary" />
+            <span className="rounded-md bg-primary/15 px-1.5 py-0.5 font-mono text-xs text-primary">
               #{index + 1}
             </span>
-            <span className="truncate max-w-[160px] sm:max-w-[240px]">{meta.title}</span>
+            <span className="max-w-[160px] truncate sm:max-w-[240px]">{meta.title}</span>
           </button>
 
-          <div className="flex items-center gap-1.5 ml-auto flex-wrap">
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
             {/* Seletor de largura em telas grandes (Desktop) */}
             <div
-              className="hidden lg:flex items-center rounded-xl bg-background/70 p-0.5 border border-white/5"
+              className="hidden lg:flex items-center rounded-xl border border-border bg-background/80 p-0.5"
               title="Largura do bloco no desktop"
             >
               {COL_SPAN_LABELS.map((item) => (
@@ -196,10 +247,10 @@ const SortableDashboardWidget = memo(function SortableDashboardWidget({
                   type="button"
                   onClick={() => onChangeColSpan(config.id, item.span)}
                   className={cn(
-                    "px-2 py-0.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer",
+                    "cursor-pointer rounded-lg px-2 py-0.5 text-xs font-semibold transition-colors",
                     config.colSpan === item.span
                       ? "bg-primary text-primary-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground",
+                      : "text-text-secondary hover:text-foreground",
                   )}
                 >
                   {item.label}
@@ -209,46 +260,50 @@ const SortableDashboardWidget = memo(function SortableDashboardWidget({
 
             {/* Botões de subir/descer */}
             <div className="flex items-center gap-1">
-              <button
+              <IconButton
                 type="button"
+                size="xs"
+                variant="outline"
                 disabled={index === 0}
                 onClick={() => onMoveByOffset(config.id, -1)}
-                title="Mover para cima / anterior"
+                tooltip="Mover para posição anterior"
                 aria-label={`Mover ${meta.title} para posição anterior`}
-                className="p-1.5 rounded-xl bg-background/70 hover:bg-background text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:pointer-events-none cursor-pointer border border-white/5"
               >
-                <ArrowUp className="w-3.5 h-3.5" />
-              </button>
-              <button
+                <ArrowUp className="size-3.5" />
+              </IconButton>
+              <IconButton
                 type="button"
+                size="xs"
+                variant="outline"
                 disabled={index === totalVisible - 1}
                 onClick={() => onMoveByOffset(config.id, 1)}
-                title="Mover para baixo / próximo"
+                tooltip="Mover para próxima posição"
                 aria-label={`Mover ${meta.title} para próxima posição`}
-                className="p-1.5 rounded-xl bg-background/70 hover:bg-background text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:pointer-events-none cursor-pointer border border-white/5"
               >
-                <ArrowDown className="w-3.5 h-3.5" />
-              </button>
+                <ArrowDown className="size-3.5" />
+              </IconButton>
             </div>
 
             {/* Ocultar bloco */}
-            <button
+            <IconButton
               type="button"
+              size="xs"
+              variant="outline"
               onClick={() => onToggleVisible(config.id)}
-              title="Ocultar este componente do dashboard"
+              tooltip="Ocultar bloco do dashboard"
               aria-label={`Ocultar ${meta.title}`}
-              className="p-1.5 rounded-xl bg-background/70 hover:bg-rose-500/20 text-muted-foreground hover:text-rose-400 cursor-pointer border border-white/5 transition-colors"
+              className="hover:border-expense-border hover:bg-expense-soft hover:text-expense"
             >
-              <EyeOff className="w-3.5 h-3.5" />
-            </button>
+              <EyeOff className="size-3.5" />
+            </IconButton>
           </div>
         </div>
       ) : (
         <div
           className={cn(
-            "absolute top-2 left-1/2 -translate-x-1/2 z-20 transition-opacity duration-150",
+            "absolute -top-3.5 left-1/2 z-20 -translate-x-1/2 transition-opacity duration-150",
             isDraggingAny
-              ? "opacity-0 pointer-events-none"
+              ? "pointer-events-none opacity-0"
               : "opacity-0 group-hover/widget:opacity-100 focus-within:opacity-100",
           )}
         >
@@ -268,25 +323,25 @@ const SortableDashboardWidget = memo(function SortableDashboardWidget({
             }}
             title={`Arraste para mover "${meta.title}" ou use as setas do teclado`}
             className={cn(
-              "drag-handle flex items-center gap-1.5 px-3 py-1 rounded-full bg-background/95 border border-white/15 shadow-md text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              "drag-handle surface-glass-elevated flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-text-secondary hover:border-glass-border-interactive hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
               isDragging && "dragging",
             )}
           >
-            <GripHorizontal className="w-3.5 h-3.5 text-primary" />
+            <GripHorizontal className="size-3.5 text-primary" />
             <span>Arrastar</span>
           </button>
         </div>
       )}
 
       {isOver && !isDragging && (
-        <div className="absolute inset-x-0 top-4 flex justify-center z-30 pointer-events-none">
-          <span className="px-3.5 py-1.5 rounded-full bg-primary text-primary-foreground text-xs font-bold shadow-lg">
+        <div className="pointer-events-none absolute inset-x-0 top-4 z-30 flex justify-center">
+          <Badge variant="default" className="h-7 px-3.5 text-xs font-semibold shadow-[var(--shadow-elevation-2)]">
             Soltar &quot;{meta.title}&quot; aqui
-          </span>
+          </Badge>
         </div>
       )}
 
-      <div className="flex-1 h-full min-w-0 flex flex-col">{children}</div>
+      <div className="flex h-full min-w-0 flex-1 flex-col">{children}</div>
     </div>
   );
 });
@@ -373,62 +428,67 @@ const DashboardWidgetContent = memo(function DashboardWidgetContent({
     case "accounts-carousel":
       if (!hasCarouselAccounts) {
         return (
-          <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] text-center text-xs text-muted-foreground relative overflow-hidden">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-            Nenhuma conta operacional cadastrada no momento.
-          </div>
+          <Card variant="glass" className="p-5 sm:p-6">
+            <EmptyState
+              surface="transparent"
+              size="sm"
+              icon={<Landmark className="size-5 text-text-secondary" />}
+              title="Nenhuma conta operacional"
+              description="Nenhuma conta operacional cadastrada no momento."
+              className="min-h-[120px]"
+            />
+          </Card>
         );
       }
       return (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-xl font-bold text-foreground">Minhas Contas & Caixas</h2>
-            <Link href="/accounts" className="text-xs text-primary font-medium hover:underline">
-              Ver todas
-            </Link>
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-3 px-0.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <h2 className="text-section-title text-foreground truncate">Minhas Contas & Caixas</h2>
+              <Badge variant="outline" className="tabular-financial hidden sm:inline-flex">
+                {carouselAccounts.length} {carouselAccounts.length === 1 ? "conta" : "contas"}
+              </Badge>
+            </div>
+            <Button asChild variant="ghost" size="xs" className="text-primary hover:text-primary shrink-0">
+              <Link href="/accounts">
+                <span>Ver todas</span>
+                <ChevronRight className="size-3.5" />
+              </Link>
+            </Button>
           </div>
           <AccountsCarousel accounts={carouselAccounts} showBalance={showBalance} />
-        </div>
+        </section>
       );
 
     case "balance-evolution":
       return (
-        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-          {/* Specular top highlight */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-          <div className="flex flex-row items-center gap-2 mb-4">
-            <TrendingUp className="h-5 w-5 text-primary shrink-0" />
-            <div>
-              <h2 className="text-xl font-bold">Evolução de Saldo</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Histórico dos últimos 6 meses e projeção para os próximos 6
-              </p>
+        <DashboardSectionCard
+          icon={<TrendingUp className="size-4" />}
+          title="Evolução de Saldo"
+          description="Histórico dos últimos 6 meses e projeção para os próximos 6"
+        >
+          <BalanceEvolutionChart data={dashboard.evolutionData} showBalance={showBalance} />
+          <div className="mt-4 flex flex-wrap items-center gap-6 px-1 text-xs text-text-secondary">
+            <div className="flex items-center gap-2">
+              <span className="inline-block h-1 w-6 rounded-full" style={{ background: COLOR_PAST }} />
+              <span>Saldo real</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <svg width="24" height="4" aria-hidden="true">
+                <line
+                  x1="0"
+                  y1="2"
+                  x2="24"
+                  y2="2"
+                  stroke={COLOR_FUTURE}
+                  strokeWidth="2"
+                  strokeDasharray="6 4"
+                />
+              </svg>
+              <span>Projeção</span>
             </div>
           </div>
-          <div>
-            <BalanceEvolutionChart data={dashboard.evolutionData} showBalance={showBalance} />
-            <div className="flex items-center gap-6 mt-3 px-2">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span className="inline-block w-6 h-1 rounded" style={{ background: COLOR_PAST }} />
-                Saldo real
-              </div>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <svg width="24" height="4" aria-hidden="true">
-                  <line
-                    x1="0"
-                    y1="2"
-                    x2="24"
-                    y2="2"
-                    stroke={COLOR_FUTURE}
-                    strokeWidth="2"
-                    strokeDasharray="6 4"
-                  />
-                </svg>
-                Projeção
-              </div>
-            </div>
-          </div>
-        </div>
+        </DashboardSectionCard>
       );
 
     case "expense-composition":
@@ -451,157 +511,109 @@ const DashboardWidgetContent = memo(function DashboardWidgetContent({
 
     case "expenses-forecast":
       return (
-        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-          {/* Specular top highlight */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-          <div className="flex flex-row items-center gap-2 mb-4">
-            <TrendingUp className="h-5 w-5 text-primary shrink-0" />
-            <div>
-              <h2 className="text-xl font-bold">Previsão de Gastos</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Projeção de despesas variáveis, fixas e parceladas para os próximos 6 meses
-              </p>
-            </div>
-          </div>
-          <div>
-            <ExpensesForecastChart data={dashboard.forecastData} showBalance={showBalance} />
-          </div>
-        </div>
+        <DashboardSectionCard
+          icon={<TrendingUp className="size-4" />}
+          iconWrapClassName="border-warning-border bg-warning-soft text-warning"
+          title="Previsão de Gastos"
+          description="Projeção de despesas variáveis, fixas e parceladas para os próximos 6 meses"
+        >
+          <ExpensesForecastChart data={dashboard.forecastData} showBalance={showBalance} />
+        </DashboardSectionCard>
       );
 
     case "expense-treemap":
       return (
-        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-          {/* Specular top highlight */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-          <div className="flex flex-row items-center gap-2 mb-4">
-            <Grid3X3 className="h-5 w-5 text-primary shrink-0" />
-            <div>
-              <h2 className="text-xl font-bold">Mapeamento de Despesas</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Distribuição proporcional de gastos por categoria neste mês
-              </p>
-            </div>
-          </div>
+        <DashboardSectionCard
+          icon={<Grid3X3 className="size-4" />}
+          iconWrapClassName="border-expense-border bg-expense-soft text-expense"
+          title="Mapeamento de Despesas"
+          description="Distribuição proporcional de gastos por categoria neste mês"
+        >
           <ExpenseTreemap data={dashboard.treemapData} showBalance={showBalance} />
-        </div>
+        </DashboardSectionCard>
       );
 
     case "income-treemap":
       return (
-        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-          {/* Specular top highlight */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-          <div className="flex flex-row items-center gap-2 mb-4">
-            <Grid3X3 className="h-5 w-5 text-emerald-500 shrink-0" />
-            <div>
-              <h2 className="text-xl font-bold">Mapeamento de Receitas</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Distribuição proporcional de receitas por categoria neste mês
-              </p>
-            </div>
-          </div>
+        <DashboardSectionCard
+          icon={<Grid3X3 className="size-4" />}
+          iconWrapClassName="border-income-border bg-income-soft text-income"
+          title="Mapeamento de Receitas"
+          description="Distribuição proporcional de receitas por categoria neste mês"
+        >
           <IncomeTreemap data={dashboard.incomeTreemapData} showBalance={showBalance} />
-        </div>
+        </DashboardSectionCard>
       );
 
     case "open-invoice-xray":
       return (
-        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-          {/* Specular top highlight */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-          <div className="flex flex-row items-center gap-2 mb-5">
-            <CreditCardIcon className="h-5 w-5 text-primary shrink-0" />
-            <div>
-              <h2 className="text-xl font-bold">Raio-X da Fatura em Aberto</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Controle os gastos da fatura atual (próxima competência) por categoria e orçamento
-              </p>
-            </div>
-          </div>
+        <DashboardSectionCard
+          icon={<CreditCardIcon className="size-4" />}
+          title="Raio-X da Fatura em Aberto"
+          description="Controle os gastos da fatura atual (próxima competência) por categoria e orçamento"
+        >
           <OpenInvoiceXrayChart data={dashboard.openInvoicesAnalysis} showBalance={showBalance} />
-        </div>
+        </DashboardSectionCard>
       );
 
     case "open-invoices":
       return (
-        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-          {/* Specular top highlight */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-          <div className="flex flex-row items-center gap-2 mb-6">
-            <CreditCardIcon className="h-5 w-5 text-primary shrink-0" />
-            <div>
-              <h2 className="text-xl font-bold">Faturas Abertas</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Acompanhe os gastos e limites dos seus cartões de crédito neste mês
-              </p>
-            </div>
-          </div>
+        <DashboardSectionCard
+          icon={<CreditCardIcon className="size-4" />}
+          iconWrapClassName="border-info-border bg-info-soft text-info"
+          title="Faturas Abertas"
+          description="Acompanhe os gastos e limites dos seus cartões de crédito neste mês"
+        >
           <CreditCardInvoicesList invoices={dashboard.data.cardInvoices} showBalance={showBalance} />
-        </div>
+        </DashboardSectionCard>
       );
 
     case "installments-projection":
       return (
-        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-          {/* Specular top highlight */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-          <div className="flex flex-row items-center gap-2 mb-4">
-            <Layers className="h-5 w-5 text-primary shrink-0" />
-            <div>
-              <h2 className="text-xl font-bold">Projeção de Parcelamentos</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Acúmulo de faturas com compras parceladas e momentos de alívio
-              </p>
-            </div>
-          </div>
-          <div>
-            <InstallmentsStackedChart
-              data={dashboard.installmentsData.data}
-              keys={dashboard.installmentsData.keys}
-              showBalance={showBalance}
-            />
-          </div>
-        </div>
+        <DashboardSectionCard
+          icon={<Layers className="size-4" />}
+          iconWrapClassName="border-info-border bg-info-soft text-info"
+          title="Projeção de Parcelamentos"
+          description="Acúmulo de faturas com compras parceladas e momentos de alívio"
+        >
+          <InstallmentsStackedChart
+            data={dashboard.installmentsData.data}
+            keys={dashboard.installmentsData.keys}
+            showBalance={showBalance}
+          />
+        </DashboardSectionCard>
       );
 
     case "goals-stash":
       if (!hasStashAccounts) {
         return (
-          <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex items-center gap-3 text-xs text-muted-foreground relative overflow-hidden">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-            <Target className="w-5 h-5 text-primary shrink-0" />
-            <span>
-              Nenhuma caixinha ou meta cadastrada neste período. Este bloco fica oculto automaticamente fora do modo
-              Organizar.
-            </span>
-          </div>
+          <Card variant="glass" className="p-5 sm:p-6">
+            <EmptyState
+              surface="transparent"
+              size="sm"
+              icon={<Target className="size-5 text-primary" />}
+              title="Nenhuma caixinha ou meta cadastrada"
+              description="Este bloco fica oculto automaticamente fora do modo Organizar."
+              className="min-h-[120px]"
+            />
+          </Card>
         );
       }
       return <GoalsStashBlock stashAccounts={dashboard.data.stashAccounts} showBalance={showBalance} />;
 
     case "category-forecast":
       return (
-        <div className="bg-card/90 rounded-[1.5rem] sm:rounded-[2rem] px-4 py-6 sm:p-6 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] w-full min-w-0 h-full flex flex-col justify-between relative overflow-hidden">
-          {/* Specular top highlight */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-          <div className="flex flex-row items-center gap-2 mb-4">
-            <Grid3X3 className="h-5 w-5 text-primary shrink-0" />
-            <div>
-              <h2 className="text-xl font-bold">Previsão por Categoria</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Projeção de despesas categorizadas para os próximos 6 meses (clique na legenda para filtrar)
-              </p>
-            </div>
-          </div>
-          <div>
-            <CategoryForecastChart
-              data={dashboard.categoryForecastData.data}
-              keys={dashboard.categoryForecastData.keys}
-              showBalance={showBalance}
-            />
-          </div>
-        </div>
+        <DashboardSectionCard
+          icon={<Grid3X3 className="size-4" />}
+          title="Previsão por Categoria"
+          description="Projeção de despesas categorizadas para os próximos 6 meses (clique na legenda para filtrar)"
+        >
+          <CategoryForecastChart
+            data={dashboard.categoryForecastData.data}
+            keys={dashboard.categoryForecastData.keys}
+            showBalance={showBalance}
+          />
+        </DashboardSectionCard>
       );
   }
 });
@@ -760,23 +772,29 @@ export function DashboardClientPage({
       closingDay={closingDay}
       initialData={initialData}
       fetchAction={fetchAction}
-      headerContent={<h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>}
+      headerContent={
+        <div className="space-y-0.5">
+          <h1 className="text-page-title text-foreground">Dashboard</h1>
+          <p className="text-subtitle">Visão geral da competência e inteligência financeira</p>
+        </div>
+      }
       headerActions={
         <>
           <div
             role="group"
             aria-label="Modo de data"
-            className="order-3 lg:order-2 w-full lg:w-auto grid grid-cols-2 lg:inline-flex items-center h-10 rounded-full bg-card/90 p-1 border border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.35)]"
+            className="surface-glass relative order-3 lg:order-2 grid w-full grid-cols-2 items-center overflow-hidden rounded-full p-1 lg:inline-flex lg:w-auto h-10"
           >
+            <div className="glass-rim-top" aria-hidden="true" />
             <button
               type="button"
               aria-pressed={dateMode === "due_date"}
               onClick={() => setDateMode("due_date")}
               className={cn(
-                "h-8 min-w-0 px-2 lg:px-2.5 xl:px-3 rounded-full font-medium transition-colors text-[11px] min-[360px]:text-xs whitespace-nowrap cursor-pointer inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
+                "inline-flex h-8 min-w-0 cursor-pointer items-center justify-center rounded-full border px-2.5 xl:px-3 text-xs font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
                 dateMode === "due_date"
-                  ? "bg-white/[0.14] text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] border border-white/[0.12]"
-                  : "text-muted-foreground hover:text-foreground border border-transparent",
+                  ? "border-primary/35 bg-primary/18 text-foreground shadow-[inset_0_1px_0_rgba(241,242,247,0.12)]"
+                  : "border-transparent text-text-secondary hover:text-foreground",
               )}
             >
               <span className="truncate">Vencimento (Caixa)</span>
@@ -786,53 +804,46 @@ export function DashboardClientPage({
               aria-pressed={dateMode === "launch_date"}
               onClick={() => setDateMode("launch_date")}
               className={cn(
-                "h-8 min-w-0 px-2 lg:px-2.5 xl:px-3 rounded-full font-medium transition-colors text-[11px] min-[360px]:text-xs whitespace-nowrap cursor-pointer inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
+                "inline-flex h-8 min-w-0 cursor-pointer items-center justify-center rounded-full border px-2.5 xl:px-3 text-xs font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
                 dateMode === "launch_date"
-                  ? "bg-white/[0.14] text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] border border-white/[0.12]"
-                  : "text-muted-foreground hover:text-foreground border border-transparent",
+                  ? "border-primary/35 bg-primary/18 text-foreground shadow-[inset_0_1px_0_rgba(241,242,247,0.12)]"
+                  : "border-transparent text-text-secondary hover:text-foreground",
               )}
             >
               <span className="truncate">Lançamento (Consumo)</span>
             </button>
           </div>
 
-          <span
-            role="separator"
-            aria-orientation="vertical"
-            className="hidden xl:block xl:order-3 h-5 w-px bg-white/10 shrink-0"
-          />
+          <Divider orientation="vertical" variant="glass" className="hidden xl:block xl:order-3 h-5 shrink-0" />
 
-          <button
+          <Button
             type="button"
+            variant={isEditMode ? "default" : "glass"}
+            selected={isEditMode}
             aria-pressed={isEditMode}
             aria-label={isEditMode ? "Concluir organização do dashboard" : "Organizar componentes do dashboard"}
             onClick={() => setIsEditMode((prev) => !prev)}
-            className={cn(
-              "order-2 lg:order-4 h-10 inline-flex items-center justify-center gap-1.5 px-3 xl:px-4 rounded-full text-xs font-semibold transition-colors cursor-pointer border whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
-              isEditMode
-                ? "bg-primary text-primary-foreground border-primary shadow-md"
-                : "bg-card/90 text-foreground hover:bg-white/[0.08] border-white/[0.10] shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.35)]",
-            )}
+            className="order-2 lg:order-4 h-10 shrink-0 rounded-full px-3.5 xl:px-4 text-xs font-semibold whitespace-nowrap"
             title="Arrastar, redimensionar e organizar os gráficos e componentes do Dashboard"
           >
             {isEditMode ? (
               <>
-                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <Check className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden min-[350px]:inline">Concluir</span>
               </>
             ) : (
               <>
-                <LayoutGrid className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                <LayoutGrid className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                 <span className="hidden min-[350px]:inline">Organizar</span>
                 {isCustomLayout && (
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-primary inline-block shrink-0"
+                    className="inline-block size-1.5 shrink-0 rounded-full bg-primary"
                     title="Layout personalizado ativo"
                   />
                 )}
               </>
             )}
-          </button>
+          </Button>
         </>
       }
     >
@@ -864,25 +875,24 @@ export function DashboardClientPage({
         const hiddenCount = layout.widgets.filter((w) => !w.visible).length;
 
         return (
-          <div className="space-y-4 sm:space-y-6">
+          <div className="space-y-5 sm:space-y-6">
             {/* Painel de Personalização do Layout (Modo Organizar) */}
             {isEditMode && (
-              <div className="rounded-3xl bg-card/95 border border-primary/30 p-4 sm:p-5 shadow-lg space-y-4 animate-in fade-in-50 duration-200">
+              <Card
+                variant="elevated"
+                className="border-primary/35 p-4 sm:p-5 gap-4 animate-in fade-in-50 duration-200"
+              >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-primary/15 text-primary flex items-center justify-center shrink-0 border border-primary/25">
-                      <LayoutGrid className="w-5 h-5" />
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary/15 text-primary">
+                      <LayoutGrid className="size-5" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-base sm:text-lg font-bold text-foreground">
-                          Personalizar Layout do Dashboard
-                        </h2>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/25">
-                          Salvo automaticamente no navegador
-                        </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-section-title text-foreground">Personalizar Layout do Dashboard</h2>
+                        <Badge variant="lavender">Salvo automaticamente no navegador</Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
+                      <p className="mt-0.5 text-xs text-text-secondary">
                         Arraste qualquer gráfico ou cartão pela alça superior para mudar a posição, ajuste a largura no
                         desktop (1/3, 1/2, 2/3, 100%) ou escolha quais blocos exibir.
                       </p>
@@ -890,34 +900,31 @@ export function DashboardClientPage({
                   </div>
 
                   <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={handleResetLayout}
                       disabled={!isCustomLayout}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground border border-white/10 disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
                     >
-                      <RotateCcw className="w-3.5 h-3.5" />
+                      <RotateCcw className="size-3.5" />
                       <span>Restaurar padrão</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsEditMode(false)}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:brightness-110 transition-[filter] cursor-pointer shadow-sm"
-                    >
-                      <Check className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button type="button" variant="default" size="sm" onClick={() => setIsEditMode(false)}>
+                      <Check className="size-3.5" />
                       <span>Concluir</span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
                 {/* Lista rápida de visibilidade de todos os componentes */}
-                <div className="pt-3 border-t border-white/5 space-y-2">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>
+                <div className="space-y-2 border-t border-border/60 pt-3">
+                  <div className="flex items-center justify-between text-xs text-text-secondary">
+                    <span className="tabular-financial">
                       Componentes do Dashboard ({layout.widgets.length - hiddenCount} visíveis
                       {hiddenCount > 0 ? `, ${hiddenCount} oculto(s)` : ""})
                     </span>
-                    <span className="text-[11px]">Clique para mostrar ou ocultar</span>
+                    <span className="text-text-muted">Clique para mostrar ou ocultar</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {layout.widgets.map((w, idx) => {
@@ -929,25 +936,25 @@ export function DashboardClientPage({
                           type="button"
                           onClick={() => handleToggleWidgetVisible(w.id)}
                           className={cn(
-                            "flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium border transition-colors cursor-pointer",
+                            "flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
                             w.visible
-                              ? "bg-primary/10 text-foreground border-primary/30 hover:bg-primary/20"
-                              : "bg-secondary/50 text-muted-foreground border-white/5 opacity-60 hover:opacity-100",
+                              ? "border-primary/35 bg-primary/12 text-foreground hover:bg-primary/20"
+                              : "surface-base text-text-muted opacity-65 hover:opacity-100",
                           )}
                         >
                           {w.visible ? (
-                            <Eye className="w-3 h-3 text-primary shrink-0" />
+                            <Eye className="size-3.5 shrink-0 text-primary" />
                           ) : (
-                            <EyeOff className="w-3 h-3 text-muted-foreground shrink-0" />
+                            <EyeOff className="size-3.5 shrink-0 text-text-muted" />
                           )}
-                          <span className="text-[10px] font-mono text-muted-foreground">#{idx + 1}</span>
+                          <span className="font-mono text-xs text-text-secondary">#{idx + 1}</span>
                           <span>{meta.title}</span>
                         </button>
                       );
                     })}
                   </div>
                 </div>
-              </div>
+              </Card>
             )}
 
             <DndContext
@@ -958,7 +965,7 @@ export function DashboardClientPage({
               onDragCancel={handleDragCancel}
               onDragEnd={handleDragEnd}
             >
-              <div className="grid grid-cols-1 lg:grid-cols-6 gap-6 items-stretch">
+              <div className="grid grid-cols-1 lg:grid-cols-6 gap-5 sm:gap-6 items-stretch">
                 {visibleWidgets.map((widgetConfig, idx) => (
                   <SortableDashboardWidget
                     key={widgetConfig.id}
@@ -987,18 +994,21 @@ export function DashboardClientPage({
 
               <DragOverlay dropAnimation={null}>
                 {activeDragMeta && activeDragConfig ? (
-                  <div className="rounded-3xl border-2 border-primary bg-card/95 p-4 shadow-2xl min-w-[240px] max-w-[340px] pointer-events-none">
+                  <Card
+                    variant="elevated"
+                    className="pointer-events-none min-w-[240px] max-w-[340px] gap-1.5 border-2 border-primary/70 p-4 shadow-[var(--shadow-aurora-glow)]"
+                  >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <GripHorizontal className="w-4 h-4 text-primary shrink-0" />
-                        <span className="font-bold text-sm text-foreground truncate">{activeDragMeta.title}</span>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <GripHorizontal className="size-4 shrink-0 text-primary" />
+                        <span className="truncate text-sm font-semibold text-foreground">{activeDragMeta.title}</span>
                       </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary shrink-0">
+                      <Badge variant="lavender" className="shrink-0">
                         {COL_SPAN_LABELS.find((c) => c.span === activeDragConfig.colSpan)?.label ?? "100%"}
-                      </span>
+                      </Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1.5 line-clamp-2">{activeDragMeta.description}</p>
-                  </div>
+                    <p className="line-clamp-2 text-xs text-text-secondary">{activeDragMeta.description}</p>
+                  </Card>
                 ) : null}
               </DragOverlay>
             </DndContext>

@@ -24,17 +24,33 @@ export function DaySelectorCarousel({ days, selectedDate, onSelectDate }: DaySel
   const activeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (activeRef.current && containerRef.current) {
-      activeRef.current.scrollIntoView({
-        behavior: "smooth",
-        inline: "center",
-        block: "nearest",
-      });
-    }
+    const container = containerRef.current;
+    const activeEl = activeRef.current;
+    if (!container || !activeEl) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const activeRect = activeEl.getBoundingClientRect();
+    const activeCenterOffset =
+      container.scrollLeft + (activeRect.left - containerRect.left) + activeRect.width / 2;
+    const maxScrollLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+    const targetLeft = Math.min(
+      maxScrollLeft,
+      Math.max(0, activeCenterOffset - container.clientWidth / 2),
+    );
+
+    container.scrollTo({
+      left: targetLeft,
+      behavior: "smooth",
+    });
   }, [selectedDate]);
 
   return (
-    <div ref={containerRef} className="flex items-center gap-2.5 overflow-x-auto scrollbar-hide py-2 px-1 w-full -mx-1">
+    <div
+      ref={containerRef}
+      role="listbox"
+      aria-label="Selecionar dia da previsão"
+      className="flex items-center gap-2.5 overflow-x-auto scrollbar-hide py-2 px-1 w-full -mx-1"
+    >
       {days.map((item) => {
         const parsedDate = parseISO(item.date);
         const weekday = format(parsedDate, "EEE", { locale: ptBR }).toUpperCase().replace(".", "");
@@ -46,39 +62,46 @@ export function DaySelectorCarousel({ days, selectedDate, onSelectDate }: DaySel
             key={item.date}
             ref={isActive ? activeRef : undefined}
             type="button"
+            role="option"
+            aria-selected={isActive}
+            aria-label={`${weekday} dia ${dayNumber}${item.hasOverdue ? ", possui lançamento vencido" : ""}`}
+            data-selected={isActive || undefined}
             onClick={() => onSelectDate(item.date)}
             className={cn(
-              "flex flex-col items-center justify-center shrink-0 w-15 sm:w-16 py-3 px-2 rounded-2xl transition-all cursor-pointer select-none",
+              "relative flex flex-col items-center justify-center shrink-0 w-15 sm:w-16 py-3 px-2 rounded-2xl border cursor-pointer select-none outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 transition-[color,background-color,border-color,box-shadow,transform] duration-180 active:scale-[0.98]",
               isActive
-                ? "border-2 border-primary bg-primary/10 text-primary shadow-sm shadow-primary/20 scale-[1.02]"
-                : "border border-white/10 bg-card hover:bg-muted/40 hover:border-white/20 text-muted-foreground hover:text-foreground",
+                ? "surface-glass-interactive border-glass-border-selected bg-primary/14 text-foreground shadow-[var(--shadow-aurora-glow)]"
+                : "surface-base text-text-secondary hover:bg-surface-interactive/75 hover:border-glass-border-interactive hover:text-foreground",
             )}
           >
             <span
               className={cn(
-                "text-[11px] font-semibold uppercase tracking-wider mb-1",
-                isActive ? "text-primary" : "text-muted-foreground",
+                "text-xs font-semibold uppercase tracking-wider mb-1",
+                isActive ? "text-primary" : "text-text-secondary",
               )}
             >
               {weekday}
             </span>
             <span
               className={cn(
-                "text-lg sm:text-xl font-bold leading-none",
-                isActive ? "text-primary font-black" : "text-foreground",
+                "tabular-financial text-lg sm:text-xl leading-none",
+                isActive ? "text-foreground font-bold" : "text-foreground font-semibold",
               )}
             >
               {dayNumber}
             </span>
 
             {/* Ponto de destaque abaixo do número: dia ativo ou dia com lançamento vencido */}
-            <div className="h-2 flex items-center justify-center mt-1">
+            <div className="h-2 flex items-center justify-center mt-1.5">
               {isActive ? (
-                <span className="w-1.5 h-1.5 rounded-full bg-primary shadow-sm shadow-primary" />
+                <span className="size-1.5 rounded-full bg-primary shadow-[0_0_8px_var(--aurora-lavender)]" />
               ) : item.hasOverdue ? (
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-400" title="Dia com lançamento vencido" />
+                <span
+                  className="size-1.5 rounded-full bg-expense"
+                  title="Dia com lançamento vencido"
+                />
               ) : (
-                <span className="w-1.5 h-1.5 rounded-full bg-transparent" />
+                <span className="size-1.5 rounded-full bg-transparent" />
               )}
             </div>
           </button>

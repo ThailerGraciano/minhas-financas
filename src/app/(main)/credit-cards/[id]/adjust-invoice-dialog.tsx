@@ -1,7 +1,8 @@
-'use client';
+"use client";
 
-import { useState, useCallback } from 'react';
-import { Button } from '@/components/ui/button';
+import { adjustInvoice } from "@/app/actions/credit-cards";
+import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -10,11 +11,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { CurrencyInput } from '@/components/ui/currency-input';
-import { adjustInvoice } from '@/app/actions/credit-cards';
-import { Loader2, Settings2, TrendingUp, TrendingDown, Check } from 'lucide-react';
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { formatCurrency } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
+import { Check, Settings2, TrendingDown, TrendingUp } from "lucide-react";
+import { useCallback, useState } from "react";
+import { toast } from "sonner";
 
 interface AdjustInvoiceDialogProps {
   creditCardId: number;
@@ -27,10 +30,6 @@ export function AdjustInvoiceDialog({ creditCardId, competencyMonth, totalAmount
   const [realAmount, setRealAmount] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
-  };
-
   const difference = realAmount - totalAmount;
   const absDifference = Math.abs(difference);
   const hasNoDifference = Math.abs(difference) < 0.01;
@@ -42,7 +41,7 @@ export function AdjustInvoiceDialog({ creditCardId, competencyMonth, totalAmount
 
   const handleSubmit = async () => {
     if (realAmount <= 0) {
-      alert('Informe um valor válido maior que zero.');
+      toast.error("Informe um valor válido maior que zero.");
       return;
     }
 
@@ -56,10 +55,11 @@ export function AdjustInvoiceDialog({ creditCardId, competencyMonth, totalAmount
     setIsSubmitting(false);
 
     if (result.success) {
+      toast.success("Fatura ajustada com sucesso!");
       setOpen(false);
       setRealAmount(0);
     } else {
-      alert(result.error || 'Erro ao ajustar fatura');
+      toast.error(result.error || "Erro ao ajustar fatura.");
     }
   };
 
@@ -74,61 +74,74 @@ export function AdjustInvoiceDialog({ creditCardId, competencyMonth, totalAmount
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" className="w-full sm:w-auto gap-2">
-          <Settings2 className="w-4 h-4" />
+          <Settings2 className="size-4" />
           Ajustar Fatura
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[460px]">
         <DialogHeader>
           <DialogTitle>Ajustar Valor da Fatura</DialogTitle>
           <DialogDescription>
-            Informe o valor real da fatura (conforme o app do seu banco/cartão). Se houver diferença, uma transação de ajuste será criada automaticamente.
+            Informe o valor real da fatura (conforme o app do seu banco/cartão). Se houver diferença, uma transação de
+            ajuste será criada automaticamente.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
-          <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-            <span className="text-sm text-muted-foreground">Valor calculado atual:</span>
-            <span className="font-semibold">{formatCurrency(totalAmount)}</span>
+          <div className="surface-base flex items-center justify-between rounded-xl px-4 py-3">
+            <span className="text-sm text-text-secondary">Valor calculado atual:</span>
+            <span className="font-semibold text-foreground tabular-financial">{formatCurrency(totalAmount)}</span>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="real-amount">Valor Real da Fatura (R$)</Label>
+            <Label htmlFor="real-amount" className="text-field-label">
+              Valor Real da Fatura (R$)
+            </Label>
             <CurrencyInput
               id="real-amount"
               name="realAmount"
+              value={realAmount}
               onValueChange={handleRealAmountChange}
               required
             />
           </div>
 
           {realAmount > 0 && (
-            <div className={`flex items-center justify-between p-3 rounded-lg border ${
-              hasNoDifference
-                ? 'bg-green-500/10 border-green-500/30'
-                : isIncrease
-                  ? 'bg-red-500/10 border-red-500/30'
-                  : 'bg-blue-500/10 border-blue-500/30'
-            }`}>
-              <div className="flex items-center gap-2">
+            <div
+              className={cn(
+                "flex items-center justify-between gap-3 rounded-xl border px-4 py-3",
+                hasNoDifference
+                  ? "bg-income-soft border-income-border"
+                  : isIncrease
+                    ? "bg-expense-soft border-expense-border"
+                    : "bg-info-soft border-info-border",
+              )}
+            >
+              <div className="flex items-center gap-2 min-w-0">
                 {hasNoDifference ? (
-                  <Check className="w-4 h-4 text-green-500" />
+                  <Check className="size-4 shrink-0 text-income" />
                 ) : isIncrease ? (
-                  <TrendingUp className="w-4 h-4 text-red-500" />
+                  <TrendingUp className="size-4 shrink-0 text-expense" />
                 ) : (
-                  <TrendingDown className="w-4 h-4 text-blue-500" />
+                  <TrendingDown className="size-4 shrink-0 text-info" />
                 )}
-                <span className="text-sm font-medium">
+                <span className="text-sm font-medium text-foreground">
                   {hasNoDifference
-                    ? 'Valores iguais — sem ajuste necessário'
+                    ? "Valores iguais — sem ajuste necessário"
                     : isIncrease
-                      ? 'Será criado um ajuste de fatura'
-                      : 'Será criado um adiantamento de fatura'}
+                      ? "Será criado um ajuste de fatura"
+                      : "Será criado um adiantamento de fatura"}
                 </span>
               </div>
               {!hasNoDifference && (
-                <span className={`font-bold ${isIncrease ? 'text-red-500' : 'text-blue-500'}`}>
-                  {isIncrease ? '+' : '-'}{formatCurrency(absDifference)}
+                <span
+                  className={cn(
+                    "font-bold tabular-financial shrink-0",
+                    isIncrease ? "text-expense" : "text-info",
+                  )}
+                >
+                  {isIncrease ? "+" : "-"}
+                  {formatCurrency(absDifference)}
                 </span>
               )}
             </div>
@@ -140,11 +153,12 @@ export function AdjustInvoiceDialog({ creditCardId, competencyMonth, totalAmount
             Cancelar
           </Button>
           <Button
+            type="button"
             onClick={handleSubmit}
-            isLoading={isSubmitting} disabled={realAmount <= 0 || hasNoDifference || isSubmitting}
+            isLoading={isSubmitting}
+            disabled={realAmount <= 0 || hasNoDifference || isSubmitting}
           >
-            
-            Confirmar Ajuste
+            {isSubmitting ? "Confirmando..." : "Confirmar Ajuste"}
           </Button>
         </DialogFooter>
       </DialogContent>

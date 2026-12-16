@@ -95,52 +95,55 @@ export function InvoiceDashboardSection({ transactions }: InvoiceDashboardSectio
   }, [transactions]);
 
   return (
-    <Card>
+    <Card variant="glass">
       <CardHeader
         className="flex flex-row items-center justify-between gap-2 px-4 sm:px-6 cursor-pointer select-none"
         onClick={() => setIsOpen((prev) => !prev)}
       >
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <LayoutDashboard className="w-4 h-4" />
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="size-9 rounded-xl bg-primary/15 border border-primary/30 text-primary flex items-center justify-center shrink-0">
+            <LayoutDashboard className="size-4" />
           </div>
-          <div>
-            <CardTitle className="text-sm md:text-base font-semibold">Dashboard</CardTitle>
-            <p className="text-xs text-muted-foreground">Mapeamento proporcional das despesas desta fatura</p>
+          <div className="min-w-0">
+            <CardTitle className="text-section-title text-foreground">Dashboard da Fatura</CardTitle>
+            <p className="text-xs text-text-secondary truncate">
+              Mapeamento proporcional das despesas desta fatura
+            </p>
           </div>
         </div>
 
         <Button
           type="button"
-          variant="outline"
+          variant="glass"
           size="sm"
+          aria-expanded={isOpen}
           onClick={(e) => {
             e.stopPropagation();
             setIsOpen((prev) => !prev);
           }}
-          className="rounded-full text-xs font-semibold px-3.5 border-white/10 hover:bg-white/5 cursor-pointer shrink-0"
+          className="rounded-full text-xs font-semibold px-3.5 shrink-0"
         >
           {isOpen ? (
             <>
               Recolher
-              <ChevronUp className="w-3.5 h-3.5 ml-1.5" />
+              <ChevronUp className="size-3.5" />
             </>
           ) : (
             <>
               Expandir
-              <ChevronDown className="w-3.5 h-3.5 ml-1.5" />
+              <ChevronDown className="size-3.5" />
             </>
           )}
         </Button>
       </CardHeader>
 
       {isOpen && (
-        <CardContent className="px-4 sm:px-6 pt-2 border-t border-white/5 animate-in fade-in-50 duration-200">
-          <div className="flex flex-row items-center gap-2 mb-4 pt-2">
-            <Grid3X3 className="h-5 w-5 text-primary shrink-0" />
+        <CardContent className="px-4 sm:px-6 pt-4 border-t border-glass-border animate-in fade-in-50 duration-200">
+          <div className="flex flex-row items-center gap-2.5 mb-4">
+            <Grid3X3 className="size-5 text-primary shrink-0" />
             <div>
-              <h3 className="text-base sm:text-lg font-bold">Mapeamento de Despesas</h3>
-              <p className="text-xs text-muted-foreground">
+              <h3 className="text-section-title text-foreground">Mapeamento de Despesas</h3>
+              <p className="text-xs text-text-secondary">
                 Distribuição proporcional de gastos por categoria nesta fatura
               </p>
             </div>
@@ -151,4 +154,3 @@ export function InvoiceDashboardSection({ transactions }: InvoiceDashboardSectio
     </Card>
   );
 }
-

@@ -3,6 +3,11 @@
 import { TransactionFormDialog } from "@/components/transaction-form-dialog";
 import { useOptionalTransactionModal } from "@/components/transaction-modal-provider";
 import type { TransactionTab } from "@/components/transaction-theme";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Divider } from "@/components/ui/divider";
+import { IconButton } from "@/components/ui/icon-button";
+import { MASKED_CURRENCY, formatCurrency } from "@/lib/format-currency";
 import {
   Archive,
   ArrowDownLeft,
@@ -54,147 +59,134 @@ export function AccountBalancesSummary({
     if (onToggleShowBalance) {
       onToggleShowBalance();
     } else {
-      setInternalShowBalance(!internalShowBalance);
+      setInternalShowBalance((prev) => !prev);
     }
-  };
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
   };
 
   const getAccountTypeIcon = (type: string) => {
     switch (type) {
       case "savings":
-        return <PiggyBank className="w-3.5 h-3.5 text-blue-400" />;
+        return <PiggyBank className="size-3.5 text-info" />;
       case "wallet":
-        return <Wallet className="w-3.5 h-3.5 text-emerald-400" />;
+        return <Wallet className="size-3.5 text-income" />;
       case "stash":
-        return <Archive className="w-3.5 h-3.5 text-amber-400" />;
+        return <Archive className="size-3.5 text-warning" />;
       case "food":
-        return <Utensils className="w-3.5 h-3.5 text-orange-400" />;
+        return <Utensils className="size-3.5 text-aurora-mint" />;
       case "meal":
-        return <Coffee className="w-3.5 h-3.5 text-amber-400" />;
+        return <Coffee className="size-3.5 text-warning" />;
       default:
-        return <Landmark className="w-3.5 h-3.5 text-purple-400" />;
+        return <Landmark className="size-3.5 text-primary" />;
     }
   };
 
   return (
-    <div className="bg-card/90 rounded-[2rem] border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.12),0_8px_32px_rgba(0,0,0,0.4)] flex flex-col justify-between p-5 sm:p-6 relative overflow-hidden h-full">
-      {/* Specular top highlight */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-      {/* Background Glow */}
-      <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-[radial-gradient(circle,rgba(130,10,209,0.14)_0%,transparent_70%)] rounded-full pointer-events-none" />
+    <Card variant="glass" className="relative h-full justify-between p-5 sm:p-6">
+      <div
+        className="pointer-events-none absolute -top-16 -right-16 size-64 rounded-full bg-[radial-gradient(circle,var(--aurora-glow-lavender)_0%,transparent_70%)]"
+        aria-hidden="true"
+      />
 
-      {/* Saldo Total Geral Header & Valor */}
-      <div className="flex flex-col space-y-3 relative z-10">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+      <CardHeader className="relative z-10 p-0 gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-field-label">
             <span>Saldo Total Geral</span>
+            <IconButton
+              type="button"
+              size="xs"
+              variant="ghost"
+              onClick={handleToggle}
+              aria-label={showBalance ? "Ocultar saldo" : "Mostrar saldo"}
+              tooltip={showBalance ? "Ocultar valores" : "Mostrar valores"}
+            >
+              {showBalance ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+            </IconButton>
+          </div>
+          <Badge variant="success">Contas Ativas</Badge>
+        </div>
+
+        <div className="text-display-kpi text-foreground whitespace-nowrap min-w-0">
+          {showBalance ? formatCurrency(totalBalance) : MASKED_CURRENCY}
+        </div>
+      </CardHeader>
+
+      <CardContent className="relative z-10 flex flex-1 flex-col justify-between gap-4 p-0">
+        {balancesByType && balancesByType.length > 0 && (
+          <div className="space-y-2.5 pt-2">
+            <Divider variant="subtle" />
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-xs font-semibold text-foreground">Distribuição por Tipo</span>
+              <span className="text-helper">
+                {balancesByType.length} {balancesByType.length === 1 ? "tipo" : "tipos"}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {balancesByType.slice(0, 4).map((b) => (
+                <div
+                  key={b.type}
+                  className="surface-base flex min-w-0 flex-col justify-center rounded-xl p-2.5"
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {getAccountTypeIcon(b.type)}
+                    <span className="text-xs text-text-secondary truncate">{b.label}</span>
+                  </div>
+                  <span className="tabular-financial mt-1 text-xs sm:text-sm font-semibold text-foreground whitespace-nowrap">
+                    {showBalance ? formatCurrency(b.total) : MASKED_CURRENCY}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-auto space-y-3 pt-1">
+          <Divider variant="subtle" />
+          <div className="grid grid-cols-4 gap-2">
             <button
               type="button"
-              onClick={handleToggle}
-              className="p-1 rounded-full hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              title={showBalance ? "Ocultar saldo" : "Mostrar saldo"}
-              aria-label={showBalance ? "Ocultar saldo" : "Mostrar saldo"}
+              onClick={() => handleOpenTransaction("transfer")}
+              className="surface-base group flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl p-2.5 text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-info-border hover:bg-surface-interactive hover:text-foreground active:scale-[0.98]"
             >
-              {showBalance ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-            </button>
-          </div>
-          <div className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-xs font-bold tracking-wide border border-emerald-500/20">
-            Contas Ativas
-          </div>
-        </div>
-
-        <div className="text-3xl sm:text-4xl lg:text-3xl xl:text-4xl font-black text-foreground tracking-tight whitespace-nowrap min-w-0">
-          {showBalance ? (
-            <>
-              <span className="text-primary text-xl sm:text-2xl lg:text-xl xl:text-2xl mr-1.5 font-bold tracking-normal">
-                R$
-              </span>
-              <span className="tabular-nums">{formatCurrency(totalBalance)}</span>
-            </>
-          ) : (
-            <span className="tracking-widest">••••••</span>
-          )}
-        </div>
-      </div>
-
-      {/* Distribuição por Tipo de Conta */}
-      {balancesByType && balancesByType.length > 0 && (
-        <div className="border-t border-white/5 pt-3.5 my-3 relative z-10 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-foreground">Distribuição por Tipo</span>
-            <span className="text-[10px] text-muted-foreground">{balancesByType.length} tipos de conta</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            {balancesByType.slice(0, 4).map((b) => (
-              <div
-                key={b.type}
-                className="p-2.5 rounded-xl bg-card/90 border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-center min-w-0"
-              >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  {getAccountTypeIcon(b.type)}
-                  <span className="text-[11px] font-medium text-muted-foreground truncate">{b.label}</span>
-                </div>
-                <span className="text-xs sm:text-sm font-bold text-foreground mt-1 tabular-nums whitespace-nowrap">
-                  {showBalance ? `R$ ${formatCurrency(b.total)}` : "••••••"}
-                </span>
+              <div className="flex size-9 items-center justify-center rounded-full bg-info-soft text-info transition-transform duration-150 group-hover:scale-105">
+                <ArrowLeftRight className="size-4" />
               </div>
-            ))}
+              <span className="text-xs font-medium">Transferir</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleOpenTransaction("income")}
+              className="surface-base group flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl p-2.5 text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-income-border hover:bg-surface-interactive hover:text-foreground active:scale-[0.98]"
+            >
+              <div className="flex size-9 items-center justify-center rounded-full bg-income-soft text-income transition-transform duration-150 group-hover:scale-105">
+                <ArrowDownLeft className="size-4" />
+              </div>
+              <span className="text-xs font-medium">Depositar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleOpenTransaction("expense")}
+              className="surface-base group flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl p-2.5 text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-expense-border hover:bg-surface-interactive hover:text-foreground active:scale-[0.98]"
+            >
+              <div className="flex size-9 items-center justify-center rounded-full bg-expense-soft text-expense transition-transform duration-150 group-hover:scale-105">
+                <Barcode className="size-4" />
+              </div>
+              <span className="text-xs font-medium">Pagar</span>
+            </button>
+
+            <Link
+              href="/power-grid"
+              className="surface-base group flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl p-2.5 text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-glass-border-interactive hover:bg-surface-interactive hover:text-foreground active:scale-[0.98]"
+            >
+              <div className="flex size-9 items-center justify-center rounded-full bg-surface-interactive text-foreground transition-transform duration-150 group-hover:scale-105">
+                <MoreHorizontal className="size-4" />
+              </div>
+              <span className="text-xs font-medium">Mais</span>
+            </Link>
           </div>
         </div>
-      )}
-
-      {/* Quick Actions Grid (Thumb Zone) */}
-      <div className="grid grid-cols-4 gap-2 mt-auto pt-4 border-t border-white/5 relative z-10">
-        {/* Transferir */}
-        <button
-          type="button"
-          onClick={() => handleOpenTransaction("transfer")}
-          className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-colors text-muted-foreground hover:text-foreground cursor-pointer group"
-        >
-          <div className="w-10 h-10 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-            <ArrowLeftRight className="w-5 h-5" />
-          </div>
-          <span className="text-xs font-medium">Transferir</span>
-        </button>
-
-        {/* Depositar */}
-        <button
-          type="button"
-          onClick={() => handleOpenTransaction("income")}
-          className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-colors text-muted-foreground hover:text-foreground cursor-pointer group"
-        >
-          <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-            <ArrowDownLeft className="w-5 h-5" />
-          </div>
-          <span className="text-xs font-medium">Depositar</span>
-        </button>
-
-        {/* Pagar */}
-        <button
-          type="button"
-          onClick={() => handleOpenTransaction("expense")}
-          className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-colors text-muted-foreground hover:text-foreground cursor-pointer group"
-        >
-          <div className="w-10 h-10 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-            <Barcode className="w-5 h-5" />
-          </div>
-          <span className="text-xs font-medium">Pagar</span>
-        </button>
-
-        {/* Mais */}
-        <Link
-          href="/power-grid"
-          className="flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 transition-colors text-muted-foreground hover:text-foreground cursor-pointer group"
-        >
-          <div className="w-10 h-10 rounded-full bg-white/10 text-foreground flex items-center justify-center group-hover:scale-110 transition-transform">
-            <MoreHorizontal className="w-5 h-5" />
-          </div>
-          <span className="text-xs font-medium">Mais</span>
-        </Link>
-      </div>
+      </CardContent>
 
       {!transactionModal && (
         <TransactionFormDialog
@@ -205,6 +197,6 @@ export function AccountBalancesSummary({
           initialTab={fallbackModalTab ?? "expense"}
         />
       )}
-    </div>
+    </Card>
   );
 }

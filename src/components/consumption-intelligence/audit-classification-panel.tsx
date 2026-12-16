@@ -3,6 +3,8 @@
 import { updateTransactionConsumptionNature } from "@/app/actions/consumption-intelligence";
 import { CategoryIcon } from "@/components/category-icon";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -13,7 +15,17 @@ import {
   type ConsumptionNature,
 } from "@/lib/consumption-intelligence";
 import { cn } from "@/lib/utils";
-import { AlertTriangle, CreditCard, Landmark, Layers, Loader2, RotateCcw, Search, Settings2 } from "lucide-react";
+import {
+  AlertTriangle,
+  CreditCard,
+  FileSearch,
+  Landmark,
+  Layers,
+  Loader2,
+  RotateCcw,
+  Search,
+  Settings2,
+} from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -135,18 +147,17 @@ export function AuditClassificationPanel({
   return (
     <div className="space-y-3.5">
       {/* Barra de regra de subcategoria/categoria + atalho para /categories */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/[0.025] border border-white/[0.07] px-3 py-2 text-xs">
-        <label className="flex items-center gap-2 cursor-pointer select-none text-foreground/90">
+      <div className="surface-base flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs">
+        <label className="flex items-center gap-2.5 cursor-pointer select-none text-foreground">
           <Switch checked={applyToRule} onCheckedChange={setApplyToRule} />
           <span>Salvar também como regra padrão da subcategoria (ou categoria)</span>
         </label>
-        <Link
-          href="/categories"
-          className="inline-flex items-center gap-1.5 text-primary font-semibold hover:underline"
-        >
-          <Settings2 className="h-3.5 w-3.5" />
-          <span>Gerenciar em Categorias</span>
-        </Link>
+        <Button asChild variant="link" size="xs" className="h-auto p-0 text-xs font-semibold">
+          <Link href="/categories" className="inline-flex items-center gap-1.5">
+            <Settings2 className="size-3.5" />
+            <span>Gerenciar em Categorias</span>
+          </Link>
+        </Button>
       </div>
 
       {/* Filtros rápidos por natureza */}
@@ -155,10 +166,10 @@ export function AuditClassificationPanel({
           type="button"
           onClick={() => onFilterNatureChange("all")}
           className={cn(
-            "px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer",
+            "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-[background-color,border-color,color] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
             filterNature === "all"
-              ? "bg-primary text-primary-foreground border-primary"
-              : "bg-white/[0.04] text-muted-foreground border-white/[0.08] hover:text-foreground",
+              ? "border-primary/50 bg-primary/18 text-foreground"
+              : "surface-base text-text-secondary hover:border-glass-border-interactive hover:text-foreground",
           )}
         >
           Todos ({transactions.length})
@@ -173,42 +184,42 @@ export function AuditClassificationPanel({
             "financial_movement",
             "individual_withdrawal",
           ] as const
-        ).map(
-          (nat) => {
-            const meta = NATURE_META[nat];
-            const count = countsByNature[nat];
-            if (count === 0 && nat !== "unclassified") return null;
-            return (
-              <button
-                key={nat}
-                type="button"
-                onClick={() => onFilterNatureChange(filterNature === nat ? "all" : nat)}
-                className={cn(
-                  "px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer flex items-center gap-1.5",
-                  filterNature === nat
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-white/[0.04] text-muted-foreground border-white/[0.08] hover:text-foreground",
-                )}
-              >
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.dotColor }} />
-                <span>
-                  {meta.shortLabel} ({count})
-                </span>
-              </button>
-            );
-          },
-        )}
+        ).map((nat) => {
+          const meta = NATURE_META[nat];
+          const count = countsByNature[nat];
+          if (count === 0 && nat !== "unclassified") return null;
+          const isSelected = filterNature === nat;
+          return (
+            <button
+              key={nat}
+              type="button"
+              onClick={() => onFilterNatureChange(isSelected ? "all" : nat)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-[background-color,border-color,color] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
+                isSelected
+                  ? "border-primary/50 bg-primary/18 text-foreground"
+                  : "surface-base text-text-secondary hover:border-glass-border-interactive hover:text-foreground",
+              )}
+            >
+              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: meta.dotColor }} />
+              <span>
+                {meta.shortLabel} ({count})
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Barra de filtros adicionais */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
         <div className="relative flex-1">
-          <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-text-secondary" />
           <Input
+            inputSize="sm"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Buscar descrição ou categoria..."
-            className="h-9 pl-8 text-xs bg-white/[0.03] border-white/[0.08]"
+            className="pl-8"
           />
         </div>
 
@@ -217,7 +228,7 @@ export function AuditClassificationPanel({
             value={filterWeek === null ? "all" : String(filterWeek)}
             onValueChange={(val) => onFilterWeekChange(val === "all" ? null : Number(val))}
           >
-            <SelectTrigger className="h-9 w-[130px] text-xs bg-white/[0.03] border-white/[0.08]">
+            <SelectTrigger size="sm" className="w-[135px]">
               <SelectValue placeholder="Semana" />
             </SelectTrigger>
             <SelectContent>
@@ -234,7 +245,7 @@ export function AuditClassificationPanel({
             value={filterCategoryId === null ? "all" : String(filterCategoryId)}
             onValueChange={(val) => onFilterCategoryIdChange(val === "all" ? null : Number(val))}
           >
-            <SelectTrigger className="h-9 w-[160px] text-xs bg-white/[0.03] border-white/[0.08]">
+            <SelectTrigger size="sm" className="w-[170px]">
               <SelectValue placeholder="Categoria" />
             </SelectTrigger>
             <SelectContent>
@@ -248,29 +259,35 @@ export function AuditClassificationPanel({
           </Select>
 
           {hasActiveFilters && (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => {
                 onFilterNatureChange("all");
                 onFilterWeekChange(null);
                 onFilterCategoryIdChange(null);
                 setSearchTerm("");
               }}
-              className="h-9 px-2.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 cursor-pointer"
               title="Limpar filtros"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="size-3.5" />
               <span>Limpar</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
-      {/* Lista de lançamentos auditáveis */}
+      {/* Lista densa de lançamentos auditáveis (surface-base sem blur para 60fps no scroll) */}
       {filteredTransactions.length === 0 ? (
-        <div className="flex h-[150px] items-center justify-center text-xs text-muted-foreground border border-dashed border-white/10 rounded-2xl px-4 text-center">
-          Nenhum lançamento encontrado com os filtros atuais nesta competência.
-        </div>
+        <EmptyState
+          surface="transparent"
+          size="sm"
+          icon={<FileSearch className="size-5 text-text-secondary" />}
+          title="Nenhum lançamento encontrado"
+          description="Nenhum lançamento encontrado com os filtros atuais nesta competência."
+          className="min-h-[160px]"
+        />
       ) : (
         <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">
           {filteredTransactions.map((tx) => {
@@ -282,47 +299,41 @@ export function AuditClassificationPanel({
               <div
                 key={tx.id}
                 className={cn(
-                  "rounded-2xl border p-3 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3",
+                  "flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border p-3.5 transition-colors duration-150",
                   tx.effectiveNature === "unclassified"
-                    ? "bg-rose-500/[0.05] border-rose-500/25"
-                    : "bg-white/[0.025] border-white/[0.07]",
+                    ? "border-expense-border bg-expense-soft/45"
+                    : "surface-base hover:bg-surface-elevated/65",
                 )}
               >
                 <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                  <div className="h-8 w-8 rounded-xl bg-white/[0.06] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
-                    <CategoryIcon name={tx.categoryIcon} className="h-4 w-4 text-primary" />
+                  <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-elevated">
+                    <CategoryIcon name={tx.categoryIcon} className="size-4 text-primary" />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-xs sm:text-sm text-foreground truncate max-w-[280px]">
+                      <span className="max-w-[280px] truncate text-xs sm:text-sm font-semibold text-foreground">
                         {tx.description}
                       </span>
                       {tx.installmentTotal && tx.installmentTotal > 1 && (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] border-sky-500/35 bg-sky-500/10 text-sky-300 gap-1"
-                        >
-                          <Layers className="h-2.5 w-2.5" />
+                        <Badge variant="info" className="h-5 gap-1 px-2 text-xs">
+                          <Layers className="size-3" />
                           {tx.installmentCurrent ?? "?"}/{tx.installmentTotal}
                         </Badge>
                       )}
                       {tx.isRefund && (
-                        <Badge variant="outline" className="text-[10px] border-emerald-500/35 text-emerald-300">
+                        <Badge variant="success" className="h-5 px-2 text-xs">
                           Estorno
                         </Badge>
                       )}
                       {tx.isAnomalyWarning && (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] border-amber-500/40 bg-amber-500/10 text-amber-300 gap-1"
-                        >
-                          <AlertTriangle className="h-2.5 w-2.5" />
+                        <Badge variant="warning" className="h-5 gap-1 px-2 text-xs">
+                          <AlertTriangle className="size-3" />
                           Valor atípico
                         </Badge>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
                       <span>
                         Sem {tx.weekNumber} • {formattedDate}
                       </span>
@@ -336,9 +347,9 @@ export function AuditClassificationPanel({
                           <span>•</span>
                           <span className="inline-flex items-center gap-1">
                             {tx.creditCardName ? (
-                              <CreditCard className="h-3 w-3 text-primary" />
+                              <CreditCard className="size-3 text-primary" />
                             ) : (
-                              <Landmark className="h-3 w-3 text-muted-foreground" />
+                              <Landmark className="size-3 text-text-secondary" />
                             )}
                             {tx.creditCardName ?? tx.accountName}
                           </span>
@@ -346,8 +357,8 @@ export function AuditClassificationPanel({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground/90">
-                      <Badge variant="outline" className="text-[10px] border-white/10 bg-white/[0.03] px-1.5 py-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+                      <Badge variant="outline" className="h-5 px-2 text-xs">
                         {SOURCE_LABELS[tx.effectiveSource]}
                       </Badge>
                       <span>{tx.classificationReason}</span>
@@ -358,23 +369,24 @@ export function AuditClassificationPanel({
                 <div className="flex items-center justify-between lg:justify-end gap-3 shrink-0">
                   <span
                     className={cn(
-                      "font-bold text-sm tabular-nums",
-                      tx.amount < 0 ? "text-emerald-400" : "text-foreground",
+                      "tabular-financial text-sm font-bold",
+                      tx.amount < 0 ? "text-income" : "text-foreground",
                     )}
                   >
                     {formatCurrencyBRL(tx.amount, showBalance)}
                   </span>
 
                   <div className="flex items-center gap-1.5">
-                    {isUpdating && <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />}
+                    {isUpdating && <Loader2 className="size-3.5 animate-spin text-primary" />}
                     <Select
                       value={tx.effectiveNature}
                       onValueChange={(val) => handleChangeNature(tx, val)}
                       disabled={isUpdating}
                     >
                       <SelectTrigger
+                        size="sm"
                         aria-label={`Classificar natureza de ${tx.description}`}
-                        className={cn("h-8 w-[185px] text-xs font-medium", natureMeta.badgeClass)}
+                        className={cn("w-[190px] font-medium", natureMeta.badgeClass)}
                       >
                         <SelectValue />
                       </SelectTrigger>
@@ -383,7 +395,7 @@ export function AuditClassificationPanel({
                           <SelectItem key={opt} value={opt} className="text-xs">
                             <span className="inline-flex items-center gap-2">
                               <span
-                                className="h-2 w-2 rounded-full shrink-0"
+                                className="size-2 shrink-0 rounded-full"
                                 style={{ backgroundColor: NATURE_META[opt].dotColor }}
                               />
                               <span>{NATURE_META[opt].label}</span>

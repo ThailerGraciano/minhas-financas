@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Plus } from "lucide-react";
+import { createCategory, createSubcategory } from "@/app/actions/categories";
+import { CATEGORY_ICONS_LIST } from "@/components/category-icon";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,11 +12,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createCategory, createSubcategory } from "@/app/actions/categories";
-import { CATEGORY_ICONS_LIST } from "@/components/category-icon";
 import { cn } from "@/lib/utils";
+import { Plus } from "lucide-react";
+import { useState } from "react";
 
 interface QuickCategoryDialogProps {
   type: "income" | "expense";
@@ -54,7 +55,7 @@ export function QuickCategoryDialog({
         setIsPending(false);
         return;
       }
-      
+
       const subRes = await createSubcategory(subcategoryName.trim(), parentCategoryId);
       if (!subRes.success || !subRes.subcategory) {
         setError(subRes.error || "Erro ao criar subcategoria");
@@ -72,7 +73,7 @@ export function QuickCategoryDialog({
 
     // 1. Create the category
     const res = await createCategory(name, type, selectedIcon);
-    
+
     if (!res.success || !res.category) {
       setError(res.error || "Erro ao criar categoria");
       setIsPending(false);
@@ -92,67 +93,71 @@ export function QuickCategoryDialog({
 
     setIsPending(false);
     setOpen(false);
-    setSelectedIcon("Tag"); // Reset for next time
+    setSelectedIcon("Tag");
     onSuccess(String(newCategoryId), newSubcategoryId);
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
+        <IconButton
           type="button"
           variant="outline"
-          size="icon"
-          className={cn("h-12 w-12 shrink-0 rounded-xl border-dashed", triggerClassName)}
-          title={isSubcategoryMode ? "Nova subcategoria" : "Nova categoria"}
+          size="default"
+          aria-label={isSubcategoryMode ? "Nova subcategoria" : "Nova categoria"}
+          className={cn(
+            "shrink-0 rounded-xl border-dashed border-border hover:border-glass-border-interactive text-text-secondary hover:text-foreground",
+            triggerClassName,
+          )}
         >
-          <Plus className="h-5 w-5 text-muted-foreground" />
-        </Button>
+          <Plus className="size-4" />
+        </IconButton>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px] z-[200]">
+      <DialogContent className="sm:max-w-[440px] z-[200]">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>{isSubcategoryMode ? "Nova Subcategoria" : "Nova Categoria"}</DialogTitle>
             <DialogDescription>
-              {isSubcategoryMode 
+              {isSubcategoryMode
                 ? "Crie uma subcategoria vinculada à categoria selecionada."
-                : "Crie rapidamente uma categoria para esta transação."
-              }
+                : "Crie rapidamente uma categoria para esta transação."}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="quick-category-name">Nome da Categoria</Label>
-              <Input 
-                id="quick-category-name" 
-                name="name" 
-                required={!isSubcategoryMode} 
+              <Label htmlFor="quick-category-name" className="text-field-label">
+                Nome da Categoria
+              </Label>
+              <Input
+                id="quick-category-name"
+                name="name"
+                required={!isSubcategoryMode}
                 disabled={isSubcategoryMode}
                 defaultValue={isSubcategoryMode ? parentCategoryName : ""}
-                placeholder="Ex: Casa, Lazer..." 
+                placeholder="Ex: Casa, Lazer..."
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="quick-subcategory-name">
+              <Label htmlFor="quick-subcategory-name" className="text-field-label">
                 {isSubcategoryMode ? "Nome da Subcategoria" : "Subcategoria (Opcional)"}
               </Label>
-              <Input 
-                id="quick-subcategory-name" 
-                name="subcategoryName" 
+              <Input
+                id="quick-subcategory-name"
+                name="subcategoryName"
                 required={isSubcategoryMode}
-                placeholder="Ex: Aluguel, Cinema..." 
+                placeholder="Ex: Aluguel, Cinema..."
               />
               {!isSubcategoryMode && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-helper">
                   Se deixado em branco, a transação usará a subcategoria &quot;Geral&quot;.
                 </p>
               )}
             </div>
-            
+
             {!isSubcategoryMode && (
               <div className="grid gap-2">
-                <Label>Ícone</Label>
-                <div className="grid grid-cols-5 gap-2 p-3 border rounded-md bg-muted/20 max-h-[160px] overflow-y-auto">
+                <Label className="text-field-label">Ícone</Label>
+                <div className="surface-base grid grid-cols-6 gap-1.5 rounded-2xl p-2.5 max-h-[176px] overflow-y-auto">
                   {CATEGORY_ICONS_LIST.map(({ name, Icon }) => {
                     const isSelected = selectedIcon === name;
                     return (
@@ -160,32 +165,39 @@ export function QuickCategoryDialog({
                         key={name}
                         type="button"
                         onClick={() => setSelectedIcon(name)}
-                        className={`flex items-center justify-center p-2 rounded-md transition-all border ${
-                          isSelected 
-                            ? 'bg-primary border-primary text-primary-foreground scale-105 shadow-sm' 
-                            : 'bg-background border-transparent hover:bg-muted text-muted-foreground hover:text-foreground'
-                        }`}
+                        aria-label={`Ícone ${name}`}
+                        aria-pressed={isSelected}
                         title={name}
+                        className={cn(
+                          "flex aspect-square items-center justify-center rounded-xl border cursor-pointer outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.96]",
+                          isSelected
+                            ? "bg-primary/18 border-glass-border-selected text-primary shadow-[var(--shadow-aurora-glow)]"
+                            : "border-transparent bg-transparent text-text-secondary hover:bg-surface-interactive/75 hover:text-foreground",
+                        )}
                       >
-                        <Icon className="h-5 w-5" />
+                        <Icon className="size-4" />
                       </button>
                     );
                   })}
                 </div>
               </div>
             )}
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <div className="rounded-xl bg-expense-soft border border-expense-border px-3 py-2 text-xs font-medium text-expense">
+                {error}
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={isPending}>
               Cancelar
             </Button>
             <Button type="submit" isLoading={isPending} disabled={isPending}>
-              
-              {isPending 
-                ? (isSubcategoryMode ? "Criando..." : "Criando...") 
-                : (isSubcategoryMode ? "Criar Subcategoria" : "Criar Categoria")
-              }
+              {isPending
+                ? "Criando..."
+                : isSubcategoryMode
+                  ? "Criar Subcategoria"
+                  : "Criar Categoria"}
             </Button>
           </DialogFooter>
         </form>

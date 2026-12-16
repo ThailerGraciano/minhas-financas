@@ -1,13 +1,14 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { getDefaultCompetencyMonth } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
 import { addMonths, format, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 interface CompetencyFilterProps {
   /** Dia de fechamento do ciclo financeiro (ex: 25) */
@@ -22,6 +23,8 @@ interface CompetencyFilterProps {
   className?: string;
 }
 
+const emptySubscribe = () => () => {};
+
 /**
  * Filtro de competência (mês/ano) com setas de navegação e select.
  * Usa searchParams (?month=YYYY-MM) para persistir o estado na URL,
@@ -32,36 +35,55 @@ export function CompetencyFilter({ closingDay, value, defaultMonth, onChange, cl
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const fallbackMonth = defaultMonth || format(new Date(), "yyyy-MM");
+  const fallbackMonth = defaultMonth || getDefaultCompetencyMonth(closingDay);
 
   // Se 'value' foi fornecido, usamos ele (controlled mode), senão usamos a URL
   const currentMonth = value !== undefined ? value : searchParams.get("month") || fallbackMonth;
-  const currentDate = new Date(`${currentMonth}-01T00:00:00`);
+  const currentDate = useMemo(() => new Date(`${currentMonth}-01T00:00:00`), [currentMonth]);
 
-  // Gera opções: 12 meses passados + mês atual + 12 meses futuros
-  const [isMounted, setIsMounted] = useState(false);
-  useEffect(() => {
-    // eslint-disable-next-line
-    setIsMounted(true);
-  }, []);
+  const isMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
-  const monthOptions = isMounted
-    ? (() => {
-        const options: { value: string; label: string }[] = [];
-        const now = new Date();
+  const activeMonthLabel = useMemo(() => {
+    if (!currentMonth || Number.isNaN(currentDate.getTime())) return currentMonth;
+    const rawLabel = format(currentDate, "MMMM yyyy", { locale: ptBR });
+    return rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
+  }, [currentMonth, currentDate]);
 
-        for (let i = -12; i <= 12; i++) {
-          const d = addMonths(now, i);
-          const value = format(d, "yyyy-MM");
-          const label = format(d, "MMMM yyyy", { locale: ptBR });
-          options.push({
-            value,
-            label: label.charAt(0).toUpperCase() + label.slice(1),
-          });
-        }
-        return options;
-      })()
-    : [];
+  // Gera opções: 12 meses passados + mês atual + 12 meses futuros (com fallback determinístico no SSR)
+  const monthOptions = useMemo(() => {
+    if (!isMounted) {
+      return currentMonth ? [{ value: currentMonth, label: activeMonthLabel }] : [];
+    }
+
+    const options: { value: string; label: string }[] = [];
+    const seen = new Set<string>();
+    const now = new Date();
+
+    for (let i = -12; i <= 12; i++) {
+      const d = addMonths(now, i);
+      const optValue = format(d, "yyyy-MM");
+      const rawLabel = format(d, "MMMM yyyy", { locale: ptBR });
+      options.push({
+        value: optValue,
+        label: rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1),
+      });
+      seen.add(optValue);
+    }
+
+    if (currentMonth && !seen.has(currentMonth) && !Number.isNaN(currentDate.getTime())) {
+      options.push({
+        value: currentMonth,
+        label: activeMonthLabel,
+      });
+      options.sort((a, b) => a.value.localeCompare(b.value));
+    }
+
+    return options;
+  }, [isMounted, currentMonth, currentDate, activeMonthLabel]);
 
   const navigateToMonth = (monthStr: string) => {
     if (onChange) {
@@ -91,22 +113,30 @@ export function CompetencyFilter({ closingDay, value, defaultMonth, onChange, cl
   };
 
   return (
-    <div className={cn("flex items-center gap-1", className)}>
-      <Button
+    <div
+      data-closing-day={closingDay}
+      className={cn("flex items-center gap-1", className)}
+    >
+      <IconButton
+        type="button"
         variant="ghost"
-        size="icon"
-        className="h-7 w-7 rounded-full hover:bg-background/50 shrink-0"
+        size="xs"
+        className="rounded-full text-text-secondary hover:text-foreground shrink-0"
         onClick={goToPrevMonth}
         aria-label="Mês anterior"
+        tooltip="Mês anterior"
       >
-        <ChevronLeft className="h-4 w-4" />
-      </Button>
+        <ChevronLeft className="size-4" />
+      </IconButton>
 
       <Select value={currentMonth} onValueChange={navigateToMonth}>
-        <SelectTrigger className="h-7 flex-1 w-auto min-w-0 sm:min-w-[130px] lg:flex-none lg:min-w-[138px] border-0 bg-transparent hover:bg-transparent shadow-none font-semibold focus:ring-0 focus:ring-offset-0 capitalize text-xs sm:text-sm px-1 text-center justify-center gap-1.5 whitespace-nowrap">
+        <SelectTrigger
+          aria-label={`Competência selecionada (fechamento dia ${closingDay})`}
+          className="h-8 flex-1 w-auto min-w-0 sm:min-w-[136px] lg:flex-none lg:min-w-[144px] rounded-full border-0 bg-transparent hover:bg-surface-interactive/50 shadow-none font-semibold focus-visible:ring-2 focus-visible:ring-ring/40 capitalize text-xs sm:text-sm px-2.5 text-center justify-center gap-1.5 whitespace-nowrap"
+        >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent className="min-w-[180px]">
+        <SelectContent className="min-w-[190px]">
           {monthOptions.map((opt) => (
             <SelectItem key={opt.value} value={opt.value} className="capitalize">
               {opt.label}
@@ -115,15 +145,17 @@ export function CompetencyFilter({ closingDay, value, defaultMonth, onChange, cl
         </SelectContent>
       </Select>
 
-      <Button
+      <IconButton
+        type="button"
         variant="ghost"
-        size="icon"
-        className="h-7 w-7 rounded-full hover:bg-background/50 shrink-0"
+        size="xs"
+        className="rounded-full text-text-secondary hover:text-foreground shrink-0"
         onClick={goToNextMonth}
         aria-label="Próximo mês"
+        tooltip="Próximo mês"
       >
-        <ChevronRight className="h-4 w-4" />
-      </Button>
+        <ChevronRight className="size-4" />
+      </IconButton>
     </div>
   );
 }

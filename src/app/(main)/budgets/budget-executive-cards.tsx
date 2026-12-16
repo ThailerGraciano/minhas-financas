@@ -1,8 +1,13 @@
 "use client";
 
 import type { PillarDistribution } from "@/app/actions/budgets";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { BudgetPlannerSummary } from "@/lib/budget-planner-utils";
+import { formatCurrency, formatPercentage } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -29,9 +34,6 @@ export function BudgetExecutiveCards({
   selectedIncomesCount,
   totalAvailableIncomesCount,
 }: BudgetExecutiveCardsProps) {
-  const formatCurrency = (val: number) =>
-    new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
-
   const {
     selectedIncomeTotal,
     totalBudgetedExpenses,
@@ -47,55 +49,64 @@ export function BudgetExecutiveCards({
 
   return (
     <div className="space-y-4">
-      {/* 5 Indicadores Resumidos (Seção 4.1) */}
+      {/* 5 Indicadores Resumidos */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {/* 1. Receita Prevista */}
-        <div className="bg-card/90 rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
+        <Card variant="glass" className="p-4 gap-0 justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-              Receita Prevista
-            </span>
-            <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 shrink-0">
-              {selectedIncomesCount}/{totalAvailableIncomesCount} selecionadas
-            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="size-7 rounded-lg bg-income-soft border border-income-border text-income flex items-center justify-center shrink-0">
+                <ArrowUpRight className="size-3.5" />
+              </div>
+              <span className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider truncate">
+                Receita
+              </span>
+            </div>
+            <Badge variant="success" className="tabular-financial shrink-0">
+              {selectedIncomesCount}/{totalAvailableIncomesCount} sel.
+            </Badge>
           </div>
 
-          <div className="my-2.5 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
-              <ArrowUpRight className="w-4 h-4" />
-            </div>
-            <span className="text-xl sm:text-2xl font-black text-foreground tracking-tight tabular-nums truncate">
+          <div className="my-2.5 min-w-0">
+            <span className="block text-xl font-bold tracking-tight tabular-financial text-foreground whitespace-nowrap">
               {formatCurrency(selectedIncomeTotal)}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px] text-emerald-500 font-medium">
-            <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+          <div
+            className={cn(
+              "flex items-center gap-1.5 text-xs font-medium tabular-financial",
+              incomeVariationPercent >= 0 ? "text-income" : "text-expense",
+            )}
+          >
+            <TrendingUp className="size-3.5 shrink-0" />
             <span className="truncate">
               {incomeVariationPercent >= 0
-                ? `↑ +${incomeVariationPercent.toFixed(1)}%`
-                : `↓ ${incomeVariationPercent.toFixed(1)}%`}{" "}
+                ? `+${formatPercentage(incomeVariationPercent, 1)}`
+                : formatPercentage(incomeVariationPercent, 1)}{" "}
               vs mês anterior
             </span>
           </div>
-        </div>
+        </Card>
 
         {/* 2. Despesas Orçadas */}
-        <div className="bg-card/90 rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
+        <Card variant="glass" className="p-4 gap-0 justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-              Despesas Orçadas
-            </span>
-            <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20 shrink-0">
-              {committedPercent.toFixed(1)}% da receita
-            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="size-7 rounded-lg bg-primary/15 border border-primary/30 text-primary flex items-center justify-center shrink-0">
+                <PieChart className="size-3.5" />
+              </div>
+              <span className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider truncate">
+                Orçado
+              </span>
+            </div>
+            <Badge variant="lavender" className="tabular-financial shrink-0">
+              {formatPercentage(committedPercent, 1)}
+            </Badge>
           </div>
 
-          <div className="my-2.5 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-orange-500/10 text-primary flex items-center justify-center shrink-0">
-              <PieChart className="w-4 h-4" />
-            </div>
-            <span className="text-xl sm:text-2xl font-black text-foreground tracking-tight tabular-nums truncate">
+          <div className="my-2.5 min-w-0">
+            <span className="block text-xl font-bold tracking-tight tabular-financial text-foreground whitespace-nowrap">
               {formatCurrency(totalBudgetedExpenses)}
             </span>
           </div>
@@ -103,223 +114,247 @@ export function BudgetExecutiveCards({
           <div className="w-full space-y-1">
             <Progress
               value={Math.min(100, Math.max(0, committedPercent))}
-              className="h-1.5 bg-muted/30 [&>div]:bg-primary"
+              variant={committedPercent > 100 ? "expense" : "default"}
+              className="h-1.5"
             />
           </div>
-        </div>
+        </Card>
 
         {/* 3. Saldo Previsto */}
-        <div className="bg-card/90 rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-              Saldo Previsto
-            </span>
+        <Card variant="glass" className="p-4 gap-0 justify-between">
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div
+                className={cn(
+                  "size-6.5 rounded-lg border flex items-center justify-center shrink-0",
+                  isBalancePositive
+                    ? "bg-income-soft border-income-border text-income"
+                    : "bg-expense-soft border-expense-border text-expense",
+                )}
+              >
+                <Wallet className="size-3.5" />
+              </div>
+              <span className="text-[11px] font-semibold text-text-secondary uppercase tracking-wide whitespace-nowrap">
+                Saldo
+              </span>
+            </div>
             {Math.abs(projectedBalance) < 0.01 && totalBudgetedExpenses > 0 ? (
-              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-500/20 shrink-0">
-                <CheckCircle2 className="w-3 h-3" /> Base Zero
-              </span>
+              <Badge variant="success" className="shrink-0 px-2">
+                <CheckCircle2 className="size-3" /> Zero
+              </Badge>
             ) : hasOverBudgetWarning ? (
-              <span className="text-[10px] font-bold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full flex items-center gap-1 border border-rose-500/20 shrink-0">
-                <AlertTriangle className="w-3 h-3" /> Acima da Receita
-              </span>
+              <Badge variant="expense" className="shrink-0 px-2">
+                <AlertTriangle className="size-3" /> Acima
+              </Badge>
             ) : (
-              <span className="text-[10px] font-bold text-muted-foreground bg-white/5 px-2 py-0.5 rounded-full border border-white/5 shrink-0">
-                Livre no Mês
-              </span>
+              <Badge variant="secondary" className="shrink-0 px-2">
+                Livre
+              </Badge>
             )}
           </div>
 
-          <div className="my-2.5 flex items-center gap-2.5">
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                isBalancePositive ? "bg-emerald-500/10 text-emerald-500" : "bg-rose-500/10 text-rose-500"
-              }`}
-            >
-              <Wallet className="w-4 h-4" />
-            </div>
+          <div className="my-2.5 min-w-0">
             <span
-              className={`text-xl sm:text-2xl font-black tracking-tight tabular-nums truncate ${
-                isBalancePositive ? "text-emerald-500" : "text-rose-500"
-              }`}
+              className={cn(
+                "block text-xl font-bold tracking-tight tabular-financial whitespace-nowrap",
+                isBalancePositive ? "text-income" : "text-expense",
+              )}
             >
               {formatCurrency(projectedBalance)}
             </span>
           </div>
 
-          <div className="text-[11px] text-muted-foreground truncate">
+          <div className="text-xs text-text-secondary truncate">
             {isBalancePositive
-              ? "Receita prevista menos todas as despesas"
+              ? "Receita menos despesas orçadas"
               : "Orçamento supera as receitas selecionadas"}
           </div>
-        </div>
+        </Card>
 
         {/* 4. Total Distribuído */}
-        <div className="bg-card/90 rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-              Total Distribuído
-            </span>
-            <span className="text-[10px] font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20 shrink-0">
-              {distributedPercent.toFixed(0)}% vinculado
-            </span>
+        <Card variant="glass" className="p-4 gap-0 justify-between">
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="size-6.5 rounded-lg bg-info-soft border border-info-border text-info flex items-center justify-center shrink-0">
+                <Layers className="size-3.5" />
+              </div>
+              <span className="text-[11px] font-semibold text-text-secondary uppercase tracking-wide whitespace-nowrap">
+                Alocado
+              </span>
+            </div>
+            <Badge variant="info" className="tabular-financial shrink-0 px-2">
+              {formatPercentage(distributedPercent, 0)}
+            </Badge>
           </div>
 
-          <div className="my-2.5 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center shrink-0">
-              <Layers className="w-4 h-4" />
-            </div>
-            <span className="text-xl sm:text-2xl font-black text-foreground tracking-tight tabular-nums truncate">
+          <div className="my-2.5 min-w-0">
+            <span className="block text-xl font-bold tracking-tight tabular-financial text-foreground whitespace-nowrap">
               {formatCurrency(totalDistributed)}
             </span>
           </div>
 
           <div className="w-full space-y-1">
-            <Progress
-              value={Math.min(100, Math.max(0, distributedPercent))}
-              className="h-1.5 bg-muted/30 [&>div]:bg-blue-500"
-            />
+            <Progress value={Math.min(100, Math.max(0, distributedPercent))} variant="info" className="h-1.5" />
           </div>
-        </div>
+        </Card>
 
         {/* 5. Total Sem Distribuição */}
-        <div className="bg-card/90 rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden sm:col-span-2 lg:col-span-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-              Sem Distribuição
-            </span>
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
-                totalUndistributed > 0.005
-                  ? "text-amber-400 bg-amber-500/10 border-amber-500/20"
-                  : "text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
-              }`}
+        <Card variant="glass" className="p-4 gap-0 justify-between sm:col-span-2 lg:col-span-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div
+                className={cn(
+                  "size-6.5 rounded-lg border flex items-center justify-center shrink-0",
+                  totalUndistributed > 0.005
+                    ? "bg-warning-soft border-warning-border text-warning"
+                    : "bg-income-soft border-income-border text-income",
+                )}
+              >
+                <FolderOpen className="size-3.5" />
+              </div>
+              <span className="text-[11px] font-semibold text-text-secondary uppercase tracking-wide whitespace-nowrap">
+                Avulsas
+              </span>
+            </div>
+            <Badge
+              variant={totalUndistributed > 0.005 ? "warning" : "success"}
+              className="tabular-financial shrink-0 px-2"
             >
               {summary.unallocatedItems.length} {summary.unallocatedItems.length === 1 ? "item" : "itens"}
-            </span>
+            </Badge>
           </div>
 
-          <div className="my-2.5 flex items-center gap-2.5">
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                totalUndistributed > 0.005 ? "bg-amber-500/10 text-amber-400" : "bg-emerald-500/10 text-emerald-400"
-              }`}
-            >
-              <FolderOpen className="w-4 h-4" />
-            </div>
-            <span className="text-xl sm:text-2xl font-black text-foreground tracking-tight tabular-nums truncate">
+          <div className="my-2.5 min-w-0">
+            <span className="block text-xl font-bold tracking-tight tabular-financial text-foreground whitespace-nowrap">
               {formatCurrency(totalUndistributed)}
             </span>
           </div>
 
-          <div className="text-[11px] text-muted-foreground truncate">
+          <div className="text-xs text-text-secondary truncate">
             {totalUndistributed > 0.005
               ? "Arraste para uma receita no mapa abaixo"
               : "Todas as despesas foram distribuídas"}
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* Barra de Distribuição por Pilar (Stacked Progress Bar) */}
-      <div className="bg-card/90 rounded-2xl sm:rounded-3xl p-5 border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.35)] space-y-4 relative overflow-hidden">
+      <Card variant="glass" className="p-5 gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-foreground">Distribuição do Orçamento por Pilar</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <h3 className="text-section-title text-foreground">Distribuição do Orçamento por Pilar</h3>
+            <p className="text-xs text-text-secondary mt-0.5">
               Visualização percentual das metas do Orçamento Base Zero
             </p>
           </div>
-          <span className="text-xs font-bold text-muted-foreground tabular-nums">
-            Total Base: {formatCurrency(Math.max(selectedIncomeTotal, totalBudgetedExpenses))}
+          <span className="text-xs font-semibold text-text-secondary tabular-financial">
+            Total Base: <strong className="text-foreground">{formatCurrency(Math.max(selectedIncomeTotal, totalBudgetedExpenses))}</strong>
           </span>
         </div>
 
         {/* Segmented Stacked Progress Bar */}
-        <div className="h-3 w-full rounded-full bg-white/5 overflow-hidden flex shadow-inner">
+        <div className="h-3 w-full rounded-full bg-surface-interactive overflow-hidden flex">
           {pillars.needsPercent > 0 && (
-            <div
-              style={{ width: `${pillars.needsPercent}%` }}
-              className="bg-orange-500 h-full transition-all duration-300 relative group"
-              title={`Necessidades Fixas: ${pillars.needsPercent.toFixed(1)}%`}
-            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div
+                  style={{ width: `${pillars.needsPercent}%` }}
+                  className="bg-primary h-full transition-[width] duration-300"
+                />
+              </TooltipTrigger>
+              <TooltipContent className="tabular-financial">
+                Necessidades Fixas: {formatPercentage(pillars.needsPercent, 1)}
+              </TooltipContent>
+            </Tooltip>
           )}
           {pillars.lifestylePercent > 0 && (
-            <div
-              style={{ width: `${pillars.lifestylePercent}%` }}
-              className="bg-amber-500 h-full transition-all duration-300 relative group"
-              title={`Estilo de Vida: ${pillars.lifestylePercent.toFixed(1)}%`}
-            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div
+                  style={{ width: `${pillars.lifestylePercent}%` }}
+                  className="bg-warning h-full transition-[width] duration-300"
+                />
+              </TooltipTrigger>
+              <TooltipContent className="tabular-financial">
+                Estilo de Vida: {formatPercentage(pillars.lifestylePercent, 1)}
+              </TooltipContent>
+            </Tooltip>
           )}
           {pillars.goalsPercent > 0 && (
-            <div
-              style={{ width: `${pillars.goalsPercent}%` }}
-              className="bg-emerald-500 h-full transition-all duration-300 relative group"
-              title={`Metas & Aportes: ${pillars.goalsPercent.toFixed(1)}%`}
-            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div
+                  style={{ width: `${pillars.goalsPercent}%` }}
+                  className="bg-income h-full transition-[width] duration-300"
+                />
+              </TooltipTrigger>
+              <TooltipContent className="tabular-financial">
+                Metas & Aportes: {formatPercentage(pillars.goalsPercent, 1)}
+              </TooltipContent>
+            </Tooltip>
           )}
           {pillars.freePercent > 0 && (
-            <div
-              style={{ width: `${pillars.freePercent}%` }}
-              className="bg-blue-500 h-full transition-all duration-300 relative group"
-              title={`Saldo Livre: ${pillars.freePercent.toFixed(1)}%`}
-            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div
+                  style={{ width: `${pillars.freePercent}%` }}
+                  className="bg-info h-full transition-[width] duration-300"
+                />
+              </TooltipTrigger>
+              <TooltipContent className="tabular-financial">
+                Saldo Livre: {formatPercentage(pillars.freePercent, 1)}
+              </TooltipContent>
+            </Tooltip>
           )}
         </div>
 
         {/* Legend */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
           <div className="flex items-center gap-2.5">
-            <span className="w-3 h-3 rounded-full bg-orange-500 shrink-0" />
+            <span className="size-3 rounded-full bg-primary shrink-0" />
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-medium text-muted-foreground truncate">Necessidades Fixas</span>
-              <span className="text-xs font-bold text-foreground tabular-nums">
+              <span className="text-xs font-medium text-text-secondary truncate">Necessidades Fixas</span>
+              <span className="text-xs font-bold text-foreground tabular-financial">
                 {formatCurrency(pillars.needsAmount)}{" "}
-                <span className="text-[10px] text-muted-foreground font-normal">
-                  ({pillars.needsPercent.toFixed(0)}%)
-                </span>
+                <span className="text-text-secondary font-normal">({formatPercentage(pillars.needsPercent, 0)})</span>
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="w-3 h-3 rounded-full bg-amber-500 shrink-0" />
+            <span className="size-3 rounded-full bg-warning shrink-0" />
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-medium text-muted-foreground truncate">Estilo de Vida</span>
-              <span className="text-xs font-bold text-foreground tabular-nums">
+              <span className="text-xs font-medium text-text-secondary truncate">Estilo de Vida</span>
+              <span className="text-xs font-bold text-foreground tabular-financial">
                 {formatCurrency(pillars.lifestyleAmount)}{" "}
-                <span className="text-[10px] text-muted-foreground font-normal">
-                  ({pillars.lifestylePercent.toFixed(0)}%)
-                </span>
+                <span className="text-text-secondary font-normal">({formatPercentage(pillars.lifestylePercent, 0)})</span>
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="w-3 h-3 rounded-full bg-emerald-500 shrink-0" />
+            <span className="size-3 rounded-full bg-income shrink-0" />
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-medium text-muted-foreground truncate">Metas & Aportes</span>
-              <span className="text-xs font-bold text-foreground tabular-nums">
+              <span className="text-xs font-medium text-text-secondary truncate">Metas & Aportes</span>
+              <span className="text-xs font-bold text-foreground tabular-financial">
                 {formatCurrency(pillars.goalsAmount)}{" "}
-                <span className="text-[10px] text-muted-foreground font-normal">
-                  ({pillars.goalsPercent.toFixed(0)}%)
-                </span>
+                <span className="text-text-secondary font-normal">({formatPercentage(pillars.goalsPercent, 0)})</span>
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="w-3 h-3 rounded-full bg-blue-500 shrink-0" />
+            <span className="size-3 rounded-full bg-info shrink-0" />
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-medium text-muted-foreground truncate">Saldo Livre</span>
-              <span className="text-xs font-bold text-foreground tabular-nums">
+              <span className="text-xs font-medium text-text-secondary truncate">Saldo Livre</span>
+              <span className="text-xs font-bold text-foreground tabular-financial">
                 {formatCurrency(pillars.freeAmount)}{" "}
-                <span className="text-[10px] text-muted-foreground font-normal">
-                  ({pillars.freePercent.toFixed(0)}%)
-                </span>
+                <span className="text-text-secondary font-normal">({formatPercentage(pillars.freePercent, 0)})</span>
               </span>
             </div>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

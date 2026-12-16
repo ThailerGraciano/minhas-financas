@@ -13,6 +13,7 @@ import {
   type ReconciliationCategoryOption,
 } from "@/app/(main)/credit-cards/[id]/reconcile/invoice-reconciliation-view";
 import { CompetencyFilter } from "@/components/competency-filter";
+import { PageHeader } from "@/components/page-header";
 import { ScopedOpenFinanceTrigger } from "@/components/open-finance/scoped-open-finance-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,13 +67,11 @@ const PREVIEW_CARD_CATEGORY_TOTALS = [
 export function CreditCardsPreview() {
   return (
     <div className="space-y-6">
-      <div className="flex flex-row justify-between items-center gap-4">
-        <div>
-          <h1 className="text-page-title text-foreground">Cartões</h1>
-          <p className="text-subtitle hidden md:block mt-0.5">Gerencie seus limites e faturas.</p>
-        </div>
-        <CreditCardFormDialog />
-      </div>
+      <PageHeader
+        title="Cartões"
+        subtitle="Gerencie seus limites e faturas."
+        actions={<CreditCardFormDialog />}
+      />
 
       <Suspense fallback={null}>
         <CreditCardsClientPage
@@ -103,42 +102,40 @@ export function CreditCardDetailPreview() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <IconButton variant="glass" size="default" aria-label="Voltar para Cartões" asChild>
+      <PageHeader
+        stackAt="lg"
+        leading={
+          <IconButton variant="glass" size="default" aria-label="Voltar para Cartões" tooltip="Voltar para Cartões" asChild>
             <Link href="/design-system/preview/credit-cards">
               <ArrowLeft className="size-4" />
             </Link>
           </IconButton>
-          <div>
-            <h1 className="text-page-title text-foreground flex items-center gap-2.5">
-              <CreditCardIcon className="size-6 text-primary shrink-0" />
-              <span>{card.name}</span>
-            </h1>
-            <p className="text-subtitle mt-0.5">Gestão de faturas e pagamentos</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-2">
-          <AdjustInvoiceDialog
-            creditCardId={card.id}
-            competencyMonth={selectedMonth}
-            totalAmount={summary.total_amount}
-          />
-          <PrepayInvoiceDialog
-            creditCardId={card.id}
-            competencyMonth={selectedMonth}
-            pendingAmount={summary.pending_amount}
-            accounts={PREVIEW_DB_ACCOUNTS}
-          />
-          <PayInvoiceDialog
-            creditCardId={card.id}
-            competencyMonth={selectedMonth}
-            pendingAmount={summary.pending_amount}
-            accounts={PREVIEW_DB_ACCOUNTS}
-          />
-        </div>
-      </div>
+        }
+        icon={<CreditCardIcon className="size-5" />}
+        title={card.name}
+        subtitle="Gestão de faturas e pagamentos"
+        actions={
+          <>
+            <AdjustInvoiceDialog
+              creditCardId={card.id}
+              competencyMonth={selectedMonth}
+              totalAmount={summary.total_amount}
+            />
+            <PrepayInvoiceDialog
+              creditCardId={card.id}
+              competencyMonth={selectedMonth}
+              pendingAmount={summary.pending_amount}
+              accounts={PREVIEW_DB_ACCOUNTS}
+            />
+            <PayInvoiceDialog
+              creditCardId={card.id}
+              competencyMonth={selectedMonth}
+              pendingAmount={summary.pending_amount}
+              accounts={PREVIEW_DB_ACCOUNTS}
+            />
+          </>
+        }
+      />
 
       <GlassCard level="glass" padding="sm" className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <CompetencyFilter
@@ -151,8 +148,8 @@ export function CreditCardDetailPreview() {
 
       <InvoiceDashboardSection transactions={summary.transactions} />
 
-      <div className="grid gap-6 md:grid-cols-4">
-        <Card variant="glass" className="md:col-span-1">
+      <div className="grid gap-5 lg:grid-cols-4">
+        <Card variant="glass" className="lg:col-span-1">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
               <CalendarClock className="size-4 text-text-secondary" />
@@ -179,7 +176,7 @@ export function CreditCardDetailPreview() {
           </CardContent>
         </Card>
 
-        <Card variant="glass" className="md:col-span-3">
+        <Card variant="glass" className="lg:col-span-3">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Status da Fatura</CardTitle>
           </CardHeader>
@@ -296,25 +293,23 @@ export function CreditCardReconcilePreview() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <IconButton variant="glass" size="default" aria-label="Voltar para fatura" asChild>
+      <PageHeader
+        leading={
+          <IconButton variant="glass" size="default" aria-label="Voltar para fatura" tooltip="Voltar para fatura" asChild>
             <Link href="/design-system/preview/credit-card-detail">
               <ArrowLeft className="size-4" />
             </Link>
           </IconButton>
-          <div>
-            <h1 className="text-page-title text-foreground flex items-center gap-2">
-              <Sparkles className="size-5 sm:size-6 text-primary shrink-0" />
-              <span>Conciliação de Fatura — {card.name}</span>
-            </h1>
-            <p className="text-subtitle">
-              Competência <strong className="text-foreground">{PREVIEW_MONTH}</strong> • Importe CSV ou PDF para
-              comparar com o aplicativo
-            </p>
-          </div>
-        </div>
-      </div>
+        }
+        icon={<Sparkles className="size-5" />}
+        title={`Conciliação de Fatura — ${card.name}`}
+        subtitle={
+          <>
+            Competência <strong className="text-foreground">{PREVIEW_MONTH}</strong> • Importe CSV ou PDF para
+            comparar com o aplicativo
+          </>
+        }
+      />
 
       <InvoiceReconciliationView
         creditCardId={card.id}

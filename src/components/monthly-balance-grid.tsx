@@ -64,7 +64,7 @@ export function MonthlyBalanceGrid({
 
   return (
     <>
-      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
         {/* Card Receitas */}
         <button
           type="button"

@@ -1,5 +1,6 @@
 import { getCategories } from "@/app/actions/categories";
 import { getCreditCard, getInvoiceSummary } from "@/app/actions/credit-cards";
+import { PageHeader } from "@/components/page-header";
 import { IconButton } from "@/components/ui/icon-button";
 import { getDefaultCompetencyMonth } from "@/lib/date-utils";
 import { ArrowLeft, Sparkles } from "lucide-react";
@@ -37,25 +38,23 @@ export default async function ReconcileInvoicePage(props: {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
+      <PageHeader
+        leading={
           <IconButton variant="glass" size="default" aria-label="Voltar para fatura" tooltip="Voltar para fatura" asChild>
             <Link href={`/credit-cards/${id}?month=${currentMonth}`}>
               <ArrowLeft className="size-4" />
             </Link>
           </IconButton>
-          <div>
-            <h1 className="text-page-title text-foreground flex items-center gap-2">
-              <Sparkles className="size-5 sm:size-6 text-primary shrink-0" />
-              <span>Conciliação de Fatura — {card.name}</span>
-            </h1>
-            <p className="text-subtitle mt-0.5">
-              Competência <strong className="text-foreground">{currentMonth}</strong> • Importe CSV ou PDF para comparar
-              com o aplicativo
-            </p>
-          </div>
-        </div>
-      </div>
+        }
+        icon={<Sparkles className="size-5" />}
+        title={`Conciliação de Fatura — ${card.name}`}
+        subtitle={
+          <>
+            Competência <strong className="text-foreground">{currentMonth}</strong> • Importe CSV ou PDF para comparar
+            com o aplicativo
+          </>
+        }
+      />
 
       <InvoiceReconciliationView
         creditCardId={id}

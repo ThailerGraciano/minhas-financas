@@ -19,6 +19,7 @@ import { InstallmentsStackedChart } from "@/components/installments-stacked-char
 import { MonthlyBalanceGrid } from "@/components/monthly-balance-grid";
 import { MonthlyFinancialHealth } from "@/components/monthly-financial-health";
 import { OpenInvoiceXrayChart } from "@/components/open-invoice-xray-chart";
+import { PageHeader } from "@/components/page-header";
 import { PaymentMethodComparison } from "@/components/payment-method-comparison";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -773,10 +774,10 @@ export function DashboardClientPage({
       initialData={initialData}
       fetchAction={fetchAction}
       headerContent={
-        <div className="space-y-0.5">
-          <h1 className="text-page-title text-foreground">Dashboard</h1>
-          <p className="text-subtitle">Visão geral da competência e inteligência financeira</p>
-        </div>
+        <PageHeader
+          title="Dashboard"
+          subtitle="Visão geral da competência e inteligência financeira"
+        />
       }
       headerActions={
         <>

@@ -2,6 +2,7 @@
 
 import { ClientDataLoader } from '@/components/client-data-loader';
 import { getMarketFullData } from '@/app/actions/market-full';
+import { PageHeader } from '@/components/page-header';
 import { ShoppingCart, PiggyBank } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatCurrency } from '@/lib/format-currency';
@@ -23,12 +24,10 @@ export function MarketClientPage({ closingDay, initialData }: { closingDay: numb
       initialData={initialData}
       fetchAction={getMarketFullData}
       headerContent={
-        <div className="space-y-1">
-          <h1 className="text-page-title text-foreground">Mercado Inteligente</h1>
-          <p className="text-subtitle">
-            Análise de compras por categoria, histórico de cupons e extração automática por IA.
-          </p>
-        </div>
+        <PageHeader
+          title="Mercado Inteligente"
+          subtitle="Análise de compras por categoria, histórico de cupons e extração automática por IA."
+        />
       }
     >
       {(data) => (

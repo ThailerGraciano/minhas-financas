@@ -558,7 +558,7 @@ function TransactionFormDialogBody({
     <>
       <DialogContent
         showCloseButton={false}
-        overlayClassName="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm transition-colors duration-200 overflow-hidden flex items-end sm:items-center justify-center p-0 sm:p-4"
+        overlayClassName="fixed inset-0 z-50 bg-background/75 backdrop-blur-sm transition-colors duration-200 overflow-hidden flex items-end sm:items-center justify-center p-0 sm:p-4"
         overlayChildren={<AmbientGlow accent={accent} />}
         className="fixed z-50 flex flex-col overflow-hidden gap-0 p-0 text-foreground outline-none top-auto bottom-0 left-0 right-0 translate-x-0 translate-y-0 w-full max-w-full rounded-t-3xl rounded-b-none max-h-[92dvh] sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-xl sm:rounded-3xl sm:max-h-[88dvh] shadow-[var(--glass-highlight-strong),var(--shadow-elevation-3)]"
       >

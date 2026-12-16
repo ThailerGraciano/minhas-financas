@@ -3,6 +3,7 @@ import { getCategories } from "@/app/actions/categories";
 import { getCreditCard, getInvoiceSummary } from "@/app/actions/credit-cards";
 import { getScopedOpenFinanceReviewData } from "@/app/actions/open-finance";
 import { CompetencyFilter } from "@/components/competency-filter";
+import { PageHeader } from "@/components/page-header";
 import { ScopedOpenFinanceTrigger } from "@/components/open-finance/scoped-open-finance-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -61,38 +62,36 @@ export default async function CreditCardInvoicePage(props: {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
+      <PageHeader
+        stackAt="lg"
+        leading={
           <IconButton variant="glass" size="default" aria-label="Voltar para Cartões" tooltip="Voltar para Cartões" asChild>
             <Link href="/credit-cards">
               <ArrowLeft className="size-4" />
             </Link>
           </IconButton>
-          <div>
-            <h1 className="text-page-title text-foreground flex items-center gap-2.5">
-              <CreditCardIcon className="size-6 text-primary shrink-0" />
-              <span>{card.name}</span>
-            </h1>
-            <p className="text-subtitle mt-0.5">Gestão de faturas e pagamentos</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-2">
-          <AdjustInvoiceDialog creditCardId={id} competencyMonth={currentMonth} totalAmount={summary.total_amount} />
-          <PrepayInvoiceDialog
-            creditCardId={id}
-            competencyMonth={currentMonth}
-            pendingAmount={summary.pending_amount}
-            accounts={accounts}
-          />
-          <PayInvoiceDialog
-            creditCardId={id}
-            competencyMonth={currentMonth}
-            pendingAmount={summary.pending_amount}
-            accounts={accounts}
-          />
-        </div>
-      </div>
+        }
+        icon={<CreditCardIcon className="size-5" />}
+        title={card.name}
+        subtitle="Gestão de faturas e pagamentos"
+        actions={
+          <>
+            <AdjustInvoiceDialog creditCardId={id} competencyMonth={currentMonth} totalAmount={summary.total_amount} />
+            <PrepayInvoiceDialog
+              creditCardId={id}
+              competencyMonth={currentMonth}
+              pendingAmount={summary.pending_amount}
+              accounts={accounts}
+            />
+            <PayInvoiceDialog
+              creditCardId={id}
+              competencyMonth={currentMonth}
+              pendingAmount={summary.pending_amount}
+              accounts={accounts}
+            />
+          </>
+        }
+      />
 
       <GlassCard level="glass" padding="sm" className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <CompetencyFilter closingDay={card.closingDay} defaultMonth={getDefaultCompetencyMonth(card.closingDay)} />
@@ -102,8 +101,8 @@ export default async function CreditCardInvoicePage(props: {
       <InvoiceDashboardSection transactions={summary.transactions} />
 
       {/* Visual Summary */}
-      <div className="grid gap-6 md:grid-cols-4">
-        <Card variant="glass" className="md:col-span-1">
+      <div className="grid gap-5 lg:grid-cols-4">
+        <Card variant="glass" className="lg:col-span-1">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
               <CalendarClock className="size-4 text-text-secondary" />
@@ -130,7 +129,7 @@ export default async function CreditCardInvoicePage(props: {
           </CardContent>
         </Card>
 
-        <Card variant="glass" className="md:col-span-3">
+        <Card variant="glass" className="lg:col-span-3">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Status da Fatura</CardTitle>
           </CardHeader>

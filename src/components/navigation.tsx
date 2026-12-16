@@ -269,7 +269,7 @@ function UserAccountDropdown({ user, align = "end" }: { user?: HeaderUserData; a
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="relative group inline-flex items-center gap-2 rounded-full p-0.5 pr-2 md:surface-glass-interactive md:px-2 md:py-1 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/35 cursor-pointer"
+          className="relative group inline-flex items-center gap-2 rounded-full p-0.5 md:border md:border-glass-border md:bg-[var(--glass-bg)] md:shadow-[var(--glass-highlight)] md:hover:bg-[var(--glass-bg-interactive)] md:hover:border-glass-border-interactive md:transition-[background-color,border-color,box-shadow] md:duration-180 md:p-1 lg:px-2 lg:py-1 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/35 cursor-pointer"
           aria-label="Menu do usuário"
         >
           <UserAvatar user={user} size="sm" />
@@ -376,18 +376,18 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
 
   return (
     <>
-      {/* Desktop Sidebar (Midnight Aurora Liquid Glass) */}
+      {/* Desktop Sidebar (Midnight Aurora Liquid Glass) — rail compacta em tablet (md..lg), expansível em lg+ */}
       <aside
         aria-label="Navegação principal"
         className={cn(
           "hidden md:flex flex-col fixed left-0 top-0 h-screen bg-[var(--sidebar)] backdrop-blur-lg border-r border-glass-border z-40 transition-[width] duration-200 ease-out",
-          isCollapsed ? "w-[80px]" : "w-64",
+          isCollapsed ? "w-[80px]" : "w-[80px] lg:w-64",
         )}
       >
         <div
           className={cn(
             "h-18 flex items-center shrink-0 border-b border-glass-border/60",
-            isCollapsed ? "justify-center px-0" : "px-5",
+            isCollapsed ? "justify-center px-0" : "justify-center px-0 lg:justify-start lg:px-5",
           )}
         >
           <Link
@@ -395,7 +395,18 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
             aria-label="Ir para o Dashboard"
             className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/35"
           >
-            <BrandLogo variant={isCollapsed ? "icon" : "horizontal"} iconSize={38} />
+            {isCollapsed ? (
+              <BrandLogo variant="icon" iconSize={38} />
+            ) : (
+              <>
+                <span className="lg:hidden">
+                  <BrandLogo variant="icon" iconSize={38} />
+                </span>
+                <span className="hidden lg:inline-flex">
+                  <BrandLogo variant="horizontal" iconSize={38} />
+                </span>
+              </>
+            )}
           </Link>
         </div>
 
@@ -414,16 +425,29 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
               <Plus className="size-5" />
             </IconButton>
           ) : (
-            <Button
-              type="button"
-              variant="default"
-              size="default"
-              onClick={() => openTransactionModal("expense")}
-              className="w-full justify-center gap-2 font-semibold"
-            >
-              <Plus className="size-4" />
-              <span className="whitespace-nowrap">Nova Transação</span>
-            </Button>
+            <>
+              <IconButton
+                type="button"
+                variant="default"
+                size="default"
+                aria-label="Nova Transação"
+                tooltip="Nova Transação"
+                onClick={() => openTransactionModal("expense")}
+                className="w-full lg:hidden"
+              >
+                <Plus className="size-5" />
+              </IconButton>
+              <Button
+                type="button"
+                variant="default"
+                size="default"
+                onClick={() => openTransactionModal("expense")}
+                className="hidden lg:inline-flex w-full justify-center gap-2 font-semibold"
+              >
+                <Plus className="size-4" />
+                <span className="whitespace-nowrap">Nova Transação</span>
+              </Button>
+            </>
           )}
         </div>
 
@@ -440,10 +464,13 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
                 key={item.name}
                 href={item.href}
                 aria-label={item.name}
+                title={item.name}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "group/nav relative flex items-center rounded-xl px-3 py-2 text-sm font-medium border transition-[color,background-color,border-color,box-shadow] duration-180 overflow-hidden outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
-                  isCollapsed ? "justify-center px-0 h-10" : "gap-3",
+                  isCollapsed
+                    ? "justify-center px-0 h-10"
+                    : "justify-center px-0 h-10 lg:h-auto lg:justify-start lg:px-3 lg:gap-3",
                   isActive
                     ? "bg-primary/14 text-foreground border-glass-border-interactive shadow-[var(--shadow-aurora-glow)]"
                     : "border-transparent text-text-secondary hover:bg-surface-interactive/60 hover:text-foreground",
@@ -452,7 +479,7 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
                 {isActive && !isCollapsed ? (
                   <span
                     aria-hidden="true"
-                    className="absolute left-0 inset-y-2 w-0.5 rounded-r-full bg-primary"
+                    className="hidden lg:block absolute left-0 inset-y-2 w-0.5 rounded-r-full bg-primary"
                   />
                 ) : null}
                 <item.icon
@@ -463,7 +490,9 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
                       : "text-text-secondary group-hover/nav:text-foreground",
                   )}
                 />
-                {!isCollapsed && <span className="whitespace-nowrap truncate">{item.name}</span>}
+                {!isCollapsed && (
+                  <span className="hidden lg:inline whitespace-nowrap truncate">{item.name}</span>
+                )}
               </Link>
             );
 
@@ -482,7 +511,7 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
 
         <div className="p-3 border-t border-glass-border flex flex-col gap-1.5 shrink-0">
           {!isCollapsed && user && (
-            <div className="surface-base flex items-center gap-3 px-3 py-2 rounded-xl mb-1">
+            <div className="hidden lg:flex surface-base items-center gap-3 px-3 py-2 rounded-xl mb-1">
               <UserAvatar user={user} size="sm" />
               <div className="flex flex-col min-w-0">
                 <span className="text-xs font-semibold text-foreground truncate">{user.name || "Usuário"}</span>
@@ -513,16 +542,18 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
           ) : (
             <Link
               href="/settings"
+              aria-label="Configurações"
+              title="Configurações"
               aria-current={isSettingsActive ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium border transition-[color,background-color,border-color,box-shadow] duration-180 overflow-hidden outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
+                "flex items-center justify-center px-0 h-10 lg:h-auto lg:justify-start lg:gap-3 lg:px-3 lg:py-2 rounded-xl text-sm font-medium border transition-[color,background-color,border-color,box-shadow] duration-180 overflow-hidden outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
                 isSettingsActive
                   ? "bg-primary/14 text-foreground border-glass-border-interactive shadow-[var(--shadow-aurora-glow)]"
                   : "border-transparent text-text-secondary hover:bg-surface-interactive/60 hover:text-foreground",
               )}
             >
               <Settings className={cn("size-[18px] shrink-0", isSettingsActive && "text-primary")} />
-              <span className="whitespace-nowrap">Configurações</span>
+              <span className="hidden lg:inline whitespace-nowrap">Configurações</span>
             </Link>
           )}
 
@@ -534,7 +565,7 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
               onClick={toggle}
               aria-label="Expandir Menu"
               tooltip="Expandir Menu"
-              className="w-full text-text-secondary hover:text-foreground"
+              className="hidden lg:inline-flex w-full text-text-secondary hover:text-foreground"
             >
               <ChevronRight className="size-[18px]" />
             </IconButton>
@@ -544,7 +575,7 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
               variant="ghost"
               size="default"
               onClick={toggle}
-              className="w-full justify-start gap-3 px-3 text-text-secondary hover:text-foreground"
+              className="hidden lg:inline-flex w-full justify-start gap-3 px-3 text-text-secondary hover:text-foreground"
             >
               <ChevronLeft className="size-[18px] shrink-0" />
               <span className="whitespace-nowrap">Recolher</span>
@@ -569,10 +600,12 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
               variant="ghost"
               size="default"
               onClick={() => signOut({ callbackUrl: "/login" })}
-              className="w-full justify-start gap-3 px-3 text-text-secondary hover:bg-expense-soft hover:text-expense"
+              aria-label="Sair da conta"
+              title="Sair da conta"
+              className="w-full justify-center px-0 lg:justify-start lg:gap-3 lg:px-3 text-text-secondary hover:bg-expense-soft hover:text-expense"
             >
               <LogOut className="size-[18px] shrink-0" />
-              <span className="whitespace-nowrap">Sair</span>
+              <span className="hidden lg:inline whitespace-nowrap">Sair</span>
             </Button>
           )}
         </div>

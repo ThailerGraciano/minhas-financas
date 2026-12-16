@@ -749,31 +749,6 @@
   }
 }
 
-.tx-fluid-container {
-  container-type: inline-size;
-}
-
-.tx-fluid-description {
-  font-size: clamp(0.75rem, 4.2vw, 1rem);
-  line-height: 1.25;
-  overflow-wrap: break-word;
-}
-
-.tx-fluid-amount {
-  font-size: clamp(0.75rem, 3.8vw, 0.9375rem);
-  line-height: 1.2;
-}
-
-@supports (font-size: 1cqi) {
-  .tx-fluid-description {
-    font-size: clamp(0.75rem, 7.5cqi, 1rem);
-  }
-
-  .tx-fluid-amount {
-    font-size: clamp(0.75rem, 4.2cqi, 0.9375rem);
-  }
-}
-
 .drag-handle {
   cursor: grab;
   touch-action: none;

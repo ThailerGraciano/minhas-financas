@@ -5,6 +5,7 @@ import { CategoryTree } from "@/app/(main)/categories/category-tree";
 import { AddCategoryDialog } from "@/app/(main)/categories/client-components";
 import { SettingsClient } from "@/app/(main)/settings/settings-client";
 import { WidgetClientPage } from "@/app/widget/widget-client-page";
+import { PageHeader } from "@/components/page-header";
 import type { AssistantConversation } from "@/components/assistant/assistant-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,30 +70,44 @@ const SAMPLE_ASSISTANT_CONVERSATIONS: AssistantConversation[] = [
 export function CategoriesPreview() {
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-page-title text-foreground">Categorias</h1>
-          <p className="text-subtitle">Gerencie suas categorias e subcategorias.</p>
-        </div>
-        <AddCategoryDialog />
-      </div>
+      <PageHeader
+        title="Categorias"
+        subtitle="Gerencie suas categorias, subcategorias, previsão e natureza padrão de consumo."
+        actions={<AddCategoryDialog />}
+      />
 
-      <div className="grid gap-8 lg:grid-cols-2 items-start">
-        <div className="space-y-4">
-          <h2 className="text-section-title text-foreground flex items-center gap-2">
-            <span className="size-2.5 rounded-full bg-expense" aria-hidden="true" />
-            Despesas
-          </h2>
+      <div className="grid gap-6 lg:grid-cols-2 items-start">
+        <section className="space-y-3.5" aria-labelledby="preview-categories-expense-heading">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="preview-categories-expense-heading"
+              className="text-section-title text-foreground flex items-center gap-2"
+            >
+              <span className="size-2.5 rounded-full bg-expense" aria-hidden="true" />
+              Despesas
+            </h2>
+            <Badge variant="expense" className="tabular-financial">
+              {PREVIEW_CATEGORIES_TREE_EXPENSE.length}
+            </Badge>
+          </div>
           <CategoryTree categories={PREVIEW_CATEGORIES_TREE_EXPENSE} />
-        </div>
+        </section>
 
-        <div className="space-y-4">
-          <h2 className="text-section-title text-foreground flex items-center gap-2">
-            <span className="size-2.5 rounded-full bg-income" aria-hidden="true" />
-            Receitas
-          </h2>
+        <section className="space-y-3.5" aria-labelledby="preview-categories-income-heading">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="preview-categories-income-heading"
+              className="text-section-title text-foreground flex items-center gap-2"
+            >
+              <span className="size-2.5 rounded-full bg-income" aria-hidden="true" />
+              Receitas
+            </h2>
+            <Badge variant="success" className="tabular-financial">
+              {PREVIEW_CATEGORIES_TREE_INCOME.length}
+            </Badge>
+          </div>
           <CategoryTree categories={PREVIEW_CATEGORIES_TREE_INCOME} />
-        </div>
+        </section>
       </div>
     </div>
   );
@@ -138,12 +153,10 @@ export function AssistantPreview() {
 export function SettingsPreview() {
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-page-title text-foreground">Ajustes</h1>
-        <p className="text-subtitle">
-          Personalize sua experiência no aplicativo, consulte os dados técnicos e exporte backups locais.
-        </p>
-      </div>
+      <PageHeader
+        title="Ajustes"
+        subtitle="Personalize sua experiência no aplicativo, consulte os dados técnicos e exporte backups locais."
+      />
 
       <SettingsClient
         initialClosingDay={PREVIEW_CLOSING_DAY}

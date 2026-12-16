@@ -2,6 +2,7 @@ import { getAccounts } from "@/app/actions/accounts";
 import { getAllocationSettings } from "@/app/actions/allocations";
 import { getProjectedCashFlow } from "@/app/actions/planning";
 import { auth } from "@/auth";
+import { PageHeader } from "@/components/page-header";
 import { PlanningTemporalNav } from "@/components/planning-temporal-nav";
 import { db } from "@/db";
 import { settings } from "@/db/schema";
@@ -51,11 +52,10 @@ export default async function PlanningPage(props: {
 
   return (
     <div className="space-y-6">
-      {/* Título da Página no Desktop (No mobile fica no cabeçalho fixo superior) */}
-      <div className="hidden md:block space-y-1">
-        <h1 className="text-page-title text-foreground">Planejamento</h1>
-        <p className="text-subtitle">Gestão e projeções financeiras do período.</p>
-      </div>
+      <PageHeader
+        title="Planejamento"
+        subtitle="Gestão e projeções financeiras do período."
+      />
 
       {/* 2. Navegação Temporal: Seletor em Pílula + Considerar Saldo da Conta */}
       <PlanningTemporalNav closingDay={closingDay} defaultMonth={currentCompMonth} accounts={accounts} />

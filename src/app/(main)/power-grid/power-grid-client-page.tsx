@@ -8,9 +8,11 @@ import {
   type GridFilters,
   type GridTransaction,
 } from "@/app/actions/power-grid";
+import { PageHeader } from "@/components/page-header";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -272,33 +274,29 @@ export function PowerGridClientPage({ filterOptions }: PowerGridClientPageProps)
   return (
     <div className={cn("space-y-6", pendingCount > 0 && !isFullscreen && "pb-24")}>
       {/* ─── Header ─────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/15 border border-primary/30 text-primary shrink-0">
-            <TableProperties className="size-5" />
-          </div>
-          <div>
-            <h1 className="text-page-title text-foreground">Power Grid</h1>
-            <p className="text-subtitle">Edição em lote de transações</p>
-          </div>
-        </div>
-
-        {hasLoaded && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="glass" className="tabular-financial h-8 gap-1.5 px-3">
-              <Database className="size-3.5 text-text-secondary" />
-              <span className="font-semibold text-foreground">{data.length}</span>
-              <span>{data.length === 1 ? "transação" : "transações"}</span>
-            </Badge>
-            {data.length > 0 && (
-              <Button variant="glass" size="sm" onClick={handleExportCSV} className="gap-2">
-                <Download className="size-4" />
-                Exportar CSV
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
+      <PageHeader
+        stackAt="md"
+        icon={<TableProperties className="size-5" />}
+        title="Power Grid"
+        subtitle="Edição em lote de transações"
+        actions={
+          hasLoaded ? (
+            <>
+              <Badge variant="glass" className="tabular-financial h-8 gap-1.5 px-3">
+                <Database className="size-3.5 text-text-secondary" />
+                <span className="font-semibold text-foreground">{data.length}</span>
+                <span>{data.length === 1 ? "transação" : "transações"}</span>
+              </Badge>
+              {data.length > 0 && (
+                <Button variant="glass" size="sm" onClick={handleExportCSV} className="gap-2">
+                  <Download className="size-4" />
+                  Exportar CSV
+                </Button>
+              )}
+            </>
+          ) : undefined
+        }
+      />
 
       {/* ─── Filters Panel ──────────────────────────────── */}
       <Accordion type="single" collapsible defaultValue="filters">
@@ -338,12 +336,10 @@ export function PowerGridClientPage({ filterOptions }: PowerGridClientPageProps)
                 <Label htmlFor="power-grid-date-start" className="text-field-label">
                   Data Início
                 </Label>
-                <Input
+                <DatePicker
                   id="power-grid-date-start"
-                  type="date"
                   value={dateStart}
-                  onChange={(e) => setDateStart(e.target.value)}
-                  className="tabular-financial"
+                  onChange={setDateStart}
                 />
               </div>
 
@@ -351,12 +347,10 @@ export function PowerGridClientPage({ filterOptions }: PowerGridClientPageProps)
                 <Label htmlFor="power-grid-date-end" className="text-field-label">
                   Data Fim
                 </Label>
-                <Input
+                <DatePicker
                   id="power-grid-date-end"
-                  type="date"
                   value={dateEnd}
-                  onChange={(e) => setDateEnd(e.target.value)}
-                  className="tabular-financial"
+                  onChange={setDateEnd}
                 />
               </div>
 

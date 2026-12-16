@@ -1,4 +1,5 @@
 import { getCategories } from "@/app/actions/categories";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { isDefaultConsumptionNature } from "@/lib/consumption-types";
@@ -33,15 +34,11 @@ export default async function CategoriesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-page-title text-foreground">Categorias</h1>
-          <p className="text-subtitle">
-            Gerencie suas categorias, subcategorias, previsão e natureza padrão de consumo.
-          </p>
-        </div>
-        <AddCategoryDialog />
-      </div>
+      <PageHeader
+        title="Categorias"
+        subtitle="Gerencie suas categorias, subcategorias, previsão e natureza padrão de consumo."
+        actions={<AddCategoryDialog />}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2 items-start">
         {/* Despesas */}

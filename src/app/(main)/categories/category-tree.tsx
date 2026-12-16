@@ -319,7 +319,7 @@ function CategoryAccordionItem({
           ) : (
             <button
               type="button"
-              className="text-left text-base font-semibold text-foreground cursor-text hover:bg-surface-interactive/70 px-2 py-0.5 rounded-lg transition-colors truncate"
+              className="text-left text-base font-semibold text-foreground cursor-text hover:bg-surface-interactive/70 px-2 py-0.5 rounded-lg transition-colors min-w-0 max-w-full whitespace-normal break-words leading-snug"
               onClick={(e) => {
                 e.stopPropagation();
                 setIsEditingName(true);
@@ -555,7 +555,7 @@ function SubcategoryItem({
         ) : (
           <button
             type="button"
-            className="text-left text-sm font-medium text-foreground cursor-text hover:bg-surface-interactive/70 px-1.5 py-0.5 rounded-md transition-colors truncate"
+            className="text-left text-sm font-medium text-foreground cursor-text hover:bg-surface-interactive/70 px-1.5 py-0.5 rounded-md transition-colors min-w-0 max-w-full whitespace-normal break-words leading-snug"
             onClick={() => setIsEditingName(true)}
           >
             {name}

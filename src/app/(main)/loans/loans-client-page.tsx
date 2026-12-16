@@ -18,6 +18,7 @@ import { LoanDeleteDialog } from "@/components/loan-delete-dialog";
 import { LoanDetailsDialog } from "@/components/loan-details-dialog";
 import { LoanFormDialog } from "@/components/loan-form-dialog";
 import { LoanOriginAccountCard } from "@/components/loan-origin-account-card";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartConfig, ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip } from "@/components/ui/chart";
@@ -111,18 +112,12 @@ export function LoansClientPage({ data }: { data: LoansPageData }) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/15 border border-primary/30 text-primary shrink-0">
-            <Landmark className="size-5" />
-          </div>
-          <div>
-            <h1 className="text-page-title text-foreground">Empréstimos</h1>
-            <p className="text-subtitle mt-0.5">Gerencie seus empréstimos e acompanhe a amortização</p>
-          </div>
-        </div>
-        <LoanFormDialog />
-      </div>
+      <PageHeader
+        icon={<Landmark className="size-5" />}
+        title="Empréstimos"
+        subtitle="Gerencie seus empréstimos e acompanhe a amortização"
+        actions={<LoanFormDialog />}
+      />
 
       {/* Summary Cards */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">

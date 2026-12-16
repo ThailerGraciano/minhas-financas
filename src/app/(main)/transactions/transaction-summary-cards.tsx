@@ -66,16 +66,18 @@ export function TransactionSummaryCards({ transactions, accountId }: Transaction
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
-      <Card variant="glass" size="sm" className="py-4 justify-between">
-        <CardContent className="px-4 space-y-3">
+      <Card variant="glass" size="sm" className="py-4 justify-between min-w-0">
+        <CardContent className="px-4 space-y-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="text-field-label">Receitas</span>
             <div className="size-8 rounded-xl bg-income-soft border border-income-border flex items-center justify-center text-income shrink-0">
               <ArrowUp className="size-4" />
             </div>
           </div>
-          <div className="space-y-1">
-            <p className="text-metric tabular-financial text-income">{formatCurrency(totalIncome)}</p>
+          <div className="space-y-1 min-w-0">
+            <p className="text-metric-sm md:text-metric tabular-financial text-income truncate">
+              {formatCurrency(totalIncome)}
+            </p>
             <p className="text-xs text-text-secondary tabular-financial">
               {incomeCount} {incomeCount === 1 ? "recebimento" : "recebimentos"}
             </p>
@@ -83,16 +85,18 @@ export function TransactionSummaryCards({ transactions, accountId }: Transaction
         </CardContent>
       </Card>
 
-      <Card variant="glass" size="sm" className="py-4 justify-between">
-        <CardContent className="px-4 space-y-3">
+      <Card variant="glass" size="sm" className="py-4 justify-between min-w-0">
+        <CardContent className="px-4 space-y-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="text-field-label">Despesas</span>
             <div className="size-8 rounded-xl bg-expense-soft border border-expense-border flex items-center justify-center text-expense shrink-0">
               <ArrowDown className="size-4" />
             </div>
           </div>
-          <div className="space-y-1">
-            <p className="text-metric tabular-financial text-expense">{formatCurrency(totalExpense)}</p>
+          <div className="space-y-1 min-w-0">
+            <p className="text-metric-sm md:text-metric tabular-financial text-expense truncate">
+              {formatCurrency(totalExpense)}
+            </p>
             <p className="text-xs text-text-secondary tabular-financial">
               {expenseCount} {expenseCount === 1 ? "despesa" : "despesas"}
             </p>
@@ -100,18 +104,18 @@ export function TransactionSummaryCards({ transactions, accountId }: Transaction
         </CardContent>
       </Card>
 
-      <Card variant="glass" size="sm" className="py-4 justify-between">
-        <CardContent className="px-4 space-y-3">
+      <Card variant="glass" size="sm" className="py-4 justify-between min-w-0">
+        <CardContent className="px-4 space-y-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="text-field-label">Saldo Líquido</span>
             <div className="size-8 rounded-xl bg-info-soft border border-info-border flex items-center justify-center text-info shrink-0">
               <Scale className="size-4" />
             </div>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <p
               className={cn(
-                "text-metric tabular-financial",
+                "text-metric-sm md:text-metric tabular-financial truncate",
                 netBalance > 0 ? "text-income" : netBalance < 0 ? "text-expense" : "text-foreground",
               )}
             >

@@ -18,6 +18,7 @@ import {
   type RollbackCandidateView,
 } from "@/app/actions/open-finance";
 import { OpenFinanceReviewQueue } from "@/components/open-finance/open-finance-review-queue";
+import { PageHeader } from "@/components/page-header";
 import { PluggyConnectModal } from "@/components/open-finance/pluggy-connect-modal";
 import {
   AlertDialog,
@@ -738,12 +739,11 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
   return (
     <div className="w-full space-y-6">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-page-title text-foreground">
-              Open Finance · Revisão &amp; Importação
-            </h1>
+      <PageHeader
+        stackAt="lg"
+        title="Open Finance · Revisão & Importação"
+        badge={
+          <>
             <Badge variant="lavender">
               <PlugZap className="size-3.5" />
               Pluggy API
@@ -751,36 +751,34 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
             <Badge variant={sandboxEnabled ? "warning" : "success"}>
               {sandboxEnabled ? "Sandbox Ativo" : "Produção"}
             </Badge>
-          </div>
-          <p className="text-subtitle">
-            Nada entra direto no seu saldo: busque os lançamentos da Pluggy, aponte para o seu cartão/conta, renomeie,
-            categorize e aprove apenas o que quiser importar.
-          </p>
-        </div>
+          </>
+        }
+        subtitle="Nada entra direto no seu saldo: busque os lançamentos da Pluggy, aponte para o seu cartão/conta, renomeie, categorize e aprove apenas o que quiser importar."
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="glass"
+              onClick={() => setManualDialogOpen(true)}
+              disabled={!isConfigured || !tablesReady || isBusy}
+            >
+              <KeyRound className="size-4" />
+              Vincular Item ID
+            </Button>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            variant="glass"
-            onClick={() => setManualDialogOpen(true)}
-            disabled={!isConfigured || !tablesReady || isBusy}
-          >
-            <KeyRound className="size-4" />
-            Vincular Item ID
-          </Button>
-
-          <Button
-            type="button"
-            variant="default"
-            onClick={handleOpenNewConnection}
-            isLoading={isRegisteringItem}
-            disabled={!isConfigured || !tablesReady || isBusy}
-          >
-            {!isRegisteringItem && <Plus className="size-4" />}
-            Conectar Banco
-          </Button>
-        </div>
-      </div>
+            <Button
+              type="button"
+              variant="default"
+              onClick={handleOpenNewConnection}
+              isLoading={isRegisteringItem}
+              disabled={!isConfigured || !tablesReady || isBusy}
+            >
+              {!isRegisteringItem && <Plus className="size-4" />}
+              Conectar Banco
+            </Button>
+          </>
+        }
+      />
 
       {/* Database Missing Tables Banner */}
       {!tablesReady && (
@@ -830,7 +828,7 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
       {/* Top Rollback Banner */}
       {hasRollbackBanner && (
         <Card variant="glass" className="border-expense-border bg-expense-soft/30 p-4 sm:p-5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-expense-border bg-expense-soft text-expense">
                 <RotateCcw className="size-5" />
@@ -877,9 +875,9 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
               onClick={openRollbackDialog}
               disabled={isBusy}
               variant="destructive"
-              className="shrink-0"
+              className="w-full lg:w-auto h-auto min-h-10 py-2 whitespace-normal sm:whitespace-nowrap text-center shrink-0"
             >
-              <Trash2 className="size-4" />
+              <Trash2 className="size-4 shrink-0" />
               Reverter Importação / Limpar Cartão Criado
             </Button>
           </div>
@@ -983,8 +981,8 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
 
       {/* Main 4 Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as HubTab)} className="space-y-5">
-        <TabsList variant="glass" className="grid w-full grid-cols-2 sm:inline-flex sm:w-fit h-auto gap-1 p-1">
-          <TabsTrigger value="review" className="sm:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
+        <TabsList variant="glass" className="grid w-full grid-cols-2 lg:inline-flex lg:w-fit h-auto gap-1 p-1">
+          <TabsTrigger value="review" className="lg:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
             <CheckCircle2 className="size-4 shrink-0" />
             <span className="truncate">Fila de Aprovação</span>
             <Badge
@@ -994,15 +992,15 @@ export function OpenFinanceHub({ initialData }: { initialData: OpenFinanceOvervi
               {stagedCounts.pending}
             </Badge>
           </TabsTrigger>
-          <TabsTrigger value="connections" className="sm:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
+          <TabsTrigger value="connections" className="lg:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
             <Link2 className="size-4 shrink-0" />
             <span className="truncate tabular-financial">Conexões ({connections.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="imported" className="sm:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
+          <TabsTrigger value="imported" className="lg:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
             <Receipt className="size-4 shrink-0" />
             <span className="truncate tabular-financial">Importadas ({totalImportedTransactions})</span>
           </TabsTrigger>
-          <TabsTrigger value="diagnostics" className="sm:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
+          <TabsTrigger value="diagnostics" className="lg:flex-none px-3 py-2 text-xs sm:text-sm gap-1.5 min-w-0">
             <Eye className="size-4 shrink-0" />
             <span className="truncate">Diagnóstico</span>
           </TabsTrigger>

@@ -16,6 +16,7 @@ import {
   type PillarDistribution,
 } from "@/app/actions/budgets";
 import { ClientDataLoader } from "@/components/client-data-loader";
+import { PageHeader } from "@/components/page-header";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -718,16 +719,11 @@ export function BudgetsClientPage({ initialData, closingDay }: BudgetsClientPage
       initialData={freshDataOverride ?? initialData}
       fetchAction={fetchMonthBudget}
       headerContent={() => (
-        <div className="flex flex-col space-y-1">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-page-title text-foreground">Orçamento Global</h1>
-            <Badge variant="lavender">Base Fixa • Leitura Mensal</Badge>
-          </div>
-          <p className="text-subtitle">
-            Defina seus limites uma única vez com base nas receitas fixas e acompanhe em cada mês onde está gastando
-            mais.
-          </p>
-        </div>
+        <PageHeader
+          title="Orçamento Global"
+          badge={<Badge variant="lavender">Base Fixa • Leitura Mensal</Badge>}
+          subtitle="Defina seus limites uma única vez com base nas receitas fixas e acompanhe em cada mês onde está gastando mais."
+        />
       )}
     >
       {(budget, selectedMonth) => (

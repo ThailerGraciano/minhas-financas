@@ -1,5 +1,6 @@
 import { getTechnicalOverview } from "@/app/actions/backup";
 import { getSettings } from "@/app/actions/settings";
+import { PageHeader } from "@/components/page-header";
 import { SettingsClient } from "./settings-client";
 
 export const dynamic = "force-dynamic";
@@ -16,12 +17,10 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-page-title text-foreground">Ajustes</h1>
-        <p className="text-subtitle">
-          Personalize sua experiência no aplicativo, consulte os dados técnicos e exporte backups locais.
-        </p>
-      </div>
+      <PageHeader
+        title="Ajustes"
+        subtitle="Personalize sua experiência no aplicativo, consulte os dados técnicos e exporte backups locais."
+      />
 
       <SettingsClient
         initialClosingDay={settings.closingDay}

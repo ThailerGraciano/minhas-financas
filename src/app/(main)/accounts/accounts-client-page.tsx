@@ -8,6 +8,7 @@ import { formatCurrency, MASKED_CURRENCY } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { Eye, EyeOff, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
+import { PageHeader } from "@/components/page-header";
 import { AccountFormDialog } from "./account-form-dialog";
 import { AccountList, type Account } from "./account-list";
 
@@ -63,20 +64,20 @@ export function AccountsClientPage({
   return (
     <div className="flex flex-col space-y-6">
       {/* 1. Header */}
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-page-title text-foreground">Contas</h1>
-          <p className="text-subtitle mt-0.5">Visão unificada das suas contas e reservas</p>
-        </div>
-        <AccountFormDialog
-          trigger={
-            <Button>
-              <Plus className="size-4" />
-              Nova Conta
-            </Button>
-          }
-        />
-      </div>
+      <PageHeader
+        title="Contas"
+        subtitle="Visão unificada das suas contas e reservas"
+        actions={
+          <AccountFormDialog
+            trigger={
+              <Button>
+                <Plus className="size-4" />
+                Nova Conta
+              </Button>
+            }
+          />
+        }
+      />
 
       {/* 2. Card de Saldo Consolidado */}
       <Card variant="glass" className="p-5 sm:p-6 gap-0">

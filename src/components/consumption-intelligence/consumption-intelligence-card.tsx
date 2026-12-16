@@ -330,7 +330,7 @@ export function ConsumptionIntelligenceCard({
 
         {/* Abas da Seção */}
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ActiveSectionTab)} className="w-full gap-4">
-          <TabsList variant="default" className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
+          <TabsList variant="default" className="grid h-auto w-full grid-cols-2 lg:grid-cols-4">
             <TabsTrigger value="weekly" className="text-xs">
               <TrendingUp className="size-3.5" />
               <span>Visão Semanal</span>

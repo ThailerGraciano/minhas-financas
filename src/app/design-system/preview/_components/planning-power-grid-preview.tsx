@@ -4,6 +4,7 @@ import { PlanningWorkspace } from "@/app/(main)/planning/planning-workspace";
 import { ExcelGrid, type PendingChange } from "@/app/(main)/power-grid/excel-grid";
 import { PowerGridClientPage } from "@/app/(main)/power-grid/power-grid-client-page";
 import type { GridTransaction } from "@/app/actions/power-grid";
+import { PageHeader } from "@/components/page-header";
 import { PlanningTemporalNav } from "@/components/planning-temporal-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,10 +29,10 @@ import {
 export function PlanningPreview() {
   return (
     <div className="space-y-6">
-      <div className="hidden md:block space-y-1">
-        <h1 className="text-page-title text-foreground">Planejamento</h1>
-        <p className="text-subtitle">Gestão e projeções financeiras do período.</p>
-      </div>
+      <PageHeader
+        title="Planejamento"
+        subtitle="Gestão e projeções financeiras do período."
+      />
 
       <Suspense fallback={null}>
         <PlanningTemporalNav
@@ -150,23 +151,19 @@ export function PowerGridPreview() {
         <PowerGridClientPage filterOptions={PREVIEW_POWER_GRID_FILTER_OPTIONS} />
       ) : (
         <div className={cn("space-y-6", pendingCount > 0 && !isFullscreen && "pb-24")}>
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-primary/15 border border-primary/30 text-primary shrink-0">
-                <TableProperties className="size-5" />
-              </div>
-              <div>
-                <h1 className="text-page-title text-foreground">Power Grid</h1>
-                <p className="text-subtitle">Edição em lote de transações (Preview com Fixtures)</p>
-              </div>
-            </div>
-
-            <Badge variant="glass" className="tabular-financial h-8 gap-1.5 px-3 self-start md:self-auto">
-              <Database className="size-3.5 text-text-secondary" />
-              <span className="font-semibold text-foreground">{PREVIEW_GRID_TRANSACTIONS.length}</span>
-              <span>transações carregadas</span>
-            </Badge>
-          </div>
+          <PageHeader
+            stackAt="md"
+            icon={<TableProperties className="size-5" />}
+            title="Power Grid"
+            subtitle="Edição em lote de transações (Preview com Fixtures)"
+            actions={
+              <Badge variant="glass" className="tabular-financial h-8 gap-1.5 px-3">
+                <Database className="size-3.5 text-text-secondary" />
+                <span className="font-semibold text-foreground">{PREVIEW_GRID_TRANSACTIONS.length}</span>
+                <span>transações carregadas</span>
+              </Badge>
+            }
+          />
 
           <div className="surface-base overflow-hidden rounded-2xl">
             <ExcelGrid

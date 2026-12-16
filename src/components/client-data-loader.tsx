@@ -86,7 +86,7 @@ export function ClientDataLoader<T>({
             {headerContent(data, selectedMonth, isLoading)}
           </div>
         ) : headerContent ? (
-          <div className={cn("flex-1 w-full hidden md:block", hasActions ? "xl:w-auto" : "md:w-auto")}>
+          <div className={cn("flex-1 w-full min-w-0", hasActions ? "xl:w-auto" : "md:w-auto")}>
             {headerContent}
           </div>
         ) : (

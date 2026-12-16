@@ -2,6 +2,7 @@
 
 import { AssistantChat } from "@/components/assistant/assistant-chat";
 import { useAssistant } from "@/components/assistant/assistant-context";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -21,28 +22,23 @@ export default function AssistantPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/14 text-primary shadow-[var(--shadow-aurora-glow)]">
-            <Bot className="size-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-page-title text-foreground truncate">Assistente Financeiro</h1>
-            <p className="text-subtitle truncate">Conectado aos seus dados reais via Gemini</p>
-          </div>
-        </div>
-
-        <Button
-          type="button"
-          variant="default"
-          size="sm"
-          onClick={createNewConversation}
-          className="w-full sm:w-auto"
-        >
-          <MessageSquarePlus className="size-4" />
-          Nova conversa
-        </Button>
-      </div>
+      <PageHeader
+        icon={<Bot className="size-5" />}
+        title="Assistente Financeiro"
+        subtitle="Conectado aos seus dados reais via Gemini"
+        actions={
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            onClick={createNewConversation}
+            className="w-full sm:w-auto"
+          >
+            <MessageSquarePlus className="size-4" />
+            Nova conversa
+          </Button>
+        }
+      />
 
       <GlassCard
         level="glass"
@@ -51,8 +47,8 @@ export default function AssistantPage() {
       >
         {/* Corpo: Sidebar de histórico + Chat */}
         <div className="flex flex-1 min-h-0">
-          {/* Lista de conversas (desktop) */}
-          <aside className="hidden md:flex w-68 flex-col border-r border-glass-border bg-surface/65 shrink-0">
+          {/* Lista de conversas (desktop lg+) */}
+          <aside className="hidden lg:flex w-64 xl:w-68 flex-col border-r border-glass-border bg-surface/65 shrink-0">
             <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-border/60">
               <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                 Histórico
@@ -116,9 +112,9 @@ export default function AssistantPage() {
 
           {/* Área do chat */}
           <div className="flex-1 min-w-0 flex flex-col">
-            {/* Seletor mobile com Select Midnight Aurora */}
+            {/* Seletor mobile/tablet com Select Midnight Aurora */}
             {conversations.length > 0 && (
-              <div className="md:hidden flex items-center gap-2 px-3 py-2.5 border-b border-glass-border bg-surface/60">
+              <div className="lg:hidden flex items-center gap-2 px-3 py-2.5 border-b border-glass-border bg-surface/60">
                 <Select value={activeConversationId ?? undefined} onValueChange={selectConversation}>
                   <SelectTrigger size="sm" className="flex-1 min-w-0" aria-label="Selecionar conversa">
                     <SelectValue placeholder="Selecionar conversa" />

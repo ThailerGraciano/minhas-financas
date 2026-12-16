@@ -1,5 +1,6 @@
 import { getCreditCardsWithSummary } from "@/app/actions/credit-cards";
 import { getOpenFinanceLinksSummary } from "@/app/actions/open-finance";
+import { PageHeader } from "@/components/page-header";
 import { getSettings } from "@/app/actions/settings";
 import { getDefaultCompetencyMonth } from "@/lib/date-utils";
 import { Suspense } from "react";
@@ -20,13 +21,11 @@ export default async function CreditCardsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-row justify-between items-center gap-4">
-        <div>
-          <h1 className="text-page-title text-foreground">Cartões</h1>
-          <p className="text-subtitle hidden md:block mt-0.5">Gerencie seus limites e faturas.</p>
-        </div>
-        <CreditCardFormDialog />
-      </div>
+      <PageHeader
+        title="Cartões"
+        subtitle="Gerencie seus limites e faturas."
+        actions={<CreditCardFormDialog />}
+      />
 
       <Suspense fallback={null}>
         <CreditCardsClientPage

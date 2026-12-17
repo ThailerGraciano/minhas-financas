@@ -28,7 +28,8 @@ export function AssistantChat({ compact = false }: AssistantChatProps) {
   const messages = activeConversation?.messages ?? [];
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (messages.length === 0 && !isLoading) return;
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages.length, isLoading]);
 
   const handleSubmit = async (e: React.FormEvent) => {

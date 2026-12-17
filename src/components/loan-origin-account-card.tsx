@@ -235,7 +235,7 @@ export function LoanOriginAccountCard({ originAccounts }: LoanOriginAccountCardP
               >
                 {formatCurrency(selectedAccount.currentBalance)}
               </div>
-              <p className="text-xs text-text-muted mt-0.5 truncate">
+              <p className="text-xs text-text-secondary mt-0.5 truncate">
                 {selectedAccount.accountName} ({getAccountTypeLabel(selectedAccount.accountType)})
               </p>
             </div>
@@ -275,7 +275,7 @@ export function LoanOriginAccountCard({ originAccounts }: LoanOriginAccountCardP
                   showSign: selectedAccount.otherRevenuesTotal > 0,
                 })}
               </div>
-              <p className="text-xs text-text-muted mt-0.5">Aportes e receitas até a quitação</p>
+              <p className="text-xs text-text-secondary mt-0.5">Aportes e receitas até a quitação</p>
             </div>
           </GlassCard>
 

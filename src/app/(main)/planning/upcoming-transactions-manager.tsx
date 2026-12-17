@@ -183,7 +183,7 @@ export function UpcomingTransactionsManager({
                         <span className="text-xs sm:text-sm font-bold text-foreground tabular-financial">
                           {dateParts.dayMonth}
                         </span>
-                        <span className="text-xs font-medium text-text-muted uppercase tracking-tight">
+                        <span className="text-xs font-medium text-text-secondary uppercase tracking-tight">
                           {dateParts.weekDay}
                         </span>
                       </div>

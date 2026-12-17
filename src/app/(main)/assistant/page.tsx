@@ -60,7 +60,7 @@ export default function AssistantPage() {
 
             <div className="flex-1 overflow-y-auto p-2 space-y-1" role="list">
               {conversations.length === 0 ? (
-                <p className="text-xs text-text-muted px-2 py-6 text-center">
+                <p className="text-xs text-text-secondary px-2 py-6 text-center">
                   Nenhuma conversa ainda.
                 </p>
               ) : (

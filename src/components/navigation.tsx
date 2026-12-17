@@ -349,7 +349,7 @@ export function DesktopTopbar({ user }: { user?: HeaderUserData }) {
 
         <Divider orientation="vertical" variant="subtle" className="h-4 hidden lg:block" />
 
-        <span className="hidden lg:inline text-xs text-text-muted truncate">{pageInfo.subtitle}</span>
+        <span className="hidden lg:inline text-xs text-text-secondary truncate">{pageInfo.subtitle}</span>
       </div>
 
       <div className="flex items-center gap-2.5 shrink-0">
@@ -515,7 +515,7 @@ export function Navigation({ user }: { user?: HeaderUserData }) {
               <UserAvatar user={user} size="sm" />
               <div className="flex flex-col min-w-0">
                 <span className="text-xs font-semibold text-foreground truncate">{user.name || "Usuário"}</span>
-                <span className="text-xs text-text-muted truncate">{user.email || ""}</span>
+                <span className="text-xs text-text-secondary truncate">{user.email || ""}</span>
               </div>
             </div>
           )}

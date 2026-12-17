@@ -32,7 +32,7 @@ export function ClientDataLoader<T>({
   const [isLoading, setIsLoading] = useState(false);
   const [prevInitialData, setPrevInitialData] = useState(initialData);
   const [refreshKey, setRefreshKey] = useState(0);
-  const isFirstRender = useRef(true);
+  const lastFetchedKeyRef = useRef(`${currentMonth}:0`);
 
   // Sync state when server props change (e.g. after a Server Action)
   if (initialData !== prevInitialData) {
@@ -45,10 +45,12 @@ export function ClientDataLoader<T>({
   }
 
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
+    const fetchKey = `${selectedMonth}:${refreshKey}`;
+    if (lastFetchedKeyRef.current === fetchKey) {
       return;
     }
+    lastFetchedKeyRef.current = fetchKey;
+
     let active = true;
     setIsLoading(true);
     fetchAction(selectedMonth)

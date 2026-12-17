@@ -69,7 +69,7 @@ export function SettingsForm({ initialClosingDay }: { initialClosingDay: number 
                 disabled={isPending}
                 className="tabular-financial max-w-[160px]"
               />
-              <p className="text-helper leading-relaxed">
+              <p className="text-helper text-text-secondary leading-relaxed">
                 Usado para calcular os totais mensais baseados em quando o seu mês contábil &quot;vira&quot;
                 (ex.: dia 25 para ciclos de 26 a 25).
               </p>

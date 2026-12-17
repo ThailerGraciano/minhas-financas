@@ -185,7 +185,7 @@ export function MonthlyFinancialHealth({
           <Divider variant="subtle" />
           <div className="flex items-center justify-between pt-1">
             <span className="text-xs font-semibold text-foreground">Comprometimento da Renda</span>
-            <span className="text-helper">Base: 100% da Receita</span>
+            <span className="text-helper text-text-secondary">Base: 100% da Receita</span>
           </div>
           <div className="grid grid-cols-2 @[340px]:grid-cols-4 gap-2 text-center">
             <div className="surface-base min-w-0 rounded-xl p-2">

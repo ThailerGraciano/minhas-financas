@@ -177,7 +177,7 @@ export function PreviewIndexClient() {
                       </CardHeader>
 
                       <CardContent className="p-0 space-y-3">
-                        <p className="text-xs text-text-muted">{mod.notes}</p>
+                        <p className="text-xs text-text-secondary">{mod.notes}</p>
                         <div className="flex items-center justify-between gap-2 pt-1">
                           <code className="font-mono text-xs text-text-secondary truncate">
                             {mod.realRoute}

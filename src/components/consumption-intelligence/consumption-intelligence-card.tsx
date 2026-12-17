@@ -239,7 +239,7 @@ export function ConsumptionIntelligenceCard({
             <p className="text-metric-sm tabular-financial mt-1.5 text-foreground whitespace-nowrap">
               {formatCurrencyBRL(data.summary.realizedTotal, showBalance)}
             </p>
-            <span className="mt-0.5 text-xs text-text-muted">Consumo recorrente</span>
+            <span className="mt-0.5 text-xs text-text-secondary">Consumo recorrente</span>
           </div>
 
           <div className="surface-base flex flex-col justify-between rounded-xl p-3.5">
@@ -249,7 +249,7 @@ export function ConsumptionIntelligenceCard({
                 ? "Sem base"
                 : formatCurrencyBRL(data.summary.expectedCompetencyTotal, showBalance)}
             </p>
-            <span className="tabular-financial mt-0.5 text-xs text-text-muted truncate">
+            <span className="tabular-financial mt-0.5 text-xs text-text-secondary truncate">
               {data.summary.referenceSource === "provisional_budget"
                 ? "Provisório (orçamento)"
                 : data.summary.referenceSource === "history"
@@ -265,7 +265,7 @@ export function ConsumptionIntelligenceCard({
                 ? formatCurrencyBRL(data.summary.projectedClosing, showBalance)
                 : "Sem previsão"}
             </p>
-            <span className="tabular-financial mt-0.5 text-xs text-text-muted truncate">
+            <span className="tabular-financial mt-0.5 text-xs text-text-secondary truncate">
               {data.scenarios.hasStatisticalBasis &&
               data.scenarios.optimistic !== null &&
               data.scenarios.pessimistic !== null
@@ -290,7 +290,7 @@ export function ConsumptionIntelligenceCard({
                 ? "—"
                 : `${data.summary.differenceVsHistoryAmount > 0 ? "+" : ""}${formatCurrencyBRL(data.summary.differenceVsHistoryAmount, showBalance)}`}
             </p>
-            <span className="tabular-financial mt-0.5 text-xs text-text-muted">
+            <span className="tabular-financial mt-0.5 text-xs text-text-secondary">
               {data.summary.differenceVsHistoryPercent !== null
                 ? `${data.summary.differenceVsHistoryPercent > 0 ? "+" : ""}${formatPercentage(data.summary.differenceVsHistoryPercent, 1)} vs. esp.`
                 : "Sem comparativo"}
@@ -304,7 +304,7 @@ export function ConsumptionIntelligenceCard({
                 ? formatPercentage(data.summary.budgetConsumptionPercent, 0)
                 : "—"}
             </p>
-            <span className="tabular-financial mt-0.5 text-xs text-text-muted truncate">
+            <span className="tabular-financial mt-0.5 text-xs text-text-secondary truncate">
               {data.summary.recurringBudgetTotal !== null
                 ? `Teto: ${formatCurrencyBRL(data.summary.recurringBudgetTotal, showBalance)}`
                 : "Sem orçamento"}
@@ -320,7 +320,7 @@ export function ConsumptionIntelligenceCard({
               </Badge>
             </div>
             <span
-              className="mt-0.5 block truncate text-xs text-text-muted"
+              className="mt-0.5 block truncate text-xs text-text-secondary"
               title={data.summary.confidenceReasons.join(" ")}
             >
               {data.summary.confidenceReasons[0] ?? `${data.summary.validBaselineCount}/3 competências`}

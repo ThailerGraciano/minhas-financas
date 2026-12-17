@@ -567,7 +567,7 @@ function DroppableIncomeContainer({
                       {formatCurrency(tile.remainingCapacity)}
                     </span>
                     {tile.height >= 72 && (
-                      <span className="text-[11px] text-text-muted mt-0.5 tabular-financial">
+                      <span className="text-xs text-text-secondary mt-0.5 tabular-financial">
                         {formatPercentage(tile.percentOfIncome, 0)} disponível • Arraste despesas aqui
                       </span>
                     )}

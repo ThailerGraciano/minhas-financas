@@ -78,6 +78,8 @@ O efeito Liquid Glass não deve ser aplicado de forma idêntica em toda a tela. 
 - Navegadores sem suporte a `backdrop-filter` recebem automaticamente `--glass-bg-fallback` (`rgba(17, 19, 26, 0.95)`) e `--glass-bg-elevated-fallback` (`rgba(25, 28, 38, 0.97)`).
 - Usuários com `@media (prefers-reduced-transparency: reduce)` recebem superfícies opacas sem blur.
 - **Regra de FPS:** Nunca adicionar `backdrop-blur-*` inline sobre cada `<tr>` de tabela ou centenas de itens de lista — use `surface-base` em itens repetidos e reserve `surface-glass` / `surface-glass-elevated` para containers e overlays. Nunca usar `transition-all` (usar apenas propriedades explícitas de cor/borda/sombra/transform).
+- **Redução de Movimento:** `globals.css` inclui suporte global a `@media (prefers-reduced-motion: reduce)`, neutralizando durações de animação/transição e scroll animado para acessibilidade.
+- **Mesclagem de Classes (`cn`):** `@/lib/utils` estende `tailwind-merge` (`extendTailwindMerge`) registrando as 8 classes tipográficas do sistema (`text-display-kpi`, `text-metric`, `text-metric-sm`, `text-page-title`, `text-section-title`, `text-subtitle`, `text-field-label`, `text-helper`) no grupo `font-size`, impedindo colisão com cores semânticas como `text-income` ou `text-expense`.
 
 ---
 
@@ -118,8 +120,9 @@ O efeito Liquid Glass não deve ser aplicado de forma idêntica em toda a tela. 
 | **Badge** | `@/components/ui/badge` | `default`, `secondary`, `destructive`, `expense`, `success`, `warning`, `info`, `lavender`, `mint`, `glass`, `outline`, `ghost`, `link`. |
 | **Card** | `@/components/ui/card` | `variant`: `base`, `glass`, `elevated`, `interactive`; `size`: `default`, `sm`; `selected`. Subcomponentes: `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`. |
 | **GlassCard** | `@/components/ui/glass-card` | `level`: `base`, `glass`, `elevated`, `interactive`; `specular`, `selected`, `padding`: `none`, `sm`, `default`, `lg`, `asChild`. |
+| **PageHeader** | `@/components/page-header` | Cabeçalho unificado (`title`, `subtitle`, `badge`, `icon`, `leading`, `actions`, `stackAt`: `sm` \| `md` \| `lg`). |
 | **SelectableCard** | `@/components/ui/selectable-card` | `role="radio"`, navegação por teclado (`Enter`/`Space`), Interactive Glass e suporte a `activeAccent`. |
-| **Modal (`Dialog` / `AlertDialog`)** | `@/components/ui/dialog`, `alert-dialog` | Overlay `#08090D/75` + `backdrop-blur-sm`, conteúdo Elevated Glass `rounded-3xl`, `DialogFooter`/`AlertDialogFooter` alinhados às bordas. |
+| **Modal (`Dialog` / `AlertDialog`)** | `@/components/ui/dialog`, `alert-dialog` | Overlay `bg-background/75 backdrop-blur-sm`, conteúdo Elevated Glass `rounded-3xl`, `DialogFooter`/`AlertDialogFooter` alinhados às bordas. |
 | **Drawer (`Sheet`)** | `@/components/ui/sheet` | `side`: `top`, `right`, `bottom`, `left`; Elevated Glass + chanfro especular + `SheetHeader`/`SheetFooter`. |
 | **Tabs** | `@/components/ui/tabs` | `TabsList` com `variant`: `default`, `glass`, `pills`, `line`; alto contraste no `TabsTrigger` ativo. |
 | **Tooltip** | `@/components/ui/tooltip` | `TooltipProvider` global já montado em `src/app/layout.tsx`; `TooltipContent` em Elevated Glass. |

@@ -4,8 +4,8 @@
   "description": "Seu assistente financeiro inteligente.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#05020A",
-  "theme_color": "#820AD1",
+  "background_color": "#08090D",
+  "theme_color": "#08090D",
   "orientation": "portrait",
   "icons": [
     {

@@ -1158,7 +1158,7 @@ export function OpenFinanceReviewQueue({
                       placeholder="Descrição do lançamento"
                     />
                     {isModifiedDesc && (
-                      <p className="text-xs text-text-muted truncate">Orig: {tx.rawDescription}</p>
+                      <p className="text-xs text-text-secondary truncate">Orig: {tx.rawDescription}</p>
                     )}
                   </div>
 

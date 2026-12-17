@@ -716,7 +716,7 @@ export function CategoryForecastChart({
                         >
                           {item.key}
                         </span>
-                        <span className="tabular-financial shrink-0 font-mono text-xs text-text-muted">
+                        <span className="tabular-financial shrink-0 font-mono text-xs text-text-secondary">
                           {formatPercentage(item.pct, 0)}
                         </span>
                       </div>

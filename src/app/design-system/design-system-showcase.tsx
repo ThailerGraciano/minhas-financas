@@ -194,7 +194,7 @@ export function DesignSystemShowcase() {
             <div className="surface-glass relative flex items-center gap-4 rounded-2xl px-5 py-3.5 overflow-hidden">
               <div className="glass-rim-top" aria-hidden="true" />
               <div>
-                <p className="text-helper">Patrimônio Consolidado</p>
+                <p className="text-helper text-text-secondary">Patrimônio Consolidado</p>
                 <p className="text-metric text-foreground">{formatCurrency(148920.45)}</p>
               </div>
               <Badge variant="success">{formatPercentage(12.4)}</Badge>

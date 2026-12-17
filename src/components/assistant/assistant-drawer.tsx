@@ -28,8 +28,8 @@ export function AssistantDrawer() {
   } = useAssistant();
 
   const pathname = usePathname();
-  // Na página dedicada /assistant, não exibe o botão flutuante nem o drawer
-  if (pathname === "/assistant") {
+  // Na página dedicada /assistant (e no seu preview), não exibe o botão flutuante nem o drawer
+  if (pathname === "/assistant" || pathname === "/design-system/preview/assistant") {
     return null;
   }
 
@@ -52,6 +52,13 @@ export function AssistantDrawer() {
           side="right"
           showCloseButton={false}
           className="w-full sm:max-w-md p-0 gap-0 flex flex-col"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            if (event.currentTarget instanceof HTMLElement) {
+              const input = event.currentTarget.querySelector<HTMLInputElement>("input");
+              input?.focus();
+            }
+          }}
         >
           <SheetHeader className="flex flex-row items-center justify-between px-4 py-3 space-y-0">
             <div className="flex items-center gap-2.5 min-w-0">

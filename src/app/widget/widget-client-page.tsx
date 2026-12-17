@@ -698,7 +698,7 @@ function CategoryBudgetWidgetCard({
               {hasLimit ? (
                 <span> de {displayCurrency(category.limit)}</span>
               ) : (
-                <span className="text-text-muted"> (sem teto definido)</span>
+                <span className="text-text-secondary"> (sem teto definido)</span>
               )}
             </div>
           </div>
@@ -707,7 +707,7 @@ function CategoryBudgetWidgetCard({
         <div className="flex items-center gap-1.5 shrink-0">
           {hasLimit && (
             <div className="text-right">
-              <span className="text-xs text-text-muted block">
+              <span className="text-xs text-text-secondary block">
                 {remaining >= 0 ? "Resta" : "Excedeu"}
               </span>
               <span

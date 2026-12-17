@@ -679,7 +679,7 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                   {formatGroupDateHeader(group.date)}
                 </h3>
-                <span className="text-xs text-text-muted tabular-financial">
+                <span className="text-xs text-text-secondary tabular-financial">
                   {group.transactions.length}{" "}
                   {group.transactions.length === 1 ? "lançamento" : "lançamentos"}
                 </span>
@@ -791,7 +791,7 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
                                 {tx.destinationAccount?.name || "Conta Destino"}
                               </span>
                               {launchDateLabel ? (
-                                <span className="text-text-muted tabular-financial">• {launchDateLabel}</span>
+                                <span className="text-text-secondary tabular-financial">• {launchDateLabel}</span>
                               ) : null}
                             </div>
                           ) : (
@@ -804,11 +804,11 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
                               </span>
                               <span className="inline-flex items-center gap-1 truncate max-w-[180px] sm:max-w-none">
                                 {tx.category?.icon ? (
-                                  <CategoryIcon name={tx.category.icon} className="size-3.5 text-text-muted shrink-0" />
+                                  <CategoryIcon name={tx.category.icon} className="size-3.5 text-text-secondary shrink-0" />
                                 ) : null}
                                 <span className="truncate">{tx.category?.name || "Geral"}</span>
                                 {tx.subcategory?.name ? (
-                                  <span className="text-text-muted truncate">/ {tx.subcategory.name}</span>
+                                  <span className="text-text-secondary truncate">/ {tx.subcategory.name}</span>
                                 ) : null}
                               </span>
                               {launchDateLabel ? (
@@ -816,7 +816,7 @@ export function TransactionList({ transactions }: { transactions: TransactionWit
                                   <span className="text-text-muted hidden sm:inline" aria-hidden="true">
                                     •
                                   </span>
-                                  <span className="text-text-muted tabular-financial hidden sm:inline">
+                                  <span className="text-text-secondary tabular-financial hidden sm:inline">
                                     {launchDateLabel}
                                   </span>
                                 </>

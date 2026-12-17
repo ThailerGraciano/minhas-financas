@@ -39,7 +39,7 @@ function Divider({
           className={cn("h-px flex-1 shrink-0", VARIANT_CLASSES[variant])}
           {...props}
         />
-        <span className="text-xs font-medium text-text-muted whitespace-nowrap select-none">
+        <span className="text-xs font-medium text-text-secondary whitespace-nowrap select-none">
           {label}
         </span>
         <SeparatorPrimitive.Root

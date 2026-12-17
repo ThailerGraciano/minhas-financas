@@ -131,7 +131,7 @@ export function BalanceAllocator({
                       </Badge>
                     </div>
 
-                    <span className="text-xs text-text-muted block mt-1">Meta de Reserva</span>
+                    <span className="text-xs text-text-secondary block mt-1">Meta de Reserva</span>
                   </div>
 
                   <div

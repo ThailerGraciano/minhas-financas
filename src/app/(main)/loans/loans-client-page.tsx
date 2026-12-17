@@ -130,7 +130,7 @@ export function LoansClientPage({ data }: { data: LoansPageData }) {
           </CardHeader>
           <CardContent className="p-0">
             <div className="text-metric text-expense tabular-financial">{formatCurrency(bankDebtTotal)}</div>
-            <p className="text-helper mt-1">Instituições financeiras</p>
+            <p className="text-helper text-text-secondary mt-1">Instituições financeiras</p>
           </CardContent>
         </Card>
 
@@ -143,7 +143,7 @@ export function LoansClientPage({ data }: { data: LoansPageData }) {
           </CardHeader>
           <CardContent className="p-0">
             <div className="text-metric text-warning tabular-financial">{formatCurrency(personalDebtTotal)}</div>
-            <p className="text-helper mt-1">Empréstimos pessoais</p>
+            <p className="text-helper text-text-secondary mt-1">Empréstimos pessoais</p>
           </CardContent>
         </Card>
       </div>

@@ -1,7 +1,14 @@
 "use client";
 
 import { Divider } from "@/components/ui/divider";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import {
   Bot,
@@ -108,6 +115,9 @@ export function BottomNavigationBar() {
         <SheetContent side="bottom" className="p-0 gap-0 rounded-t-3xl z-[100]">
           <SheetHeader className="text-left">
             <SheetTitle>Menu &amp; Ferramentas</SheetTitle>
+            <SheetDescription className="sr-only">
+              Acesso rápido aos módulos secundários e configurações.
+            </SheetDescription>
           </SheetHeader>
           <div className="p-4 flex flex-col gap-1 max-h-[65vh] overflow-y-auto">
             {moreItems.map((item) => {

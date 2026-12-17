@@ -133,7 +133,10 @@ export function PlanningTemporalNav({ closingDay, defaultMonth, accounts }: Plan
       <div className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm">
         <span className="text-field-label">Considerar saldo da conta:</span>
         <Select value={currentAccountId} onValueChange={handleAccountChange}>
-          <SelectTrigger className="w-[230px] sm:w-[260px] text-xs sm:text-sm">
+          <SelectTrigger
+            aria-label="Considerar saldo da conta"
+            className="w-[230px] sm:w-[260px] text-xs sm:text-sm"
+          >
             <SelectValue placeholder="Contas Correntes (Agrupado)" />
           </SelectTrigger>
           <SelectContent>

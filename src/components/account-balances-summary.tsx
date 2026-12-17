@@ -116,7 +116,7 @@ export function AccountBalancesSummary({
             <Divider variant="subtle" />
             <div className="flex items-center justify-between gap-2 pt-1">
               <span className="text-xs font-semibold text-foreground">Distribuição por Tipo</span>
-              <span className="text-helper">
+              <span className="text-helper text-text-secondary">
                 {balancesByType.length} {balancesByType.length === 1 ? "tipo" : "tipos"}
               </span>
             </div>

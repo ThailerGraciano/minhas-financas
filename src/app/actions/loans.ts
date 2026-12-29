@@ -19,8 +19,18 @@ import {
   isFixedActiveForMonth,
   resolveFixedOccurrence,
 } from "@/lib/fixed-transactions";
-import { addMonths, format, getDate, parseISO } from "date-fns";
-import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import {
+  formatCentsForDb,
+  formatLoanInstallmentDescription,
+  hasExactCentPrecision,
+  replanLoanSchema,
+  sortReplanRowsChronologically,
+  toCents,
+  validateReplanRows,
+  type ReplanLoanInput,
+} from "@/lib/loan-replan";
+import { addMonths, format, parseISO } from "date-fns";
+import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 type Transaction = typeof transactions.$inferSelect;
@@ -502,6 +512,7 @@ export async function getLoansPageData() {
     {
       totalToPay: number;
       totalPaid: number;
+      isCreditCard: boolean;
       pendingByMonth: Map<string, number>;
       installments: Array<{
         id: number;
@@ -519,6 +530,7 @@ export async function getLoansPageData() {
     loanDataMap.set(loan.id, {
       totalToPay: 0,
       totalPaid: 0,
+      isCreditCard: false,
       pendingByMonth: new Map(),
       installments: [],
     });
@@ -531,6 +543,9 @@ export async function getLoansPageData() {
 
     const amount = Number(tx.amount);
     data.totalToPay += amount;
+    if (tx.type === "credit_card_expense") {
+      data.isCreditCard = true;
+    }
 
     data.installments.push({
       id: tx.id,
@@ -854,8 +869,10 @@ export async function getLoansPageData() {
 
   const enrichedLoans = userLoans.map((loan) => {
     const data = loanDataMap.get(loan.id)!;
-    const remaining = data.totalToPay - data.totalPaid;
-    const progressPercent = data.totalToPay > 0 ? Math.round((data.totalPaid / data.totalToPay) * 100) : 0;
+    const totalToPay = Math.round(data.totalToPay * 100) / 100;
+    const totalPaid = Math.round(data.totalPaid * 100) / 100;
+    const remaining = Math.round((totalToPay - totalPaid) * 100) / 100;
+    const progressPercent = totalToPay > 0 ? Math.round((totalPaid / totalToPay) * 100) : 0;
 
     // Ordenar parcelas pelo número
     data.installments.sort((a, b) => (a.installmentCurrent || 0) - (b.installmentCurrent || 0));
@@ -876,12 +893,13 @@ export async function getLoansPageData() {
       id: loan.id,
       name: loan.name,
       type: loan.type,
+      isCreditCard: data.isCreditCard,
       totalAmount: Number(loan.totalAmount),
       interestRate: Number(loan.interestRate),
       installments: loan.installments,
       createdAt: loan.createdAt,
-      totalToPay: data.totalToPay,
-      totalPaid: data.totalPaid,
+      totalToPay,
+      totalPaid,
       remaining,
       progressPercent,
       installmentList: data.installments,
@@ -959,10 +977,25 @@ export async function updateInstallmentDate(transactionId: number, date: string,
   if (!session?.user?.id) throw new Error("Unauthorized");
   const userId = session.user.id;
 
+  const [tx] = await db
+    .select()
+    .from(transactions)
+    .where(and(eq(transactions.id, transactionId), eq(transactions.userId, userId)))
+    .limit(1);
+
+  if (!tx) return;
+
+  const updateFields = {
+    dueDate: date,
+    launchDate: date,
+    competencyMonth,
+    ...(tx.type === "credit_card_expense" ? { invoiceMonth: competencyMonth } : {}),
+  };
+
   // Atualizar a própria transação
   await db
     .update(transactions)
-    .set({ dueDate: date, launchDate: date, competencyMonth })
+    .set(updateFields)
     .where(and(eq(transactions.id, transactionId), eq(transactions.userId, userId)));
 
   // Se a transação for a perna "out" de um personal loan, precisamos atualizar a perna "in"
@@ -975,9 +1008,8 @@ export async function updateInstallmentDate(transactionId: number, date: string,
     .set({ dueDate: date, launchDate: date, competencyMonth })
     .where(and(eq(transactions.parentTransactionId, transactionId), eq(transactions.userId, userId)));
 
-  // Buscar se é filha (para atualizar a mãe também, mantendo a consistência do dia)
-  const [tx] = await db.select().from(transactions).where(eq(transactions.id, transactionId));
-  if (tx?.parentTransactionId) {
+  // Atualizar a mãe caso seja filha, mantendo a consistência do dia
+  if (tx.parentTransactionId) {
     await db
       .update(transactions)
       .set({ dueDate: date, launchDate: date, competencyMonth })
@@ -988,4 +1020,364 @@ export async function updateInstallmentDate(transactionId: number, date: string,
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
   revalidatePath("/loans");
+}
+
+export type ReplanLoanResult =
+  | { success: true; installmentsCount: number }
+  | { success: false; error: string };
+
+export async function replanLoanInstallments(input: ReplanLoanInput): Promise<ReplanLoanResult> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { success: false, error: "Não autorizado." };
+  }
+  const userId = session.user.id;
+
+  const parsed = replanLoanSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message ?? "Dados inválidos para replanejamento.",
+    };
+  }
+
+  if (parsed.data.installments.some((item) => !hasExactCentPrecision(item.amount))) {
+    return {
+      success: false,
+      error: "Os valores das parcelas devem ter no máximo 2 casas decimais.",
+    };
+  }
+
+  try {
+    const result = await db.transaction(async (tx): Promise<ReplanLoanResult> => {
+      const [existingLoan] = await tx
+        .select()
+        .from(loans)
+        .where(and(eq(loans.id, parsed.data.loanId), eq(loans.userId, userId)))
+        .limit(1);
+
+      if (!existingLoan) {
+        return { success: false, error: "Empréstimo não encontrado." };
+      }
+
+      const [userSettings] = await tx
+        .select()
+        .from(settings)
+        .where(eq(settings.userId, userId))
+        .limit(1);
+      const closingDay = userSettings?.closingDay || 1;
+
+      const loanTxs = await tx
+        .select()
+        .from(transactions)
+        .where(and(eq(transactions.loanId, existingLoan.id), eq(transactions.userId, userId)));
+
+      const primaryInstallments = loanTxs.filter(
+        (t) => t.type !== "income" && t.parentTransactionId === null && t.installmentTotal !== null,
+      );
+
+      const sortBySchedule = (a: Transaction, b: Transaction) =>
+        (a.installmentCurrent ?? 0) - (b.installmentCurrent ?? 0) ||
+        a.dueDate.localeCompare(b.dueDate) ||
+        a.id - b.id;
+
+      const paidPrimary = primaryInstallments.filter((t) => t.status === "paid").sort(sortBySchedule);
+      const pendingPrimary = primaryInstallments.filter((t) => t.status !== "paid").sort(sortBySchedule);
+
+      if (pendingPrimary.length === 0) {
+        return {
+          success: false,
+          error: "Este empréstimo não possui parcelas pendentes para replanejar.",
+        };
+      }
+
+      const expectedTotalCents = pendingPrimary.reduce((sum, t) => sum + toCents(Number(t.amount)), 0);
+      const draftRows = parsed.data.installments.map((item) => ({
+        amountCents: toCents(item.amount),
+        date: item.date,
+      }));
+
+      const validation = validateReplanRows(draftRows, expectedTotalCents);
+      if (!validation.valid) {
+        return {
+          success: false,
+          error: validation.errorMessage ?? "A distribuição das parcelas é inválida.",
+        };
+      }
+
+      const templateTx = pendingPrimary[0] ?? paidPrimary[0];
+      const isCreditCard = existingLoan.type === "bank" && templateTx.type === "credit_card_expense";
+      const expenseAccountId = existingLoan.type === "bank" && !isCreditCard ? templateTx.accountId : null;
+      const creditCardId = existingLoan.type === "bank" && isCreditCard ? templateTx.creditCardId : null;
+      const categoryId = templateTx.categoryId;
+      const subcategoryId = templateTx.subcategoryId;
+
+      let checkingAccountId: number | null = null;
+      let reserveAccountId: number | null = null;
+      let transferCategoryId: number = categoryId;
+
+      if (existingLoan.type === "personal") {
+        checkingAccountId = templateTx.accountId;
+        reserveAccountId =
+          loanTxs.find((t) => t.parentTransactionId === templateTx.id)?.accountId ??
+          loanTxs.find((t) => t.type === "transfer" && t.parentTransactionId !== null && t.installmentTotal !== null)
+            ?.accountId ??
+          loanTxs.find((t) => t.type === "transfer" && t.parentTransactionId === null && t.installmentTotal === null)
+            ?.accountId ??
+          null;
+
+        if (!checkingAccountId || !reserveAccountId) {
+          return {
+            success: false,
+            error: "Não foi possível identificar as contas vinculadas ao empréstimo pessoal.",
+          };
+        }
+
+        transferCategoryId = templateTx.categoryId || (await getTransferCategoryId(tx, userId));
+      }
+
+      const paidPrimaryIds = new Set(paidPrimary.map((t) => t.id));
+      const paidChildByParentId = new Map<number, Transaction>();
+      for (const item of loanTxs) {
+        if (item.parentTransactionId !== null && paidPrimaryIds.has(item.parentTransactionId)) {
+          paidChildByParentId.set(item.parentTransactionId, item);
+        }
+      }
+
+      const pendingPrimaryIds = new Set(pendingPrimary.map((t) => t.id));
+      const pairedPendingChildren = loanTxs.filter(
+        (t) => t.parentTransactionId !== null && pendingPrimaryIds.has(t.parentTransactionId),
+      );
+
+      if (pairedPendingChildren.some((t) => t.status === "paid")) {
+        return {
+          success: false,
+          error:
+            "Existem transferências vinculadas já pagas para parcelas pendentes. Verifique o extrato antes de replanejar.",
+        };
+      }
+
+      const deleteIds = [
+        ...pendingPrimary.map((t) => t.id),
+        ...pairedPendingChildren.map((t) => t.id),
+      ];
+
+      // Limpar auto-referências e vínculos de mercado antes de excluir parcelas pendentes
+      await tx
+        .update(transactions)
+        .set({ parentTransactionId: null, installmentParentId: null })
+        .where(and(eq(transactions.userId, userId), inArray(transactions.id, deleteIds)));
+
+      await tx
+        .update(transactions)
+        .set({ installmentParentId: null })
+        .where(and(eq(transactions.userId, userId), inArray(transactions.installmentParentId, deleteIds)));
+
+      await tx
+        .update(transactions)
+        .set({ parentTransactionId: null })
+        .where(and(eq(transactions.userId, userId), inArray(transactions.parentTransactionId, deleteIds)));
+
+      await tx
+        .delete(marketReceiptTransactions)
+        .where(inArray(marketReceiptTransactions.transactionId, deleteIds));
+
+      await tx
+        .delete(transactions)
+        .where(and(eq(transactions.userId, userId), inArray(transactions.id, deleteIds)));
+
+      const sortedNew = sortReplanRowsChronologically(draftRows);
+      const newTotalInstallments = paidPrimary.length + sortedNew.length;
+
+      let rootOutId: number | null = null;
+      let rootInId: number | null = null;
+
+      // Renumerar parcelas já pagas preservando valores, datas, status e saldos
+      for (let idx = 0; idx < paidPrimary.length; idx++) {
+        const paidTx = paidPrimary[idx];
+        const num = idx + 1;
+        const parentForPaid = idx === 0 ? null : rootOutId;
+
+        await tx
+          .update(transactions)
+          .set({
+            installmentCurrent: num,
+            installmentTotal: newTotalInstallments,
+            installmentParentId: parentForPaid,
+            description: formatLoanInstallmentDescription(
+              existingLoan.name,
+              existingLoan.type,
+              num,
+              newTotalInstallments,
+              existingLoan.type === "personal" ? "out" : undefined,
+            ),
+          })
+          .where(and(eq(transactions.id, paidTx.id), eq(transactions.userId, userId)));
+
+        if (idx === 0) {
+          rootOutId = paidTx.id;
+        }
+
+        if (existingLoan.type === "personal") {
+          const paidChild = paidChildByParentId.get(paidTx.id);
+          if (paidChild) {
+            const inParentForPaid = rootInId === null ? null : rootInId;
+            await tx
+              .update(transactions)
+              .set({
+                installmentCurrent: num,
+                installmentTotal: newTotalInstallments,
+                installmentParentId: inParentForPaid,
+                description: formatLoanInstallmentDescription(
+                  existingLoan.name,
+                  existingLoan.type,
+                  num,
+                  newTotalInstallments,
+                  "in",
+                ),
+              })
+              .where(and(eq(transactions.id, paidChild.id), eq(transactions.userId, userId)));
+
+            if (rootInId === null) {
+              rootInId = paidChild.id;
+            }
+          }
+        }
+      }
+
+      // Inserir as novas parcelas pendentes replanejadas
+      for (let idx = 0; idx < sortedNew.length; idx++) {
+        const item = sortedNew[idx];
+        const num = paidPrimary.length + idx + 1;
+        const amountStr = formatCentsForDb(item.amountCents);
+        const parsedDate = parseISO(item.date);
+
+        if (existingLoan.type === "bank") {
+          const invoiceMonth = isCreditCard ? item.date.slice(0, 7) : null;
+          const competencyMonth =
+            isCreditCard && invoiceMonth ? invoiceMonth : getCompetencyMonth(parsedDate, closingDay);
+
+          const [inserted] = await tx
+            .insert(transactions)
+            .values({
+              userId,
+              loanId: existingLoan.id,
+              type: isCreditCard ? "credit_card_expense" : "expense",
+              status: "pending",
+              amount: amountStr,
+              description: formatLoanInstallmentDescription(
+                existingLoan.name,
+                existingLoan.type,
+                num,
+                newTotalInstallments,
+              ),
+              dueDate: item.date,
+              launchDate: item.date,
+              competencyMonth,
+              accountId: expenseAccountId,
+              creditCardId,
+              categoryId,
+              subcategoryId,
+              installmentCurrent: num,
+              installmentTotal: newTotalInstallments,
+              invoiceMonth,
+              installmentParentId: rootOutId,
+            })
+            .returning();
+
+          if (rootOutId === null) {
+            rootOutId = inserted.id;
+          }
+        } else if (existingLoan.type === "personal" && checkingAccountId && reserveAccountId) {
+          const competencyMonth = getCompetencyMonth(parsedDate, closingDay);
+
+          const [devOut] = await tx
+            .insert(transactions)
+            .values({
+              userId,
+              loanId: existingLoan.id,
+              type: "transfer",
+              status: "pending",
+              amount: amountStr,
+              description: formatLoanInstallmentDescription(
+                existingLoan.name,
+                existingLoan.type,
+                num,
+                newTotalInstallments,
+                "out",
+              ),
+              dueDate: item.date,
+              launchDate: item.date,
+              competencyMonth,
+              accountId: checkingAccountId,
+              categoryId: transferCategoryId,
+              installmentCurrent: num,
+              installmentTotal: newTotalInstallments,
+              installmentParentId: rootOutId,
+            })
+            .returning();
+
+          const [devIn] = await tx
+            .insert(transactions)
+            .values({
+              userId,
+              loanId: existingLoan.id,
+              type: "transfer",
+              status: "pending",
+              amount: amountStr,
+              description: formatLoanInstallmentDescription(
+                existingLoan.name,
+                existingLoan.type,
+                num,
+                newTotalInstallments,
+                "in",
+              ),
+              dueDate: item.date,
+              launchDate: item.date,
+              competencyMonth,
+              accountId: reserveAccountId,
+              categoryId: transferCategoryId,
+              parentTransactionId: devOut.id,
+              installmentCurrent: num,
+              installmentTotal: newTotalInstallments,
+              installmentParentId: rootInId,
+            })
+            .returning();
+
+          if (rootOutId === null) {
+            rootOutId = devOut.id;
+          }
+          if (rootInId === null) {
+            rootInId = devIn.id;
+          }
+        }
+      }
+
+      await tx
+        .update(loans)
+        .set({ installments: newTotalInstallments })
+        .where(and(eq(loans.id, existingLoan.id), eq(loans.userId, userId)));
+
+      return { success: true, installmentsCount: newTotalInstallments };
+    });
+
+    if (!result.success) {
+      return result;
+    }
+
+    revalidatePath("/");
+    revalidatePath("/transactions");
+    revalidatePath("/dashboard");
+    revalidatePath("/loans");
+    revalidatePath("/planning");
+    revalidatePath("/credit-cards");
+
+    return result;
+  } catch (error) {
+    console.error("Erro ao replanejar empréstimo:", error);
+    return {
+      success: false,
+      error: "Erro inesperado ao replanejar as parcelas do empréstimo.",
+    };
+  }
 }
